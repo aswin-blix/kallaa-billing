@@ -69,8 +69,20 @@ Excel upload template: Products → Upload Excel → Download template.
 
 Note: the local DB has test data from the 2026-11-29 browser checks: bills SK1A/2627/0001–0003 (0001 cancelled), receipts R0001–R0002, purchase SK10/2627/0002 (cancelled), Curd opening stock 30.
 
+## Trying cash & stock operations (Phase 6)
+
+Logged in as manager SKS1 / ravi:
+
+1. **Stock counts** → New stock count → load a category, type what is on the shelf, save. **Wastage** → add items with a reason.
+2. **Processing / yield** → add what was used and what was made; the cost share and yield show before saving.
+3. **Transfers** → Send stock to SK Fresh. To receive, log in to SK Fresh (or as the owner and switch store) and open the transfer.
+4. **Reorder** → tick products, pick suppliers, Create draft purchases → finish them under Purchases.
+5. **Expenses** → add a cash expense. **Day closing** → count the drawer and close the day; reopen the latest day to redo it.
+
+Local test data from the 2026-11-29 check: wastage A0001 (curd −2), stock count A0002 (rice −1), transfer T0001 to SK Fresh (cancelled).
+
 ## Bill numbers
 
 `{store prefix}{counter}/{financial year}/{number}`, e.g. `SK1A/2627/0123` — store SK1, counter A, FY 2026-27, bill 123.
 Each counter has its own series, so offline counters never clash, and numbers never exceed GST's 16-character limit.
-Back-office documents use series `0`: purchases `SK10/2627/0001`, receipts `SK10/2627/R0001` (the R keeps them apart).
+Back-office documents use series `0`: purchases `SK10/2627/0001`, receipts `R0001`, expenses `E0001`, stock counts / wastage `A0001`, processing `Y0001`, transfers `T0001` (the letter keeps them apart).

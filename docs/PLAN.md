@@ -42,7 +42,7 @@ It uses the old HSBill app (https://sivatask.free.nf) as a **functional referenc
 | 3   | Masters                 | ✅ Done                 | Products (shared catalogue + per-store price/stock settings), categories, brands, units, customers, suppliers, payment methods, expense categories, bulk edit, Excel/CSV import, price history |
 | 4   | Purchases & stock core  | 🔍 Awaiting owner check | See "Phase 4 scope" below                                                                                                                                                                      |
 | 5   | Billing                 | 🔍 Awaiting owner check | Simple / Quick / Expert billing screens, weighing-scale barcodes, split & UPI payments, Receive (customer payments), receipts, thermal print, WhatsApp share                                   |
-| 6   | Cash & stock operations | Not started             | Expenses, day closing, stock adjustments, wastage, processing / yield, store-to-store transfers, reorder suggestions                                                                           |
+| 6   | Cash & stock operations | 🔍 Awaiting owner check | See "Phase 6 scope" below                                                                                                                                                                      |
 | 7   | Dashboard & reports     | Not started             | Dashboard KPIs, the 13 HSBill reports + consolidated multi-store reports, xlsx / PDF export                                                                                                    |
 | 8   | Admin panel             | Not started             | Platform admin: accounts, stores, licences, device limits, renewals                                                                                                                            |
 | 9   | Offline PWA             | Not started             | Billing screen as offline app (Dexie catalogue, sync queue, `/api/sync` with idempotent UUIDs, conflict review)                                                                                |
@@ -73,6 +73,17 @@ Status values: `Not started`, `⏭ Next`, `🚧 In progress`, `🔍 Awaiting own
 - Receipt: thermal 58/80 mm or A4, tax invoice vs bill of supply, GST summary by rate; WhatsApp share with a signed public bill link.
 - Bill settings page (owner): UPI ID, receipt paper and footer, scale label format; scale code on products.
 - Not in this phase: sale returns / exchange (only full cancel), loyalty points, offline billing (phase 9), customer opening balances in dues.
+
+### Phase 6 scope (cash & stock operations) — as built
+
+- **Expenses** (`cash.manage`): add / cancel, list by period and category, numbers `SK10/2627/E0001`.
+- **Day closing** (`cash.manage`): expected cash = opening float + cash bills + cash receipts − cash refunds − cash expenses − cash supplier payments; record counted cash, taken out and float for tomorrow; days close in order; closed days lock expenses; the latest closing can be reopened; days whose cash changed after closing are flagged.
+- **Stock counts** (`stock.manage`, `SK10/2627/A0001`): type what is on the shelf (or load a whole category); stock is set to the count at cost.
+- **Wastage** (same numbering): remove stock with a reason (expired, damaged, spoiled, theft, sample, other); totals by reason.
+- **Processing / yield** (`SK10/2627/Y0001`): raw items out at average cost, finished items in sharing that cost by sales value; yield %.
+- **Transfers** (`SK10/2627/T0001`): send to another store of the account (stock out now), receiving store receives (stock in at the same cost), sender can cancel while in transit.
+- **Reorder**: products at or below min stock with a suggested quantity from recent sales, last supplier and rate; ticked lines become draft purchases per supplier.
+- Not in this phase: partial receipt of a transfer (receive all, then fix with a stock count), recipes / saved processing templates, cash denominations count, cashier-wise (per counter) closing.
 
 ## Verification for every phase
 

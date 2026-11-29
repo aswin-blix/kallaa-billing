@@ -3,6 +3,14 @@
 > Append-only, newest entry at the top. One entry per working session or phase step: what was done, checks run, problems hit and how they were fixed, what is left.
 > Format: `## YYYY-MM-DD — short title`.
 
+## 2026-11-29 — Phase 6: cash & stock operations built
+
+- Owner sent "Start Phase 6". Built in committed steps: database (`443c970`), expenses (`0b4ea77`), stock counts + wastage (`c60a6eb`), processing / yield (`6696987`), transfers (`252c7e0`), reorder (`9bacf7c`), day closing (`ff84341`).
+- Found by a test: the two-store RLS policy let a receiving store insert a transfer "from" another store. Added a restrictive `sender_inserts` policy (`Rls::forTwoStoreTable`, migration `000910`).
+- Browser check (manager ravi): wastage A0001 and category stock count A0002 saved and shown in movements with links; transfer T0001 to SK Fresh sent then cancelled (stock back); reorder lists low items; day closing preview matches the local bills, receipts and the cancelled purchase's ₹650 payment; all new pages return 200.
+- Checks: 141 tests, phpstan 0, pint, types, lint, build pass.
+- Left: owner check of Phases 4–6; receiving a transfer in the browser needs a SK Fresh login.
+
 ## 2026-11-29 — Phase 4 click-through, receipt numbering fix
 
 - Browser check of Phase 4 (manager ravi): purchases list, post the draft with ₹500 paid (SK10/2627/0002), record ₹150 payment, cancel (stock removed, ₹650 stays as supplier credit), stock balance totals match every action, movements, opening stock (Curd 30 → value +₹840).

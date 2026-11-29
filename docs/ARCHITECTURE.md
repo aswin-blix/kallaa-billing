@@ -20,7 +20,7 @@ Account (a business)  ──<  Store (a shop, login_code e.g. SKS1, invoice_pref
 ### Row-level security (the core safety net)
 
 - Two Postgres roles: `kallaa_owner` owns the schema and runs migrations (`--database=pgsql_owner`); the app runs as `kallaa_app`, which is not the owner and has NOBYPASSRLS.
-- Every tenant table gets `ENABLE` + `FORCE ROW LEVEL SECURITY` and one policy `tenant_isolation`, created by `App\Support\Tenancy\Rls::forAccountTable()` / `forStoreTable()` in the migration.
+- Every tenant table gets `ENABLE` + `FORCE ROW LEVEL SECURITY` and one policy `tenant_isolation`, created by `App\Support\Tenancy\Rls::forAccountTable()` / `forStoreTable()` in the migration. Transfer tables use `forTwoStoreTable()` (visible to sender `store_id` and receiver `to_store_id`) with an extra restrictive policy `sender_inserts` so only the sender can insert.
 - Policies read `app_bypass()`, `app_account_id()`, `app_store_ids()` (migration `000100`). Unset values mean **no rows** (fail closed).
 - `App\Support\Tenancy\TenantContext` sets those values with `set_config(..., false)` on the connection:
     - `SetTenantContext` middleware sets it from the logged-in user (account, allowed stores, current store from the session) and clears it after the request.
@@ -61,6 +61,14 @@ Account (a business)  ──<  Store (a shop, login_code e.g. SKS1, invoice_pref
 - Weighing-scale EAN-13 labels: `ScaleBarcode` (store settings prefix / item digits / weight-or-price, check digit verified); products match on `ltrim(scale_code, '0')`.
 - Receipt: Blade view `resources/views/receipts/bill.blade.php` (thermal 58/80 mm or A4). Public WhatsApp link `/b/{sale}` is a signed URL with no login; it looks the bill up as system, then renders inside that store's tenant context.
 - Held bills and the bill in progress live in the browser's `localStorage` per store (`kallaa.billing.*`); nothing is saved on the server until Pay.
+
+## Cash & stock operations (Phase 6)
+
+- Services: `App\Support\Stock\StockAdjustmentService` (counts + wastage), `ProcessingService`, `StockTransferService`; `App\Support\Cash\DayCash` (expected cash for a day) and `ClosedDays` (guard for closed dates). All stock changes still go through `StockLedger`.
+- Movement types: `adjustment` (count), `wastage`, `processing_out` / `processing_in`, `transfer_out` / `transfer_in` (a cancelled transfer comes back as `transfer_in` with a note). Movements carry `source_type` (`stock_adjustment`, `processing`, `stock_transfer`) and link from the movements page.
+- Transfers: `StockTransfer` uses `BelongsToTwoStores`; receive runs in the receiving store's context and cancel in the sender's, each with a `FOR UPDATE` lock on the transfer row so it happens once.
+- Day closing dates are Asia/Kolkata: `sales.sold_at` / `cancelled_at` are converted with `AT TIME ZONE 'Asia/Kolkata'`; payments use their `paid_on` / `received_on` / `spent_on` dates. "Changed since closing" = live expected cash ≠ stored expected cash.
+- Reorder (`ReorderController`): min stock = `coalesce(store_products.min_stock, products.min_stock)`; last purchase via `DISTINCT ON (product_id)` over posted purchases; drafts made with `PurchaseService::saveDraft`.
 
 ## Code map
 
