@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\Account;
 use App\Models\Device;
 use App\Models\Store;
 use App\Models\User;
@@ -46,6 +47,13 @@ class SetTenantContext
             return redirect()->route('login')->withErrors(['passcode' => __('This counter has been removed by your manager. Ask them to approve it again.')]);
         }
 
+        if ($user && $user->account_id && $this->accountSuspended($user)) {
+            Auth::guard('web')->logout();
+            $request->session()->invalidate();
+
+            return redirect()->route('login')->withErrors(['email' => __('This account is paused. Please contact Kallaa support.')]);
+        }
+
         if ($user && $user->account_id) {
             $storeIds = $this->storeIdsFor($user);
             $current = $request->session()->get(self::SESSION_STORE);
@@ -82,6 +90,12 @@ class SetTenantContext
         $request->session()->put(self::SESSION_STORE, $device->store_id);
 
         return true;
+    }
+
+    /** Suspended by the platform admin: nobody in the account can work until it is reactivated. */
+    private function accountSuspended(User $user): bool
+    {
+        return $this->context->runAsSystem(fn () => Account::query()->whereKey($user->account_id)->value('status')) === 'suspended';
     }
 
     /** @return list<string> */

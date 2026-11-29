@@ -20,6 +20,12 @@ class Rls
         self::apply($table, "app_bypass() OR {$column} = app_account_id()");
     }
 
+    /** Platform-only table (admin audit log): visible to system tasks and the admin area only, never to shops. */
+    public static function forPlatformTable(string $table): void
+    {
+        self::apply($table, 'app_bypass()');
+    }
+
     /** Table that belongs to one store of an account (transactions, devices, sequences). */
     public static function forStoreTable(string $table): void
     {

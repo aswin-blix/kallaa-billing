@@ -2,7 +2,10 @@
 import { Link, usePage } from '@inertiajs/vue3';
 import type { InertiaLinkProps } from '@inertiajs/vue3';
 import {
+    Building2,
     ChartColumn,
+    Plus,
+    Settings,
     LayoutDashboard,
     Menu,
     ReceiptText,
@@ -13,6 +16,12 @@ import { useSidebar } from '@/components/ui/sidebar';
 import { useCurrentUrl } from '@/composables/useCurrentUrl';
 import { useTrans } from '@/composables/useTrans';
 import { dashboard } from '@/routes';
+import { dashboard as adminDashboard } from '@/routes/admin';
+import { edit as editProfile } from '@/routes/profile';
+import {
+    create as adminAccountsCreate,
+    index as adminAccounts,
+} from '@/routes/admin/accounts';
 import { create as billingCreate } from '@/routes/billing';
 import { index as reportsIndex } from '@/routes/reports';
 import { index as salesIndex } from '@/routes/sales';
@@ -21,8 +30,9 @@ import { index as salesIndex } from '@/routes/sales';
 const { t } = useTrans();
 const { isCurrentUrl } = useCurrentUrl();
 const { setOpenMobile } = useSidebar();
+const page = usePage();
 const canSeeReports = (
-    usePage().props.auth.permissions as string[] | undefined
+    page.props.auth.permissions as string[] | undefined
 )?.includes('reports.view');
 
 type Tab = {
@@ -31,7 +41,7 @@ type Tab = {
     href: NonNullable<InertiaLinkProps['href']> | null;
 };
 
-const tabs: Tab[] = [
+const shopTabs: Tab[] = [
     { title: 'Home', icon: LayoutDashboard, href: dashboard() },
     { title: 'New bill', icon: ShoppingCart, href: billingCreate() },
     { title: 'Bills', icon: ReceiptText, href: salesIndex() },
@@ -41,6 +51,13 @@ const tabs: Tab[] = [
         href: canSeeReports ? reportsIndex() : null,
     },
 ];
+const adminTabs: Tab[] = [
+    { title: 'Overview', icon: LayoutDashboard, href: adminDashboard() },
+    { title: 'Accounts', icon: Building2, href: adminAccounts() },
+    { title: 'New account', icon: Plus, href: adminAccountsCreate() },
+    { title: 'Settings', icon: Settings, href: editProfile() },
+];
+const tabs = page.props.auth.user?.is_platform_admin ? adminTabs : shopTabs;
 </script>
 
 <template>

@@ -23,7 +23,10 @@ const page = usePage();
 const { t } = useTrans();
 const licence = computed(() => page.props.tenant?.licence ?? null);
 const navigation = computed(() =>
-    visibleNavigation(page.props.auth.permissions ?? []),
+    visibleNavigation(
+        page.props.auth.permissions ?? [],
+        !!page.props.auth.user?.is_platform_admin,
+    ),
 );
 const licenceOk = computed(
     () =>

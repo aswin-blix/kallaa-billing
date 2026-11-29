@@ -568,5 +568,7 @@
     "You owe suppliers": "சப்ளையர்களுக்கு நீங்கள் தர வேண்டியது",
     "Today is closed": "இன்று முடிக்கப்பட்டது",
     "Cash expected in the drawer": "பெட்டியில் இருக்க வேண்டிய ரொக்கம்",
-    ":count bills": ":count பில்கள்"
+    ":count bills": ":count பில்கள்",
+    "This account is paused. Please contact Kallaa support.": "இந்தக் கணக்கு நிறுத்தி வைக்கப்பட்டுள்ளது. Kallaa உதவி மையத்தைத் தொடர்பு கொள்ளவும்.",
+    "Platform admins use the admin area.": "தளம் நிர்வாகிகள் நிர்வாகப் பகுதியைப் பயன்படுத்தவும்."
 }

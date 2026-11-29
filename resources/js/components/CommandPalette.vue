@@ -37,6 +37,7 @@ type Entry = {
 const entries = computed<Entry[]>(() => {
     const pages: Entry[] = visibleNavigation(
         page.props.auth.permissions ?? [],
+        !!page.props.auth.user?.is_platform_admin,
     ).flatMap((group) =>
         group.items.map((item) => ({
             key: `page:${item.title}`,

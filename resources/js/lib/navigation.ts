@@ -1,7 +1,9 @@
 import type { InertiaLinkProps } from '@inertiajs/vue3';
 import type { LucideIcon } from '@lucide/vue';
 import {
+    Building2,
     ClipboardCheck,
+    Plus,
     ArrowLeftRight,
     Banknote,
     Boxes,
@@ -28,6 +30,11 @@ import {
     Wallet,
 } from '@lucide/vue';
 import { dashboard } from '@/routes';
+import { dashboard as adminDashboard } from '@/routes/admin';
+import {
+    create as adminAccountsCreate,
+    index as adminAccounts,
+} from '@/routes/admin/accounts';
 import { edit as billSettingsEdit } from '@/routes/bill-settings';
 import { create as billingCreate } from '@/routes/billing';
 import { index as countersIndex } from '@/routes/counters';
@@ -287,8 +294,42 @@ export const appNavigation: AppNavGroup[] = [
     },
 ];
 
+/** The platform admin's own menu (they never see shop pages). */
+export const adminNavigation: AppNavGroup[] = [
+    {
+        title: 'Platform',
+        items: [
+            {
+                title: 'Admin overview',
+                icon: LayoutDashboard,
+                href: adminDashboard(),
+                keywords: 'licences expiring usage',
+            },
+            {
+                title: 'Accounts',
+                icon: Building2,
+                href: adminAccounts(),
+                keywords: 'customers shops stores owners',
+            },
+            {
+                title: 'New account',
+                icon: Plus,
+                href: adminAccountsCreate(),
+                keywords: 'add customer shop setup',
+            },
+        ],
+    },
+];
+
 /** Menu groups with items the user is allowed to see. */
-export function visibleNavigation(permissions: string[]): AppNavGroup[] {
+export function visibleNavigation(
+    permissions: string[],
+    isPlatformAdmin = false,
+): AppNavGroup[] {
+    if (isPlatformAdmin) {
+        return adminNavigation;
+    }
+
     return appNavigation
         .map((group) => ({
             ...group,

@@ -2,8 +2,10 @@
 
 use App\Http\Middleware\EnsureDeviceKey;
 use App\Http\Middleware\EnsureLicenceActive;
+use App\Http\Middleware\EnsurePlatformAdmin;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\KeepPlatformAdminOut;
 use App\Http\Middleware\SetTenantContext;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -23,12 +25,16 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->alias([
             'licence.active' => EnsureLicenceActive::class,
+            'platform.admin' => EnsurePlatformAdmin::class,
+            'shop' => KeepPlatformAdminOut::class,
         ]);
 
         // The account/store must be known before route-model binding loads {device} or {user},
         // otherwise row-level security hides the record and the route 404s.
         $middleware->prependToPriorityList(before: SubstituteBindings::class, prepend: EnsureDeviceKey::class);
         $middleware->prependToPriorityList(before: SubstituteBindings::class, prepend: SetTenantContext::class);
+        // The admin area runs as system, so {account} / {store} bindings must happen inside it.
+        $middleware->prependToPriorityList(before: SubstituteBindings::class, prepend: EnsurePlatformAdmin::class);
 
         $middleware->web(append: [
             HandleAppearance::class,

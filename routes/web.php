@@ -1,5 +1,8 @@
 <?php
 
+use App\Http\Controllers\Admin\AccountController as AdminAccountController;
+use App\Http\Controllers\Admin\OverviewController as AdminOverviewController;
+use App\Http\Controllers\Admin\StoreController as AdminStoreController;
 use App\Http\Controllers\Auth\StoreLoginController;
 use App\Http\Controllers\BillingController;
 use App\Http\Controllers\BillSettingsController;
@@ -23,6 +26,7 @@ use App\Http\Controllers\StockController;
 use App\Http\Controllers\StockTransferController;
 use App\Http\Controllers\WorkspaceController;
 use App\Support\Masters\MasterResources;
+use Illuminate\Auth\Middleware\RequirePassword;
 use Illuminate\Support\Facades\Route;
 
 Route::redirect('/', '/dashboard')->name('home');
@@ -44,7 +48,25 @@ Route::middleware('guest')->group(function () {
         ->name('counter-requests.store');
 });
 
-Route::middleware(['auth'])->group(function () {
+// Platform admin area (accounts, stores, licences). Runs as system; asks for the password again.
+Route::prefix('admin')->name('admin.')->middleware(['auth', 'platform.admin', RequirePassword::class])->group(function () {
+    Route::get('/', AdminOverviewController::class)->name('dashboard');
+    Route::get('accounts', [AdminAccountController::class, 'index'])->name('accounts.index');
+    Route::get('accounts/create', [AdminAccountController::class, 'create'])->name('accounts.create');
+    Route::post('accounts', [AdminAccountController::class, 'store'])->name('accounts.store');
+    Route::get('accounts/{account}', [AdminAccountController::class, 'show'])->whereUuid('account')->name('accounts.show');
+    Route::put('accounts/{account}', [AdminAccountController::class, 'update'])->whereUuid('account')->name('accounts.update');
+    Route::post('accounts/{account}/status', [AdminAccountController::class, 'status'])->whereUuid('account')->name('accounts.status');
+    Route::post('accounts/{account}/owners/{user}/password', [AdminAccountController::class, 'resetOwnerPassword'])->whereUuid('account')->whereNumber('user')->name('accounts.owners.password');
+    Route::post('accounts/{account}/stores', [AdminStoreController::class, 'store'])->whereUuid('account')->name('accounts.stores.store');
+    Route::get('stores/{store}', [AdminStoreController::class, 'show'])->whereUuid('store')->name('stores.show');
+    Route::put('stores/{store}', [AdminStoreController::class, 'update'])->whereUuid('store')->name('stores.update');
+    Route::post('stores/{store}/renew', [AdminStoreController::class, 'renew'])->whereUuid('store')->name('stores.renew');
+    Route::put('stores/{store}/licence', [AdminStoreController::class, 'updateLicence'])->whereUuid('store')->name('stores.licence');
+    Route::post('stores/{store}/devices/{device}/revoke', [AdminStoreController::class, 'revokeDevice'])->whereUuid('store')->whereUuid('device')->name('stores.devices.revoke');
+});
+
+Route::middleware(['auth', 'shop'])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');
     Route::inertia('licence-inactive', 'LicenceInactive')->name('licence.inactive');
 
