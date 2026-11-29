@@ -8,6 +8,7 @@ import {
     DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
 import UserInfo from '@/components/UserInfo.vue';
+import { forgetOfflineData } from '@/lib/offline/serviceWorker';
 import { logout } from '@/routes';
 import { edit } from '@/routes/profile';
 import type { User } from '@/types';
@@ -18,6 +19,8 @@ type Props = {
 
 const handleLogout = () => {
     router.flushAll();
+    // Shared counter PCs: the next person must not see this user's billing page or customers offline.
+    void forgetOfflineData();
 };
 
 defineProps<Props>();

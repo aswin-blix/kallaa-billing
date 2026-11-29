@@ -23,6 +23,7 @@ import {
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { useTrans } from '@/composables/useTrans';
+import { forgetOfflineData } from '@/lib/offline/serviceWorker';
 import { store as requestCounter } from '@/routes/counter-requests';
 import {
     passcode as passcodeLogin,
@@ -76,6 +77,8 @@ const TAB_KEY = 'kallaa.loginTab';
 const tab = ref<Tab>(props.counter ? 'counter' : 'staff');
 
 onMounted(() => {
+    // Logged out (or the session ended): drop the offline copy of the last user's billing page.
+    void forgetOfflineData();
     try {
         const saved = localStorage.getItem(TAB_KEY) as Tab | null;
         if (saved && !props.counter && tabs.some((x) => x.id === saved)) {

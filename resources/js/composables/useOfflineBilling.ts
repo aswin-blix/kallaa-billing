@@ -19,6 +19,7 @@ import {
     takeNumber,
 } from '@/lib/offline/outbox';
 import type { SyncSummary } from '@/lib/offline/outbox';
+import { forgetOfflineData } from '@/lib/offline/serviceWorker';
 
 const SYNC_EVERY_MS = 20_000;
 const REFRESH_AFTER_MS = 15 * 60_000;
@@ -91,6 +92,8 @@ export function useOfflineBilling(
             const summary = await sendOutbox(urls.sync, storeId.value);
             lastSync.value = summary;
             needsLogin.value = summary.needsLogin;
+            // The session is gone: the cached page and customer list belong to a logged-out user.
+            if (summary.needsLogin) await forgetOfflineData();
             reachable.value = !summary.offline;
             if (summary.problem) {
                 failures++;

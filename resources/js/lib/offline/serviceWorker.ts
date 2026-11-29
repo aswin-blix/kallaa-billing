@@ -1,3 +1,5 @@
+import { kvDeletePrefix } from '@/lib/offline/db';
+
 /**
  * Registers the service worker that keeps the billing screen working offline (built app only;
  * the Vite dev server serves files differently).
@@ -29,4 +31,32 @@ export async function keepBillingOffline(): Promise<void> {
             if (url.includes('/build/')) assets.push(url);
         });
     worker.postMessage({ type: 'keep-billing', assets: [...new Set(assets)] });
+}
+
+/**
+ * Forget what this browser kept for offline billing once nobody is logged in: the cached billing
+ * page (it holds the last user's name, store and permissions) and the downloaded catalogue (it holds
+ * customers' phones and dues). Bills still waiting to be sent and the counter's number series stay:
+ * those sales already happened and must reach the server after the next login.
+ */
+export async function forgetOfflineData(): Promise<void> {
+    try {
+        if (typeof caches !== 'undefined') {
+            const names = await caches.keys();
+            await Promise.all(
+                names
+                    .filter((name) => name.endsWith('-pages'))
+                    .map((name) => caches.delete(name)),
+            );
+        }
+    } catch {
+        // Storage blocked: nothing was kept.
+    }
+    try {
+        if (typeof indexedDB !== 'undefined') {
+            await kvDeletePrefix('catalogue:');
+        }
+    } catch {
+        // Storage blocked: nothing was kept.
+    }
 }

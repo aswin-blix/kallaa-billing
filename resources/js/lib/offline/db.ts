@@ -55,6 +55,17 @@ export async function kvSet(key: string, value: unknown): Promise<void> {
     await done((await store('kv', 'readwrite')).put(value, key));
 }
 
+/** Remove every kv entry whose key starts with this prefix (e.g. "catalogue:"). */
+export async function kvDeletePrefix(prefix: string): Promise<void> {
+    const kv = await store('kv', 'readwrite');
+    const keys = (await done(kv.getAllKeys())) as IDBValidKey[];
+    await Promise.all(
+        keys
+            .filter((k) => typeof k === 'string' && k.startsWith(prefix))
+            .map((k) => done(kv.delete(k))),
+    );
+}
+
 export type OutboxEntry = {
     id: string;
     storeId: string;

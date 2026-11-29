@@ -8,7 +8,7 @@
  *  - everything else (catalogue, sync, Inertia requests): straight to the network, never cached.
  *    The catalogue and waiting bills live in IndexedDB, not here.
  */
-const VERSION = 'kallaa-v2';
+const VERSION = 'kallaa-v3';
 const PAGES = `${VERSION}-pages`;
 const ASSETS = `${VERSION}-assets`;
 const BILLING = '/billing';
