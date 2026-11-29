@@ -275,7 +275,8 @@ class OfflineBillingTest extends TestCase
         ]));
 
         $this->sync([
-            $this->offlineBill(1, ['items' => [['product_id' => $this->rice->id, 'qty' => 2, 'rate' => '45']], 'payments' => [['payment_method_id' => $this->methodId('cash'), 'amount' => 90]]]),
+            // The counter's catalogue is from before the change, so ₹45 was a real price for it.
+            $this->offlineBill(1, ['catalogue_at' => now()->subDays(2)->toIso8601String(), 'items' => [['product_id' => $this->rice->id, 'qty' => 2, 'rate' => '45']], 'payments' => [['payment_method_id' => $this->methodId('cash'), 'amount' => 90]]]),
             $held = $this->offlineBill(2, ['items' => [['product_id' => $this->rice->id, 'qty' => 2, 'rate' => '5']], 'payments' => [['payment_method_id' => $this->methodId('cash'), 'amount' => 10]], 'grand_total' => '10.00']),
             $this->offlineBill(3, ['items' => [['product_id' => $this->rice->id, 'qty' => 1, 'rate' => '50', 'discount_pct' => 50]]]),
         ])->assertOk()
@@ -292,6 +293,45 @@ class OfflineBillingTest extends TestCase
         $this->sync([$held])->assertJsonPath('results.0.status', 'held');
         $this->assertSame(2, $this->asSystem(fn () => $failure->fresh()?->attempts));
         $this->assertSame('8.000', $this->stockQty($this->rice), 'Held bills do not move stock.');
+    }
+
+    public function test_an_old_price_counts_only_if_the_counters_catalogue_had_it(): void
+    {
+        $change = fn (?string $old, ?string $new, $at, ?string $store = null) => $this->asSystem(fn () => DB::table('price_changes')->insert([
+            'id' => (string) Str::uuid7(), 'account_id' => $this->shop->account_id, 'store_id' => $store, 'product_id' => $this->rice->id,
+            'field' => 'selling_price', 'old_value' => $old, 'new_value' => $new, 'source' => 'form', 'created_at' => $at,
+        ]));
+        $bill = fn (int $n, string $rate, array $extra = []) => $this->offlineBill($n, [
+            'items' => [['product_id' => $this->rice->id, 'qty' => 1, 'rate' => $rate]],
+            'payments' => [['payment_method_id' => $this->methodId('cash'), 'amount' => $rate]], ...$extra,
+        ]);
+
+        // A typo (₹5) fixed a minute later, ten days ago.
+        $change('50', '5', now()->subDays(10));
+        $change('5', '50', now()->subDays(10)->addMinute());
+
+        $this->sync([
+            // A catalogue from yesterday never had ₹5.
+            $bill(1, '5', ['catalogue_at' => now()->subDay()->toIso8601String()]),
+            // Without a catalogue time only the price at the sale counts.
+            $bill(2, '5'),
+            // A catalogue made during that minute really had ₹5: accepted and flagged.
+            $bill(3, '5', ['catalogue_at' => now()->subDays(10)->addSeconds(30)->toIso8601String(), 'sold_at' => now()->subDays(10)->addSeconds(40)->toIso8601String()]),
+        ])->assertOk()
+            ->assertJsonPath('results.0.status', 'held')
+            ->assertJsonPath('results.1.status', 'held')
+            ->assertJsonPath('results.2.status', 'synced')
+            ->assertJsonPath('results.2.issues.0.code', 'price_changed');
+
+        // Another store's price is not this store's price.
+        $other = $this->storeWithLicence(['account_id' => $this->shop->account_id]);
+        $change(null, '42', now()->subDays(3), $other->id);
+        $this->sync([$bill(4, '42', ['catalogue_at' => now()->subDays(5)->toIso8601String()])])->assertJsonPath('results.0.status', 'held');
+
+        // This store's own override that ended yesterday is fine for a catalogue from before that.
+        $change(null, '48', now()->subDays(3), $this->shop->id);
+        $change('48', null, now()->subDay(), $this->shop->id);
+        $this->sync([$bill(5, '48', ['catalogue_at' => now()->subDays(2)->toIso8601String()])])->assertJsonPath('results.0.status', 'synced');
     }
 
     public function test_a_removed_counter_or_a_bill_after_the_licence_ended_is_held(): void

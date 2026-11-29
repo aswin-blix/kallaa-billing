@@ -97,6 +97,7 @@ class SaleService
             'created_by' => $createdBy,
             'synced_by' => $syncedBy,
             'issues' => $issues,
+            'catalogue_at' => is_string($data['catalogue_at'] ?? null) ? $data['catalogue_at'] : null,
         ];
 
         // Two tries: a clash on the printed number (another request claimed it at the same moment)
@@ -118,7 +119,7 @@ class SaleService
 
     /**
      * @param  array<string, mixed>  $data
-     * @param  array{number: string, sold_at: string, trusted: bool, created_by: int|null, synced_by: int|null, issues: list<array{code: string, message: string}>}|null  $offline
+     * @param  array{number: string, sold_at: string, trusted: bool, created_by: int|null, synced_by: int|null, issues: list<array{code: string, message: string}>, catalogue_at: string|null}|null  $offline
      */
     private function store(string $id, array $data, User $user, Device $counter, ?array $offline = null): Sale
     {
@@ -157,9 +158,10 @@ class SaleService
             $rate = isset($line['rate']) && $line['rate'] !== '' ? StockLedger::dec((string) $line['rate'], 2) : $storePrice;
             $pct = StockLedger::dec((string) ($line['discount_pct'] ?? 0), 2);
             $qty = StockLedger::dec((string) $line['qty'], 3);
+            $ignored = [];
 
             if (! $canChangePrice && ! $trusted && bccomp($rate, $storePrice, 2) !== 0) {
-                if ($offline !== null && $this->wasRecentPrice($product, $store->id, $rate)) {
+                if ($offline !== null && $this->wasPriceDuring($product, $store->id, $rate, $this->offlineTime($offline['sold_at'], $ignored), $offline['catalogue_at'])) {
                     $issues[] = self::issue('price_changed', ':product was billed at :old; the price is now :new.', ['product' => $product->name, 'old' => $rate, 'new' => $storePrice]);
                 } else {
                     throw ValidationException::withMessages(["items.{$i}.rate" => __('Only a manager can change prices or give discounts.')]);
@@ -510,16 +512,74 @@ class SaleService
             ->selectRaw('coalesce(ps.qty, 0) as stock_qty');
     }
 
-    /** Was this the selling price at some point in the last 30 days (the counter's catalogue may be old)? */
-    private function wasRecentPrice(Product $product, string $storeId, string $rate): bool
+    /** How far back an offline counter's catalogue may be trusted. */
+    public const MAX_CATALOGUE_AGE_DAYS = 30;
+
+    /**
+     * Was $rate this store's selling price at some moment between when the counter's catalogue was
+     * made and when the bill was sold? Only then did the cashier bill at a real price. Without the
+     * catalogue time only the price at the moment of sale counts.
+     *
+     * @param  numeric-string  $rate
+     */
+    private function wasPriceDuring(Product $product, string $storeId, string $rate, CarbonInterface $soldAt, ?string $catalogueAt): bool
     {
-        return DB::table('price_changes')
+        $from = $soldAt;
+        if ($catalogueAt !== null) {
+            try {
+                $from = max(now()->parse($catalogueAt), $soldAt->copy()->subDays(self::MAX_CATALOGUE_AGE_DAYS));
+            } catch (\Throwable) {
+                $from = $soldAt;
+            }
+            $from = min($from, $soldAt);
+        }
+
+        /** @var list<object{store_id: string|null, old_value: string|null, new_value: string|null, created_at: string}> $changes */
+        $changes = DB::table('price_changes')
             ->where('product_id', $product->id)
             ->where('field', 'selling_price')
             ->where(fn ($q) => $q->whereNull('store_id')->orWhere('store_id', $storeId))
-            ->where('created_at', '>=', now()->subDays(30))
-            ->where(fn ($q) => $q->where('old_value', $rate)->orWhere('new_value', $rate))
-            ->exists();
+            ->orderBy('created_at')->orderBy('id')
+            ->get(['store_id', 'old_value', 'new_value', 'created_at'])->all();
+
+        $override = DB::table('store_products')->where('store_id', $storeId)->where('product_id', $product->id)->value('selling_price');
+        $current = ['store' => $override !== null ? (string) $override : null, 'account' => (string) $product->getRawOriginal('selling_price')];
+
+        // The price at the start of the window, then after every change inside it.
+        $moments = [$from];
+        foreach ($changes as $change) {
+            $at = now()->parse($change->created_at);
+            if ($at->greaterThan($from) && $at->lessThanOrEqualTo($soldAt)) {
+                $moments[] = $at;
+            }
+        }
+
+        foreach ($moments as $moment) {
+            $store = $this->priceAt($changes, $storeId, $moment, $current['store']);
+            $price = $store ?? $this->priceAt($changes, null, $moment, $current['account']);
+            if ($price !== null && bccomp(StockLedger::dec($price, 2), $rate, 2) === 0) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * One level's price (store override or account price) at a moment: the last change on or before
+     * it, else the value before the first change after it, else today's value.
+     *
+     * @param  list<object{store_id: string|null, old_value: string|null, new_value: string|null, created_at: string}>  $changes
+     */
+    private function priceAt(array $changes, ?string $storeId, CarbonInterface $moment, ?string $current): ?string
+    {
+        $level = array_values(array_filter($changes, fn ($c) => $c->store_id === $storeId));
+        $before = array_filter($level, fn ($c) => now()->parse($c->created_at)->lessThanOrEqualTo($moment));
+        if ($before !== []) {
+            return end($before)->new_value;
+        }
+
+        return $level !== [] ? $level[0]->old_value : $current;
     }
 
     /**

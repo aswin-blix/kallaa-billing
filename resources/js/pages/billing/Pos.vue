@@ -749,6 +749,8 @@ async function saveOffline(): Promise<void> {
             // Who made it: the bill may be sent later under someone else's login.
             user_id:
                 (page.props.auth.user as { id?: number } | null)?.id ?? null,
+            // When the prices used were made by the server (a price may have changed since).
+            catalogue_at: cat.version,
             mode: mode.value,
             customer_id: b.customer?.id ?? null,
             customer_name: b.customer ? null : b.customerName || null,

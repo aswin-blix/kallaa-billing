@@ -311,6 +311,7 @@ class OfflineBillingController extends Controller
             'notes' => ['nullable', 'string', 'max:300'],
             'grand_total' => ['nullable', 'numeric'],
             'user_id' => ['nullable', 'integer'],
+            'catalogue_at' => ['nullable', 'date'],
             'items' => ['required', 'array', 'min:1', 'max:'.BillingController::MAX_LINES],
             'items.*.product_id' => ['required', 'uuid'],
             'items.*.qty' => ['required', 'numeric', 'gt:0', 'max:99999'],
