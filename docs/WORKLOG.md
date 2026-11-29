@@ -3,6 +3,14 @@
 > Append-only, newest entry at the top. One entry per working session or phase step: what was done, checks run, problems hit and how they were fixed, what is left.
 > Format: `## YYYY-MM-DD — short title`.
 
+## 2026-11-29 — Audit M1–M3 fixed
+
+- Owner asked to fix M1, M2 and M3. One commit each with a test (fix log in [AUDIT-2026-11-29.md](AUDIT-2026-11-29.md) §6).
+- M1: sync holds bills when the licence is missing, paused, or ended more than 7 days ago. M2: re-sent held bills follow the manager's decision. M3: offline bills carry the maker's user id; new migration `001200` adds `sales.synced_by` (run as owner locally).
+- M3 also closes a gap the audit didn't list: price checks on synced bills used the sending login's permissions, so a manager's login could approve a cashier's offline discount just by syncing it. They now use the maker's.
+- Checks: tests 172 passed, phpstan 0 errors, pint pass, types/lint pass, build pass.
+- Left: remaining Medium/Low audit items (M4 onwards).
+
 ## 2026-11-29 — Audit High findings H1–H7 fixed
 
 - Owner asked to fix H1–H7 first. One commit per finding (see the fix log in [AUDIT-2026-11-29.md](AUDIT-2026-11-29.md) §6), each with tests; 7 new PHP tests.
