@@ -7,6 +7,7 @@ use App\Models\Customer;
 use App\Models\Device;
 use App\Models\Licence;
 use App\Models\PaymentMethod;
+use App\Models\Sale;
 use App\Models\Store;
 use App\Models\SyncFailure;
 use App\Models\User;
@@ -166,6 +167,13 @@ class OfflineBillingController extends Controller
                 continue;
             }
 
+            // Already with a manager, or already decided: never save it a second way.
+            if ($answer = $this->alreadyHeld($id)) {
+                $results[] = $answer;
+
+                continue;
+            }
+
             try {
                 $data = $this->validated($raw);
                 if (! $counter) {
@@ -195,6 +203,41 @@ class OfflineBillingController extends Controller
         }
 
         return response()->json(['results' => $results]);
+    }
+
+    /**
+     * The answer for a bill that is (or was) held for review: still open → held again; accepted →
+     * the saved bill; discarded → the counter drops it. Null when it was never held.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function alreadyHeld(string $id): ?array
+    {
+        $failure = SyncFailure::query()
+            ->where(fn ($q) => $q->whereKey($id)->orWhere('payload->original_id', $id))
+            ->first();
+
+        if ($failure === null) {
+            return null;
+        }
+
+        if ($failure->status === SyncFailure::DISCARDED) {
+            return ['id' => $id, 'status' => 'discarded', 'error' => __('A manager discarded this bill, so it was not saved.')];
+        }
+
+        if ($failure->status === SyncFailure::ACCEPTED && ($sale = Sale::query()->whereKey($failure->id)->first())) {
+            return [
+                'id' => $id,
+                'status' => 'duplicate',
+                'number' => $sale->number,
+                'printed_number' => $sale->printed_number,
+                'issues' => $sale->sync_issues ?? [],
+            ];
+        }
+
+        $failure->update(['attempts' => $failure->attempts + 1]);
+
+        return ['id' => $id, 'status' => 'held', 'error' => $failure->error];
     }
 
     /**
@@ -282,7 +325,10 @@ class OfflineBillingController extends Controller
     {
         $existing = $newId ? null : SyncFailure::query()->find($id);
         if ($existing) {
-            $existing->update(['error' => mb_substr($error, 0, 500), 'attempts' => $existing->attempts + 1]);
+            // A manager's decision is never overwritten.
+            if ($existing->status === SyncFailure::OPEN) {
+                $existing->update(['error' => mb_substr($error, 0, 500), 'attempts' => $existing->attempts + 1]);
+            }
 
             return;
         }

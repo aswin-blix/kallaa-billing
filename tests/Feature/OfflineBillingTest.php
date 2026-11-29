@@ -365,6 +365,33 @@ class OfflineBillingTest extends TestCase
         $this->actingAs($this->manager)->get(route('billing.review'))->assertInertia(fn ($page) => $page->has('failures', 0)->has('flagged', 0));
     }
 
+    public function test_a_bill_already_held_or_decided_is_never_saved_a_second_way(): void
+    {
+        $cheap = ['items' => [['product_id' => $this->rice->id, 'qty' => 1, 'rate' => '5']], 'payments' => [['payment_method_id' => $this->methodId('cash'), 'amount' => 5]]];
+        $this->sync([$discarded = $this->offlineBill(1, $cheap), $accepted = $this->offlineBill(2, $cheap), $open = $this->offlineBill(3, $cheap)])
+            ->assertJsonPath('results.0.status', 'held');
+
+        $this->actingAs($this->manager)->post(route('billing.review.discard', $discarded['id']), ['note' => 'Test bill'])->assertSessionHasNoErrors();
+        $this->actingAs($this->manager)->post(route('billing.review.accept', $accepted['id']))->assertSessionHasNoErrors();
+
+        // The price is now ₹5, so a plain re-send would pass the price check.
+        $this->asSystem(fn () => $this->rice->update(['selling_price' => '5']));
+        $stock = $this->stockQty($this->rice);
+
+        // Sent again (a second tab, or a reply that never arrived).
+        $this->sync([$discarded, $accepted, $open])->assertOk()
+            ->assertJsonPath('results.0.status', 'discarded')
+            ->assertJsonPath('results.1.status', 'duplicate')
+            ->assertJsonPath('results.1.number', $this->number(2))
+            ->assertJsonPath('results.2.status', 'held');
+
+        $this->assertFalse($this->asSystem(fn () => Sale::query()->whereKey($discarded['id'])->exists()));
+        $this->assertFalse($this->asSystem(fn () => Sale::query()->whereKey($open['id'])->exists()), 'Still waiting for the manager.');
+        $this->assertSame($stock, $this->stockQty($this->rice));
+        $this->assertSame(SyncFailure::DISCARDED, $this->asSystem(fn () => SyncFailure::query()->findOrFail($discarded['id'])->status));
+        $this->assertSame(2, $this->asSystem(fn () => SyncFailure::query()->findOrFail($open['id'])->attempts));
+    }
+
     public function test_other_stores_never_see_held_bills(): void
     {
         $this->sync([$held = $this->offlineBill(1, ['items' => [['product_id' => $this->rice->id, 'qty' => 1, 'rate' => '1']]])])->assertOk();

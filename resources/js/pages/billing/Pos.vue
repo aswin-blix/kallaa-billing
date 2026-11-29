@@ -955,6 +955,7 @@ const qtyText = (v: string | number, d: number) =>
                     offline.needsLogin.value ||
                     offline.lastSync.value?.problem ||
                     offline.lastSync.value?.held.length ||
+                    offline.lastSync.value?.discarded.length ||
                     offline.lastSync.value?.renumbered.length
                 "
                 class="flex flex-wrap items-center gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200"
@@ -978,6 +979,12 @@ const qtyText = (v: string | number, d: number) =>
                     <span v-else-if="offline.lastSync.value?.problem">{{
                         t(
                             "Some waiting bills couldn't be sent because of a server problem. They will be tried again.",
+                        )
+                    }}</span>
+                    <span v-if="offline.lastSync.value?.discarded.length">{{
+                        t(
+                            ':count waiting bills had been discarded by a manager and were not saved.',
+                            { count: offline.lastSync.value.discarded.length },
                         )
                     }}</span>
                     <span v-if="offline.lastSync.value?.held.length">{{

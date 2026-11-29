@@ -84,7 +84,7 @@ export async function takeNumber(
 export type SyncResult = {
     id: string;
     /** error: the server could not take it this time; it stays in the queue. */
-    status: 'synced' | 'duplicate' | 'held' | 'invalid' | 'error';
+    status: 'synced' | 'duplicate' | 'held' | 'invalid' | 'error' | 'discarded';
     number?: string;
     printed_number?: string | null;
     issues?: { code: string; message: string }[];
@@ -94,6 +94,8 @@ export type SyncResult = {
 export type SyncSummary = {
     sent: number;
     held: SyncResult[];
+    /** A manager had already discarded these: not saved, dropped from the queue. */
+    discarded: SyncResult[];
     renumbered: SyncResult[];
     /** The session ended (logged out / page too old): log in again to send. */
     needsLogin: boolean;
@@ -124,6 +126,7 @@ export async function sendOutbox(
     const summary: SyncSummary = {
         sent: 0,
         held: [],
+        discarded: [],
         renumbered: [],
         needsLogin: false,
         offline: false,
@@ -181,6 +184,7 @@ export async function sendOutbox(
             await outboxDelete(result.id);
             summary.sent++;
             if (result.status === 'held') summary.held.push(result);
+            if (result.status === 'discarded') summary.discarded.push(result);
             if (result.printed_number) summary.renumbered.push(result);
         }
         if (summary.failed > 0) summary.problem = 'server';
