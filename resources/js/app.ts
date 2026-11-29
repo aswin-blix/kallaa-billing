@@ -4,6 +4,7 @@ import AppLayout from '@/layouts/AppLayout.vue';
 import AuthLayout from '@/layouts/AuthLayout.vue';
 import SettingsLayout from '@/layouts/settings/Layout.vue';
 import { initializeFlashToast } from '@/lib/flashToast';
+import { registerServiceWorker } from '@/lib/offline/serviceWorker';
 
 const appName = import.meta.env.VITE_APP_NAME || 'Kallaa Billing';
 
@@ -38,3 +39,6 @@ initializeTheme();
 
 // This will listen for flash toast data from the server...
 initializeFlashToast();
+
+// Keeps the billing screen working without internet (see public/sw.js).
+registerServiceWorker();

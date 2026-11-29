@@ -3,7 +3,9 @@ import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import {
     Banknote,
     CheckCircle2,
+    CloudOff,
     MessageCircle,
+    RefreshCw,
     Minus,
     MonitorSmartphone,
     PauseCircle,
@@ -35,14 +37,22 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { useOfflineBilling } from '@/composables/useOfflineBilling';
 import { useTrans } from '@/composables/useTrans';
-import { formatMoney, formatQuantity } from '@/lib/format';
+import { formatDateTime, formatMoney, formatQuantity } from '@/lib/format';
+import { searchCatalogue, searchCustomers } from '@/lib/offline/catalogue';
+import { printReceipt } from '@/lib/offline/receipt';
+import { keepBillingOffline } from '@/lib/offline/serviceWorker';
+import type { OfflineReceipt } from '@/lib/offline/receipt';
 import { round } from '@/lib/purchase';
 import { calculateSale, uuidv7, whatsappLink } from '@/lib/sale';
 import {
+    catalogue as catalogueRoute,
     customers as customersRoute,
     lookup,
+    review as reviewRoute,
     store as storeSale,
+    sync as syncRoute,
     upiQr,
 } from '@/routes/billing';
 import { index as countersIndex } from '@/routes/counters';
@@ -107,6 +117,8 @@ type SavedSale = {
     customer_phone: string | null;
     print_url: string;
     share_url: string;
+    /** Made offline: printed here, sent to the server later. */
+    offline?: boolean;
 };
 
 const props = defineProps<{
@@ -120,6 +132,7 @@ const props = defineProps<{
     paymentMethods: Method[];
     canChangePrice: boolean;
     canManageCounters: boolean;
+    canReview: boolean;
     tiles: Item[];
     categories: { id: string; name: string; name_ta: string | null }[];
     maxLines: number;
@@ -135,6 +148,12 @@ const money = (v: string | number) => formatMoney(v, locale.value);
 const label = (i: { name: string; name_ta: string | null }) =>
     locale.value === 'ta' && i.name_ta ? i.name_ta : i.name;
 const storeKey = computed(() => page.props.tenant?.currentStore?.id ?? 'store');
+
+/* ---------- Offline: local catalogue, number series and the queue of waiting bills ---------- */
+const offline = useOfflineBilling(storeKey, {
+    catalogue: catalogueRoute.url(),
+    sync: syncRoute.url(),
+});
 
 /* ---------- Mode ---------- */
 const mode = ref<Mode>(
@@ -268,6 +287,13 @@ async function fetchItems(
     data: Item[];
     exact: boolean;
 } | null> {
+    // The local catalogue answers at once and works without internet.
+    if (offline.catalogue.value) {
+        return searchCatalogue(offline.catalogue.value, term, category) as {
+            data: Item[];
+            exact: boolean;
+        };
+    }
     controller?.abort();
     controller = new AbortController();
     searching.value = true;
@@ -379,6 +405,13 @@ let customerTimer: ReturnType<typeof setTimeout> | undefined;
 watch(customerQuery, (term) => {
     clearTimeout(customerTimer);
     customerTimer = setTimeout(async () => {
+        if (offline.catalogue.value) {
+            customerResults.value = searchCustomers(
+                offline.catalogue.value,
+                term,
+            );
+            return;
+        }
         try {
             const response = await fetch(
                 customersRoute.url({ query: { q: term } }),
@@ -511,6 +544,11 @@ const firstError = computed(() => Object.values(errors.value)[0]);
 
 function save(): void {
     if (saving.value) return;
+    // Offline, server unreachable, or older bills still waiting: this bill joins the queue.
+    if (offline.useQueue.value) {
+        void saveOffline();
+        return;
+    }
     saving.value = true;
     errors.value = {};
     const b = bill.value;
@@ -547,12 +585,200 @@ function save(): void {
                     saved.value = sale;
                     payOpen.value = false;
                     bill.value = blankBill();
+                    void offline.noteOnlineNumber(sale.number);
                 }
             },
             onError: (e) => (errors.value = e as Record<string, string>),
+            // The connection dropped: keep the bill (same id) in the queue instead.
+            onNetworkError: () => {
+                offline.markUnreachable();
+                saving.value = false;
+                void saveOffline();
+                return false;
+            },
             onFinish: () => (saving.value = false),
         },
     );
+}
+
+const lastReceipt = ref<OfflineReceipt | null>(null);
+
+/** Make the bill on this counter: number it, print it, and queue it for the server. */
+async function saveOffline(): Promise<void> {
+    if (saving.value) return;
+    errors.value = {};
+    const cat = offline.catalogue.value;
+    if (!cat) {
+        errors.value = {
+            sale: t(
+                'This counter has not downloaded its items yet. Connect to the internet once, then it can bill offline.',
+            ),
+        };
+        return;
+    }
+    const now = new Date();
+    if (
+        cat.store.licence_expires_on &&
+        now.toLocaleDateString('en-CA') > cat.store.licence_expires_on
+    ) {
+        errors.value = {
+            sale: t('The licence has ended. Connect to the internet to renew.'),
+        };
+        return;
+    }
+    const b = bill.value;
+    if (unpaid.value > 0 && !b.customer) {
+        errors.value = {
+            customer_id: t(
+                'Choose a customer to give credit (:amount unpaid).',
+                { amount: money(unpaid.value) },
+            ),
+        };
+        return;
+    }
+    // Change only comes out of cash (as on the server).
+    const rows = payments.value
+        .filter((p) => Number(p.amount) > 0)
+        .map((p) => ({
+            ...p,
+            amount: Number(p.amount),
+            kind: methodOf(p.payment_method_id)?.kind ?? 'other',
+        }));
+    const cash = rows
+        .filter((r) => r.kind === 'cash')
+        .reduce((a, r) => a + r.amount, 0);
+    if (change.value > cash + 0.001) {
+        errors.value = {
+            payments: t(
+                'Only cash can be more than the bill. Lower the UPI / card amount.',
+            ),
+        };
+        return;
+    }
+
+    saving.value = true;
+    try {
+        const number = await offline.nextNumber(now);
+        if (!number) {
+            errors.value = {
+                sale: t(
+                    'This counter has no bill series yet. Connect to the internet once.',
+                ),
+            };
+            return;
+        }
+        let left = change.value;
+        for (let i = rows.length - 1; i >= 0 && left > 0; i--) {
+            if (rows[i].kind !== 'cash') continue;
+            const take = Math.min(rows[i].amount, left);
+            rows[i].amount = round(rows[i].amount - take);
+            left = round(left - take);
+        }
+        const kept = rows.filter((r) => r.amount > 0);
+        const totals = calc.value.totals;
+
+        const payload = {
+            id: b.id,
+            number,
+            sold_at: now.toISOString(),
+            grand_total: totals.grandTotal,
+            mode: mode.value,
+            customer_id: b.customer?.id ?? null,
+            customer_name: b.customer ? null : b.customerName || null,
+            customer_phone: b.customerPhone || null,
+            bill_discount: b.billDiscount || 0,
+            notes: b.notes || null,
+            items: b.lines.map((l) => ({
+                product_id: l.item.id,
+                qty: l.qty,
+                rate: l.rate,
+                discount_pct: l.discount_pct || 0,
+            })),
+            payments: payments.value
+                .filter((p) => Number(p.amount) > 0)
+                .map((p) => ({
+                    payment_method_id: p.payment_method_id,
+                    amount: p.amount,
+                    reference: p.reference || null,
+                })),
+        };
+
+        lastReceipt.value = {
+            store: cat.store,
+            number,
+            soldAt: now,
+            counter: props.counter?.code ?? '',
+            cashier:
+                (page.props.auth.user as { name?: string } | null)?.name ??
+                null,
+            customer: {
+                name: b.customer?.name ?? (b.customerName || null),
+                phone: b.customerPhone || b.customer?.phone || null,
+                gstin: b.customer?.gstin ?? null,
+            },
+            isInterstate: isInterstate.value,
+            lines: b.lines.map((l, i) => {
+                const r = calc.value.lines[i];
+                return {
+                    name: l.item.name,
+                    name_ta: l.item.name_ta,
+                    qty: Number(l.qty),
+                    rate: Number(l.rate),
+                    mrp: l.item.mrp ? Number(l.item.mrp) : null,
+                    total: r.total,
+                    discount: r.discount,
+                    discountPct: Number(l.discount_pct || 0),
+                    gst: Number(l.item.gst_rate),
+                    taxable: r.taxable,
+                    tax: r.tax,
+                };
+            }),
+            totals: {
+                items: totals.items,
+                qty: totals.qty,
+                gross: totals.gross,
+                discount: round(totals.lineDiscount + totals.billDiscount),
+                roundOff: totals.roundOff,
+                grandTotal: totals.grandTotal,
+            },
+            payments: kept.map((r) => ({
+                name: methodOf(r.payment_method_id)?.name ?? r.kind,
+                amount: r.amount,
+            })),
+            tendered: tendered.value,
+            change: change.value,
+            balance: unpaid.value,
+        };
+
+        await offline.queue(
+            {
+                id: b.id,
+                storeId: storeKey.value,
+                createdAt: now.toISOString(),
+                payload,
+                number,
+                total: totals.grandTotal,
+            },
+            b.lines.map((l) => ({ id: l.item.id, qty: Number(l.qty) })),
+        );
+
+        saved.value = {
+            id: b.id,
+            number,
+            grand_total: String(totals.grandTotal),
+            paid_amount: String(round(totals.grandTotal - unpaid.value)),
+            change_returned: String(change.value),
+            balance_due: String(unpaid.value),
+            customer_phone: b.customerPhone || null,
+            print_url: '',
+            share_url: '',
+            offline: true,
+        };
+        payOpen.value = false;
+        bill.value = blankBill();
+    } finally {
+        saving.value = false;
+    }
 }
 
 function newBill(): void {
@@ -560,8 +786,13 @@ function newBill(): void {
     focusSearch();
 }
 
-function printSaved(url: string): void {
-    window.open(url, '_blank', 'noopener,width=420,height=640');
+function printSaved(sale: SavedSale): void {
+    if (sale.offline) {
+        if (lastReceipt.value?.number === sale.number)
+            printReceipt(lastReceipt.value);
+        return;
+    }
+    window.open(sale.print_url, '_blank', 'noopener,width=420,height=640');
 }
 
 const shareText = (s: SavedSale) =>
@@ -598,6 +829,7 @@ function onKey(event: KeyboardEvent): void {
 onMounted(() => {
     window.addEventListener('keydown', onKey);
     focusSearch();
+    void keepBillingOffline();
 });
 onBeforeUnmount(() => {
     window.removeEventListener('keydown', onKey);
@@ -654,12 +886,104 @@ const qtyText = (v: string | number, d: number) =>
     >
         <!-- Left: item entry + lines -->
         <section class="flex min-w-0 flex-1 flex-col gap-3">
+            <div
+                v-if="
+                    offline.needsLogin.value ||
+                    offline.lastSync.value?.held.length ||
+                    offline.lastSync.value?.renumbered.length
+                "
+                class="flex flex-wrap items-center gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200"
+                data-test="sync-notice"
+            >
+                <CloudOff class="size-4 shrink-0" />
+                <span v-if="offline.needsLogin.value">{{
+                    t(
+                        "Waiting bills can't be sent: log in again on this counter.",
+                    )
+                }}</span>
+                <template v-else>
+                    <span v-if="offline.lastSync.value?.held.length">{{
+                        t(":count offline bills need a manager's check.", {
+                            count: offline.lastSync.value.held.length,
+                        })
+                    }}</span>
+                    <span
+                        v-for="r in offline.lastSync.value?.renumbered ?? []"
+                        :key="r.id"
+                        >{{
+                            t('Bill printed as :printed is saved as :number.', {
+                                printed: r.printed_number ?? '',
+                                number: r.number ?? '',
+                            })
+                        }}</span
+                    >
+                    <Link
+                        v-if="canReview"
+                        :href="reviewRoute()"
+                        class="font-semibold underline"
+                        >{{ t('Review') }}</Link
+                    >
+                </template>
+            </div>
             <div class="flex flex-wrap items-center gap-2">
                 <span
                     class="rounded-lg bg-primary px-2.5 py-1 text-sm font-bold text-primary-foreground"
                     :title="counter.name"
                     >{{ t('Counter') }} {{ counter.code }}</span
                 >
+                <button
+                    v-if="offline.supported"
+                    type="button"
+                    class="flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold"
+                    :class="
+                        offline.useQueue.value
+                            ? 'border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200'
+                            : 'bg-card text-muted-foreground'
+                    "
+                    :title="
+                        offline.catalogueAt.value
+                            ? t('Items updated :when', {
+                                  when: formatDateTime(
+                                      offline.catalogueAt.value.toISOString(),
+                                      locale,
+                                  ),
+                              })
+                            : t('Items not downloaded yet')
+                    "
+                    data-test="offline-status"
+                    @click="offline.sync()"
+                >
+                    <CloudOff
+                        v-if="!offline.online.value || !offline.reachable.value"
+                        class="size-3.5"
+                    />
+                    <RefreshCw
+                        v-else
+                        class="size-3.5"
+                        :class="offline.syncing.value ? 'animate-spin' : ''"
+                    />
+                    <template v-if="offline.syncing.value">{{
+                        t('Sending…')
+                    }}</template>
+                    <template
+                        v-else-if="
+                            !offline.online.value || !offline.reachable.value
+                        "
+                        >{{ t('Offline') }}</template
+                    >
+                    <template v-else>{{ t('Online') }}</template>
+                    <span
+                        v-if="offline.waiting.value.length"
+                        class="rounded-full bg-amber-200/70 px-1.5 text-amber-900"
+                        data-test="offline-waiting"
+                    >
+                        {{
+                            t(':count waiting', {
+                                count: offline.waiting.value.length,
+                            })
+                        }}
+                    </span>
+                </button>
                 <div
                     class="flex rounded-lg border bg-card p-0.5"
                     role="tablist"
@@ -1407,6 +1731,17 @@ const qtyText = (v: string | number, d: number) =>
                 }}</DialogDescription>
             </DialogHeader>
             <div v-if="saved" class="grid gap-2 text-center">
+                <p
+                    v-if="saved.offline"
+                    class="flex items-center justify-center gap-2 rounded-lg bg-muted px-3 py-2 text-sm"
+                    data-test="saved-offline"
+                >
+                    <CloudOff class="size-4 shrink-0" />{{
+                        t(
+                            'Saved on this counter. It goes to the server by itself when the internet is back.',
+                        )
+                    }}
+                </p>
                 <p class="text-sm text-muted-foreground">{{ t('Total') }}</p>
                 <p class="text-3xl font-extrabold tabular-nums">
                     {{ money(saved.grand_total) }}
@@ -1437,10 +1772,10 @@ const qtyText = (v: string | number, d: number) =>
                 v-if="saved"
                 class="grid grid-cols-3 gap-2 sm:grid-cols-3"
             >
-                <Button variant="outline" @click="printSaved(saved.print_url)"
+                <Button variant="outline" @click="printSaved(saved)"
                     ><Printer class="size-4" />{{ t('Print') }}</Button
                 >
-                <Button variant="outline" as-child
+                <Button v-if="!saved.offline" variant="outline" as-child
                     ><a
                         :href="
                             whatsappLink(saved.customer_phone, shareText(saved))

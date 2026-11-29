@@ -72,8 +72,13 @@ class OfflineBillingTest extends TestCase
 
     private function sellOnline(): TestResponse
     {
+        return $this->sellOnlineWithId((string) Str::uuid7());
+    }
+
+    private function sellOnlineWithId(string $id): TestResponse
+    {
         return $this->actingAs($this->cashier)->withCookie(EnsureDeviceKey::COOKIE, $this->deviceKey)->post(route('billing.store'), [
-            'id' => (string) Str::uuid7(), 'mode' => 'quick',
+            'id' => $id, 'mode' => 'quick',
             'items' => [['product_id' => $this->rice->id, 'qty' => 1]],
             'payments' => [['payment_method_id' => $this->methodId('cash'), 'amount' => 50]],
         ]);
@@ -113,9 +118,15 @@ class OfflineBillingTest extends TestCase
         $this->sync([$bill])->assertJsonPath('results.0.status', 'duplicate');
         $this->assertSame('8.000', $this->stockQty($this->rice));
 
+        // Saved online but the reply was lost, so the counter printed its own number: the server notes it.
+        $this->sellOnlineWithId($lost = (string) Str::uuid7());
+        $this->sync([[...$this->offlineBill(3), 'id' => $lost]])->assertJsonPath('results.0.status', 'duplicate')
+            ->assertJsonPath('results.0.printed_number', $this->number(3));
+        $this->sync([$this->offlineBill(4)])->assertJsonPath('results.0.number', $this->number(4));
+
         // Back online, the series carries on.
         $this->sellOnline()->assertSessionHasNoErrors();
-        $this->assertTrue($this->asSystem(fn () => Sale::query()->where('number', $this->number(2))->exists()));
+        $this->assertTrue($this->asSystem(fn () => Sale::query()->where('number', $this->number(5))->exists()));
     }
 
     public function test_numbers_already_used_are_replaced_and_gaps_are_flagged(): void

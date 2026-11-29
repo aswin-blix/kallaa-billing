@@ -61,6 +61,7 @@ class BillingController extends Controller
             'paymentMethods' => PaymentMethod::query()->where('is_active', true)->orderBy('sort')->get(['id', 'name', 'kind']),
             'canChangePrice' => $user->can('billing.change-price'),
             'canManageCounters' => $user->can('counters.manage'),
+            'canReview' => $user->can('billing.review'),
             'tiles' => $tiles->map(fn (Product $p) => self::present($p))->values(),
             'categories' => Category::query()->where('is_active', true)->orderBy('name')->get(['id', 'name', 'name_ta']),
             'maxLines' => self::MAX_LINES,

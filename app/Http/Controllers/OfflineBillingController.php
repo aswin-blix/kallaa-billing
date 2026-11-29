@@ -65,6 +65,12 @@ class OfflineBillingController extends Controller
             'store' => [
                 'id' => $store->id,
                 'name' => $store->name,
+                'name_ta' => $store->name_ta,
+                'address' => collect([$store->address, $store->city, $store->pincode])->filter()->implode(', '),
+                'phone' => $store->phone,
+                'gstin' => $store->gstin,
+                'receipt_width' => $store->receipt_width,
+                'receipt_footer' => $store->receipt_footer,
                 'is_tax_invoice' => $store->gstin !== null && $store->gstin !== '',
                 'state_code' => $store->state_code,
                 'scale_prefix' => $store->scale_prefix,

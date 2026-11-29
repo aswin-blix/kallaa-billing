@@ -2,6 +2,7 @@ import type { InertiaLinkProps } from '@inertiajs/vue3';
 import type { LucideIcon } from '@lucide/vue';
 import {
     Building2,
+    CloudOff,
     ClipboardCheck,
     Plus,
     ArrowLeftRight,
@@ -36,7 +37,10 @@ import {
     index as adminAccounts,
 } from '@/routes/admin/accounts';
 import { edit as billSettingsEdit } from '@/routes/bill-settings';
-import { create as billingCreate } from '@/routes/billing';
+import {
+    create as billingCreate,
+    review as billingReview,
+} from '@/routes/billing';
 import { index as countersIndex } from '@/routes/counters';
 import { index as dayClosingIndex } from '@/routes/day-closing';
 import { index as expensesIndex } from '@/routes/expenses';
@@ -186,6 +190,13 @@ export const appNavigation: AppNavGroup[] = [
     {
         title: 'Cash',
         items: [
+            {
+                title: 'Offline bills to check',
+                icon: CloudOff,
+                href: billingReview(),
+                permission: 'billing.review',
+                keywords: 'offline sync held conflict review',
+            },
             {
                 title: 'Receive payment',
                 icon: HandCoins,

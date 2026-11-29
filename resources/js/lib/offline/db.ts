@@ -1,0 +1,87 @@
+/**
+ * A very small IndexedDB wrapper for the billing counter (no library needed).
+ *
+ *  - kv:     the catalogue, the counter's number series, sync notes (key → value)
+ *  - outbox: bills made offline, waiting to be sent (key = bill id)
+ */
+const DB_NAME = 'kallaa-billing';
+const VERSION = 1;
+
+let opening: Promise<IDBDatabase> | null = null;
+
+function open(): Promise<IDBDatabase> {
+    opening ??= new Promise((resolve, reject) => {
+        const request = indexedDB.open(DB_NAME, VERSION);
+        request.onupgradeneeded = () => {
+            const db = request.result;
+            if (!db.objectStoreNames.contains('kv')) db.createObjectStore('kv');
+            if (!db.objectStoreNames.contains('outbox')) {
+                const outbox = db.createObjectStore('outbox', {
+                    keyPath: 'id',
+                });
+                outbox.createIndex('store', 'storeId');
+            }
+        };
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => {
+            opening = null;
+            reject(request.error);
+        };
+    });
+    return opening;
+}
+
+function done<T>(request: IDBRequest<T>): Promise<T> {
+    return new Promise((resolve, reject) => {
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+    });
+}
+
+async function store(
+    name: 'kv' | 'outbox',
+    mode: IDBTransactionMode,
+): Promise<IDBObjectStore> {
+    return (await open()).transaction(name, mode).objectStore(name);
+}
+
+export async function kvGet<T>(key: string): Promise<T | undefined> {
+    return (await done((await store('kv', 'readonly')).get(key))) as
+        | T
+        | undefined;
+}
+
+export async function kvSet(key: string, value: unknown): Promise<void> {
+    await done((await store('kv', 'readwrite')).put(value, key));
+}
+
+export type OutboxEntry = {
+    id: string;
+    storeId: string;
+    createdAt: string;
+    /** What POST billing/sync expects. */
+    payload: Record<string, unknown>;
+    /** Shown on the counter while waiting. */
+    number: string;
+    total: number;
+};
+
+export async function outboxPut(entry: OutboxEntry): Promise<void> {
+    await done((await store('outbox', 'readwrite')).put(entry));
+}
+
+export async function outboxDelete(id: string): Promise<void> {
+    await done((await store('outbox', 'readwrite')).delete(id));
+}
+
+/** Waiting bills of one store, oldest first (they are sent in the order they were made). */
+export async function outboxList(storeId: string): Promise<OutboxEntry[]> {
+    const index = (await store('outbox', 'readonly')).index('store');
+    const rows = (await done(index.getAll(storeId))) as OutboxEntry[];
+    return rows.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+}
+
+/** True when the browser can keep data for offline use. */
+export function offlineStorageAvailable(): boolean {
+    return typeof indexedDB !== 'undefined';
+}

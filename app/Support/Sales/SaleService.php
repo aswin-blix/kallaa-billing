@@ -74,6 +74,15 @@ class SaleService
         $id = (string) $data['id'];
 
         if ($existing = $this->existing($id)) {
+            // Saved online but the reply never reached the counter, which then printed its own number.
+            $printed = (string) ($data['number'] ?? '');
+            if ($printed !== '' && $printed !== $existing->number && $existing->printed_number === null) {
+                $existing->forceFill([
+                    'printed_number' => $printed,
+                    'sync_issues' => [...($existing->sync_issues ?? []), self::issue('renumbered', 'Printed as :printed; saved as :number because that number was already used.', ['printed' => $printed, 'number' => $existing->number])],
+                ])->save();
+            }
+
             return ['sale' => $existing, 'duplicate' => true];
         }
 
