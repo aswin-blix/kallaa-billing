@@ -93,12 +93,20 @@ class SaleService
             'created_by' => $createdBy,
         ];
 
-        try {
-            return ['sale' => DB::transaction(fn (): Sale => $this->store($id, $data, $user, $counter, $offline)), 'duplicate' => false];
-        } catch (UniqueConstraintViolationException $e) {
-            $existing = $this->existing($id);
-
-            return $existing ? ['sale' => $existing, 'duplicate' => true] : throw $e;
+        // Two tries: a clash on the printed number (another request claimed it at the same moment)
+        // is renumbered on the second try, because by then the number is visibly taken.
+        for ($attempt = 1; ; $attempt++) {
+            try {
+                return ['sale' => DB::transaction(fn (): Sale => $this->store($id, $data, $user, $counter, $offline)), 'duplicate' => false];
+            } catch (UniqueConstraintViolationException $e) {
+                if ($existing = $this->existing($id)) {
+                    return ['sale' => $existing, 'duplicate' => true];
+                }
+                if ($attempt >= 2) {
+                    // The id belongs to a bill this store can't see (another store or account).
+                    throw ValidationException::withMessages(['id' => __('This bill\'s id is already used by another bill. A manager can accept it to save it under a new id.')]);
+                }
+            }
         }
     }
 

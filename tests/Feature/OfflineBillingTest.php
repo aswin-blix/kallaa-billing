@@ -11,9 +11,12 @@ use App\Models\SyncFailure;
 use App\Models\User;
 use App\Support\Numbering\DocumentNumber;
 use App\Support\Numbering\FiscalYear;
+use App\Support\Sales\SaleService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
+use Mockery;
+use RuntimeException;
 use Tests\Concerns\BuildsShop;
 use Tests\Concerns\BuildsStores;
 use Tests\Concerns\RefreshDatabase;
@@ -174,6 +177,51 @@ class OfflineBillingTest extends TestCase
 
         $this->sellOnline()->assertSessionHasErrors('number');
         $this->assertSame(0, $this->asSystem(fn () => Sale::query()->count()));
+    }
+
+    public function test_a_bill_id_used_by_another_account_is_held_under_a_new_id(): void
+    {
+        $elsewhere = $this->storeWithLicence(['invoice_prefix' => 'ZZ1']);
+        $clash = $this->offlineBill(1);
+        $this->asSystem(fn () => DB::table('sales')->insert([
+            'id' => $clash['id'], 'account_id' => $elsewhere->account_id, 'store_id' => $elsewhere->id,
+            'number' => 'ZZ1A/'.FiscalYear::code(now()).'/0001', 'sale_date' => now()->toDateString(), 'sold_at' => now(), 'counter_code' => 'A',
+        ]));
+
+        // The rest of the batch is saved; the clashing bill is held, not a 500 for everyone.
+        $this->sync([$clash, $next = $this->offlineBill(2)])->assertOk()
+            ->assertJsonPath('results.0.status', 'held')
+            ->assertJsonPath('results.1.status', 'synced');
+        $this->assertTrue($this->asSystem(fn () => Sale::query()->whereKey($next['id'])->exists()));
+
+        $failure = $this->asSystem(fn () => SyncFailure::query()->where('store_id', $this->shop->id)->sole());
+        $this->assertNotSame($clash['id'], $failure->id);
+        $this->assertSame($clash['id'], $failure->payload['original_id']);
+
+        // A manager accepts it: it is saved under the new id, and the other account's bill is untouched.
+        $this->actingAs($this->manager)->post(route('billing.review.accept', $failure->id))->assertSessionHasNoErrors();
+        $this->assertTrue($this->asSystem(fn () => Sale::query()->whereKey($failure->id)->where('store_id', $this->shop->id)->exists()));
+        $this->assertSame($elsewhere->id, $this->asSystem(fn () => Sale::query()->whereKey($clash['id'])->value('store_id')));
+    }
+
+    public function test_an_unexpected_error_on_one_bill_does_not_stop_the_others(): void
+    {
+        $real = app(SaleService::class);
+        $calls = 0;
+        $broken = Mockery::mock(SaleService::class);
+        $broken->shouldReceive('createOffline')->andReturnUsing(function (...$args) use ($real, &$calls) {
+            if (++$calls === 1) {
+                throw new RuntimeException('Something broke');
+            }
+
+            return $real->createOffline(...$args);
+        });
+        $this->instance(SaleService::class, $broken);
+
+        $this->sync([$first = $this->offlineBill(1), $this->offlineBill(2)])->assertOk()
+            ->assertJsonPath('results.0.status', 'held')
+            ->assertJsonPath('results.1.status', 'synced');
+        $this->assertSame(SyncFailure::OPEN, $this->asSystem(fn () => SyncFailure::query()->findOrFail($first['id'])->status));
     }
 
     public function test_what_already_happened_is_accepted_and_flagged(): void

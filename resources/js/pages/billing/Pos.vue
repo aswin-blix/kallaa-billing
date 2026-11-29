@@ -889,6 +889,7 @@ const qtyText = (v: string | number, d: number) =>
             <div
                 v-if="
                     offline.needsLogin.value ||
+                    offline.lastSync.value?.problem ||
                     offline.lastSync.value?.held.length ||
                     offline.lastSync.value?.renumbered.length
                 "
@@ -902,6 +903,19 @@ const qtyText = (v: string | number, d: number) =>
                     )
                 }}</span>
                 <template v-else>
+                    <span
+                        v-if="offline.lastSync.value?.problem === 'forbidden'"
+                        >{{
+                            t(
+                                "Waiting bills can't be sent: this login may no longer bill here. Ask your manager.",
+                            )
+                        }}</span
+                    >
+                    <span v-else-if="offline.lastSync.value?.problem">{{
+                        t(
+                            "Some waiting bills couldn't be sent because of a server problem. They will be tried again.",
+                        )
+                    }}</span>
                     <span v-if="offline.lastSync.value?.held.length">{{
                         t(":count offline bills need a manager's check.", {
                             count: offline.lastSync.value.held.length,
@@ -951,7 +965,7 @@ const qtyText = (v: string | number, d: number) =>
                             : t('Items not downloaded yet')
                     "
                     data-test="offline-status"
-                    @click="offline.sync()"
+                    @click="offline.sync(true)"
                 >
                     <CloudOff
                         v-if="!offline.online.value || !offline.reachable.value"

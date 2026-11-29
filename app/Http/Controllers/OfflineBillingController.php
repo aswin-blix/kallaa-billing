@@ -17,6 +17,7 @@ use App\Support\Numbering\FiscalYear;
 use App\Support\Sales\SaleService;
 use App\Support\Stock\InsufficientStock;
 use App\Support\Tenancy\TenantContext;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -24,6 +25,7 @@ use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 /**
  * What a billing counter needs to keep working without internet:
@@ -130,9 +132,13 @@ class OfflineBillingController extends Controller
                     'issues' => $sale->sync_issues ?? [],
                 ];
             } catch (ValidationException|InsufficientStock $e) {
-                $message = $e instanceof ValidationException ? collect($e->errors())->flatten()->first() : $e->getMessage();
-                $this->keepForReview($id, $raw, (string) $message, $user, $counter);
-                $results[] = ['id' => $id, 'status' => 'held', 'error' => $message];
+                $message = (string) ($e instanceof ValidationException ? collect($e->errors())->flatten()->first() : $e->getMessage());
+                $idTaken = $e instanceof ValidationException && array_key_exists('id', $e->errors());
+                $results[] = $this->hold($id, $raw, $message, $user, $counter, newId: $idTaken);
+            } catch (Throwable $e) {
+                // One bill must never stop the others: the server keeps it for a manager instead.
+                report($e);
+                $results[] = $this->hold($id, $raw, __('The server could not save this bill. A manager can try it again from the review page.'), $user, $counter);
             }
         }
 
@@ -174,18 +180,56 @@ class OfflineBillingController extends Controller
         return Validator::make($raw, self::rules($this->context->requireAccountId()))->validate();
     }
 
-    /** @param array<string, mixed> $raw */
-    private function keepForReview(string $id, array $raw, string $error, User $user, ?Device $counter): void
+    /**
+     * Keep a bill for the review page and tell the counter it can forget it. If even that fails,
+     * the counter keeps the bill and tries again later.
+     *
+     * @param  array<string, mixed>  $raw
+     * @return array<string, mixed>
+     */
+    private function hold(string $id, array $raw, string $error, User $user, ?Device $counter, bool $newId = false): array
     {
-        $existing = SyncFailure::query()->find($id);
+        try {
+            $this->keepForReview($id, $raw, $error, $user, $counter, $newId);
+        } catch (Throwable $e) {
+            report($e);
+
+            return ['id' => $id, 'status' => 'error', 'error' => __('The server could not save this bill. It will be sent again.')];
+        }
+
+        return ['id' => $id, 'status' => 'held', 'error' => $error];
+    }
+
+    /**
+     * @param  array<string, mixed>  $raw
+     * @param  bool  $newId  the bill's id is used elsewhere: keep it under a new id (accepting it saves the bill under that id)
+     */
+    private function keepForReview(string $id, array $raw, string $error, User $user, ?Device $counter, bool $newId = false): void
+    {
+        $existing = $newId ? null : SyncFailure::query()->find($id);
         if ($existing) {
             $existing->update(['error' => mb_substr($error, 0, 500), 'attempts' => $existing->attempts + 1]);
 
             return;
         }
 
+        try {
+            $this->createFailure($newId ? (string) Str::uuid7() : $id, $id, $raw, $error, $user, $counter);
+        } catch (UniqueConstraintViolationException) {
+            // A failure with this id exists where this store can't see it.
+            $this->createFailure((string) Str::uuid7(), $id, $raw, $error, $user, $counter);
+        }
+    }
+
+    /** @param array<string, mixed> $raw */
+    private function createFailure(string $failureId, string $billId, array $raw, string $error, User $user, ?Device $counter): void
+    {
+        if ($failureId !== $billId) {
+            $raw = [...$raw, 'id' => $failureId, 'original_id' => $billId];
+        }
+
         SyncFailure::query()->create([
-            'id' => $id,
+            'id' => $failureId,
             'store_id' => $this->context->requireCurrentStoreId(),
             'device_id' => $counter?->id,
             'user_id' => $user->id,

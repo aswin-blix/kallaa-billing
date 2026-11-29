@@ -610,5 +610,10 @@
     "Only cash can be more than the bill. Lower the UPI / card amount.": "ரொக்கம் மட்டுமே பில் தொகையை விட அதிகமாக இருக்கலாம். UPI / கார்டு தொகையைக் குறைக்கவும்.",
     "This bill series has used every number for this financial year. Contact support.": "இந்த பில் வரிசை இந்த நிதியாண்டின் எல்லா எண்களையும் பயன்படுத்திவிட்டது. Kallaa ஆதரவைத் தொடர்பு கொள்ளவும்.",
     "Printed as :printed; saved as :number because that number was already used.": ":printed என அச்சிடப்பட்டது; அந்த எண் ஏற்கனவே பயன்பாட்டில் இருந்ததால் :number ஆகச் சேமிக்கப்பட்டது.",
-    "Printed as :printed; saved as :number because the printed number was too far ahead of this counter's series.": ":printed என அச்சிடப்பட்டது; அச்சிட்ட எண் இந்தக் கவுண்டரின் வரிசையை விட மிக முன்னால் இருந்ததால் :number ஆகச் சேமிக்கப்பட்டது."
+    "Printed as :printed; saved as :number because the printed number was too far ahead of this counter's series.": ":printed என அச்சிடப்பட்டது; அச்சிட்ட எண் இந்தக் கவுண்டரின் வரிசையை விட மிக முன்னால் இருந்ததால் :number ஆகச் சேமிக்கப்பட்டது.",
+    "Waiting bills can't be sent: this login may no longer bill here. Ask your manager.": "காத்திருக்கும் பில்களை அனுப்ப முடியவில்லை: இந்த உள்நுழைவால் இங்கே இனி பில் போட முடியாமல் இருக்கலாம். உங்கள் மேலாளரிடம் கேளுங்கள்.",
+    "Some waiting bills couldn't be sent because of a server problem. They will be tried again.": "சர்வர் பிரச்சினையால் சில காத்திருக்கும் பில்களை அனுப்ப முடியவில்லை. அவை மீண்டும் அனுப்பப்படும்.",
+    "The server could not save this bill. A manager can try it again from the review page.": "சர்வரால் இந்த பில்லைச் சேமிக்க முடியவில்லை. மேலாளர் சரிபார்ப்புப் பக்கத்திலிருந்து மீண்டும் முயற்சிக்கலாம்.",
+    "The server could not save this bill. It will be sent again.": "சர்வரால் இந்த பில்லைச் சேமிக்க முடியவில்லை. அது மீண்டும் அனுப்பப்படும்.",
+    "This bill's id is already used by another bill. A manager can accept it to save it under a new id.": "இந்த பில்லின் அடையாளம் வேறொரு பில்லில் ஏற்கனவே உள்ளது. மேலாளர் ஏற்றுக்கொண்டால் புதிய அடையாளத்துடன் சேமிக்கப்படும்."
 }

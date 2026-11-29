@@ -83,7 +83,8 @@ export async function takeNumber(
 
 export type SyncResult = {
     id: string;
-    status: 'synced' | 'duplicate' | 'held' | 'invalid';
+    /** error: the server could not take it this time; it stays in the queue. */
+    status: 'synced' | 'duplicate' | 'held' | 'invalid' | 'error';
     number?: string;
     printed_number?: string | null;
     issues?: { code: string; message: string }[];
@@ -97,6 +98,13 @@ export type SyncSummary = {
     /** The session ended (logged out / page too old): log in again to send. */
     needsLogin: boolean;
     offline: boolean;
+    /**
+     * Sending did not work and will be tried again later: forbidden (this login may no longer
+     * bill here), busy (too many tries), server (the server failed).
+     */
+    problem: 'forbidden' | 'busy' | 'server' | null;
+    /** Bills the server could not take this time (still waiting). */
+    failed: number;
 };
 
 function xsrfToken(): string {
@@ -119,6 +127,8 @@ export async function sendOutbox(
         renumbered: [],
         needsLogin: false,
         offline: false,
+        problem: null,
+        failed: 0,
     };
     const waiting = await outboxList(storeId);
 
@@ -145,16 +155,35 @@ export async function sendOutbox(
             summary.needsLogin = true;
             return summary;
         }
-        if (!response.ok) return summary;
+        if (!response.ok) {
+            summary.problem =
+                response.status === 403
+                    ? 'forbidden'
+                    : response.status === 429
+                      ? 'busy'
+                      : 'server';
+            return summary;
+        }
 
-        const body = (await response.json()) as { results: SyncResult[] };
-        for (const result of body.results) {
+        let body: { results?: SyncResult[] };
+        try {
+            body = (await response.json()) as { results?: SyncResult[] };
+        } catch {
+            summary.problem = 'server';
+            return summary;
+        }
+        for (const result of body.results ?? []) {
             if (!result.id) continue;
+            if (result.status === 'error') {
+                summary.failed++;
+                continue;
+            }
             await outboxDelete(result.id);
             summary.sent++;
             if (result.status === 'held') summary.held.push(result);
             if (result.printed_number) summary.renumbered.push(result);
         }
+        if (summary.failed > 0) summary.problem = 'server';
     }
 
     return summary;

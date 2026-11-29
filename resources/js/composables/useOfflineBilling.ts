@@ -22,6 +22,8 @@ import type { SyncSummary } from '@/lib/offline/outbox';
 
 const SYNC_EVERY_MS = 20_000;
 const REFRESH_AFTER_MS = 15 * 60_000;
+/** After a failed send, wait longer each time (20 s, 40 s, … up to 5 minutes). */
+const MAX_BACKOFF_MS = 5 * 60_000;
 
 /**
  * Offline state for the billing counter: the local catalogue, the queue of bills waiting to be
@@ -44,6 +46,8 @@ export function useOfflineBilling(
     const lastSync = ref<SyncSummary | null>(null);
     const needsLogin = ref(false);
     let timer: ReturnType<typeof setInterval> | undefined;
+    let failures = 0;
+    let retryAt = 0;
 
     const useQueue = computed(
         () =>
@@ -76,8 +80,10 @@ export function useOfflineBilling(
         }
     }
 
-    async function sync(): Promise<void> {
+    /** Send waiting bills. Automatic tries wait after a failure; a tap on the status sends now. */
+    async function sync(force = false): Promise<void> {
         if (!supported || syncing.value || !online.value) return;
+        if (!force && Date.now() < retryAt) return;
         await loadWaiting();
         if (!waiting.value.length) return;
         syncing.value = true;
@@ -86,6 +92,15 @@ export function useOfflineBilling(
             lastSync.value = summary;
             needsLogin.value = summary.needsLogin;
             reachable.value = !summary.offline;
+            if (summary.problem) {
+                failures++;
+                retryAt =
+                    Date.now() +
+                    Math.min(SYNC_EVERY_MS * 2 ** failures, MAX_BACKOFF_MS);
+            } else {
+                failures = 0;
+                retryAt = 0;
+            }
             await loadWaiting();
             if (summary.sent > 0) await refresh();
         } finally {
@@ -113,7 +128,7 @@ export function useOfflineBilling(
 
     function goOnline(): void {
         online.value = true;
-        void sync().then(() => (catalogueAt.value ? undefined : refresh()));
+        void sync(true).then(() => (catalogueAt.value ? undefined : refresh()));
     }
     function goOffline(): void {
         online.value = false;
