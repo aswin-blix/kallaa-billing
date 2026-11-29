@@ -32,6 +32,7 @@ import { edit as billSettingsEdit } from '@/routes/bill-settings';
 import { create as billingCreate } from '@/routes/billing';
 import { index as countersIndex } from '@/routes/counters';
 import { index as mastersIndex } from '@/routes/masters';
+import { index as processingIndex } from '@/routes/processing';
 import { index as productsIndex } from '@/routes/products';
 import { index as purchasesIndex } from '@/routes/purchases';
 import { index as receiptsIndex } from '@/routes/receipts';
@@ -150,8 +151,8 @@ export const appNavigation: AppNavGroup[] = [
             {
                 title: 'Processing / yield',
                 icon: Factory,
-                href: null,
-                phase: 6,
+                href: processingIndex(),
+                permission: 'stock.manage',
                 keywords: 'convert raw material',
             },
             {
