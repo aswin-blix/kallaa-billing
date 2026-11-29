@@ -1,0 +1,137 @@
+<?php
+
+namespace App\Support\Stock;
+
+use App\Models\Product;
+use App\Models\StockMovement;
+use App\Support\Tenancy\TenantContext;
+use DateTimeInterface;
+use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
+
+/**
+ * The only way stock changes. Each call writes one immutable stock_movements row
+ * and updates the product_stocks cache (quantity + weighted average cost) under a row lock.
+ *
+ * Weighted average cost:
+ *  - stock in at cost c:   avg = (qty × avg + in × c) / (qty + in); if stock was zero or negative, avg = c
+ *  - stock out:            leaves avg unchanged (goes out at the current average)
+ *  - reversal of an in:    removes the original cost: avg = (qty × avg − out × c) / (qty − out)
+ *
+ * Callers must wrap it in a transaction together with the source document.
+ */
+class StockLedger
+{
+    public function __construct(private readonly TenantContext $context) {}
+
+    /**
+     * @param  array{
+     *     type: string,
+     *     qty: string,
+     *     unit_cost?: string|null,
+     *     reverses_cost?: bool,
+     *     allow_negative?: bool,
+     *     batch_no?: string|null,
+     *     expiry_date?: string|null,
+     *     source_type?: string|null,
+     *     source_id?: string|null,
+     *     reference?: string|null,
+     *     note?: string|null,
+     *     created_by?: int|null,
+     *     moved_at?: DateTimeInterface|string|null,
+     * }  $movement
+     */
+    public function move(Product $product, array $movement): StockMovement
+    {
+        if (! in_array($movement['type'], StockMovement::TYPES, true)) {
+            throw new InvalidArgumentException("Unknown stock movement type {$movement['type']}.");
+        }
+
+        $qty = self::dec($movement['qty'], 3);
+        if (bccomp($qty, '0', 3) === 0) {
+            throw new InvalidArgumentException('Stock movement quantity cannot be zero.');
+        }
+
+        if (DB::transactionLevel() === 0) {
+            throw new InvalidArgumentException('StockLedger::move() must run inside a database transaction.');
+        }
+
+        $accountId = $this->context->requireAccountId();
+        $storeId = $this->context->requireCurrentStoreId();
+
+        DB::insert(
+            'INSERT INTO product_stocks (account_id, store_id, product_id, qty, avg_cost, created_at, updated_at) VALUES (?, ?, ?, 0, 0, now(), now()) ON CONFLICT (store_id, product_id) DO NOTHING',
+            [$accountId, $storeId, $product->id],
+        );
+
+        /** @var object{qty: string, avg_cost: string} $row */
+        $row = DB::selectOne('SELECT qty, avg_cost FROM product_stocks WHERE store_id = ? AND product_id = ? FOR UPDATE', [$storeId, $product->id]);
+        $oldQty = self::dec($row->qty, 3);
+        $oldAvg = self::dec($row->avg_cost, 4);
+        $newQty = bcadd($oldQty, $qty, 3);
+
+        $cost = isset($movement['unit_cost']) ? self::dec($movement['unit_cost'], 4) : $oldAvg;
+        $isIn = bccomp($qty, '0', 3) > 0;
+
+        if ($isIn) {
+            $newAvg = bccomp($oldQty, '0', 3) <= 0
+                ? $cost
+                : bcround(bcdiv(bcadd(bcmul($oldQty, $oldAvg, 8), bcmul($qty, $cost, 8), 8), $newQty, 8), 4);
+        } elseif (($movement['reverses_cost'] ?? false) && bccomp($newQty, '0', 3) > 0) {
+            $candidate = bcround(bcdiv(bcadd(bcmul($oldQty, $oldAvg, 8), bcmul($qty, $cost, 8), 8), $newQty, 8), 4);
+            $newAvg = bccomp($candidate, '0', 4) > 0 ? $candidate : $oldAvg;
+        } else {
+            $newAvg = $oldAvg;
+        }
+
+        $allowNegative = $movement['allow_negative'] ?? $product->allow_negative_stock;
+        if (! $isIn && ! $allowNegative && bccomp($newQty, '0', 3) < 0) {
+            throw new InsufficientStock($product->name, $oldQty);
+        }
+
+        $movedAt = $movement['moved_at'] ?? now();
+
+        DB::update(
+            'UPDATE product_stocks SET qty = ?, avg_cost = ?, last_moved_at = ?, updated_at = now() WHERE store_id = ? AND product_id = ?',
+            [$newQty, $newAvg, $movedAt, $storeId, $product->id],
+        );
+
+        return StockMovement::query()->create([
+            'store_id' => $storeId,
+            'product_id' => $product->id,
+            'type' => $movement['type'],
+            'qty' => $qty,
+            'unit_cost' => $cost,
+            'value' => bcround(bcmul($qty, $cost, 6), 2),
+            'qty_after' => $newQty,
+            'avg_cost_after' => $newAvg,
+            'batch_no' => $movement['batch_no'] ?? null,
+            'expiry_date' => $movement['expiry_date'] ?? null,
+            'source_type' => $movement['source_type'] ?? null,
+            'source_id' => $movement['source_id'] ?? null,
+            'reference' => $movement['reference'] ?? null,
+            'note' => $movement['note'] ?? null,
+            'created_by' => $movement['created_by'] ?? null,
+            'moved_at' => $movedAt,
+        ]);
+    }
+
+    /**
+     * Normalise any numeric input to a bcmath string with the given scale.
+     *
+     * @return numeric-string
+     */
+    public static function dec(string|int|float|null $value, int $scale): string
+    {
+        if ($value === null || $value === '') {
+            return bcadd('0', '0', $scale);
+        }
+
+        $string = is_float($value) ? number_format($value, $scale + 2, '.', '') : (string) $value;
+        if (! is_numeric($string)) {
+            throw new InvalidArgumentException("Not a number: {$string}");
+        }
+
+        return bcround($string, $scale);
+    }
+}

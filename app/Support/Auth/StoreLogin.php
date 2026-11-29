@@ -1,0 +1,138 @@
+<?php
+
+namespace App\Support\Auth;
+
+use App\Http\Middleware\SetTenantContext;
+use App\Models\Device;
+use App\Models\Store;
+use App\Models\User;
+use App\Support\Tenancy\TenantContext;
+use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * Store-side logins: manager (store code + username + password) and counter
+ * (4-character passcode on an approved counter). Owners use Fortify's email /
+ * mobile login. Every lookup here happens before any account is known, so it
+ * runs as a short system task.
+ */
+class StoreLogin
+{
+    public const MAX_ATTEMPTS = 5;
+
+    public const LOCKOUT_SECONDS = 300;
+
+    public function __construct(private readonly TenantContext $context) {}
+
+    public function staff(Request $request, string $storeCode, string $username, string $password): User
+    {
+        $throttleKey = 'staff-login:'.mb_strtolower($storeCode.'|'.$username).'|'.$request->ip();
+        $this->ensureNotLocked($throttleKey, 'username');
+
+        [$store, $user] = $this->context->runAsSystem(function () use ($storeCode, $username): array {
+            $store = Store::query()->where('login_code', strtoupper(trim($storeCode)))->where('is_active', true)->first();
+            $user = $store ? User::query()
+                ->where('account_id', $store->account_id)
+                ->whereRaw('lower(username) = ?', [mb_strtolower(trim($username))])
+                ->where('is_active', true)
+                ->first() : null;
+
+            if ($store && $user && ! $user->isOwner() && ! $this->isAssigned($user, $store)) {
+                $user = null;
+            }
+
+            return [$store, $user];
+        });
+
+        if (! $store || ! $user || ! $user->password || ! Hash::check($password, $user->password)) {
+            RateLimiter::hit($throttleKey, self::LOCKOUT_SECONDS);
+
+            throw ValidationException::withMessages(['username' => __('That store code, username and password don\'t match. Check them and try again.')]);
+        }
+
+        RateLimiter::clear($throttleKey);
+        $this->complete($request, $user, $store);
+
+        return $user;
+    }
+
+    public function passcode(Request $request, Device $device, string $passcode): User
+    {
+        $throttleKey = 'passcode-login:'.$device->id;
+        $this->ensureNotLocked($throttleKey, 'passcode');
+
+        $passcode = strtoupper(trim($passcode));
+
+        $user = $this->context->runAsSystem(function () use ($device, $passcode): ?User {
+            return $this->staffWithPasscode($device->store_id)
+                ->first(fn (User $candidate) => Hash::check($passcode, (string) $candidate->passcode));
+        });
+
+        if (! $user) {
+            RateLimiter::hit($throttleKey, self::LOCKOUT_SECONDS);
+            $left = RateLimiter::remaining($throttleKey, self::MAX_ATTEMPTS);
+
+            throw ValidationException::withMessages(['passcode' => $left > 0
+                ? __('Wrong passcode. :count tries left before this counter locks for 5 minutes.', ['count' => $left])
+                : __('Too many wrong passcodes. This counter is locked for 5 minutes.')]);
+        }
+
+        RateLimiter::clear($throttleKey);
+
+        $this->context->runAsSystem(fn () => $device->forceFill(['last_seen_at' => now()])->save());
+        $this->complete($request, $user, $device->store, $device);
+
+        return $user;
+    }
+
+    /**
+     * Staff of a store who have a passcode: assigned managers/cashiers plus the account's owners.
+     *
+     * @return Collection<int, User>
+     */
+    public function staffWithPasscode(string $storeId): Collection
+    {
+        $store = Store::query()->findOrFail($storeId);
+
+        return User::query()
+            ->where('account_id', $store->account_id)
+            ->where('is_active', true)
+            ->whereNotNull('passcode')
+            ->where(fn ($query) => $query
+                ->where('role', User::ROLE_OWNER)
+                ->orWhereIn('id', DB::table('store_user')->where('store_id', $store->id)->select('user_id')))
+            ->get();
+    }
+
+    private function isAssigned(User $user, Store $store): bool
+    {
+        return DB::table('store_user')->where('store_id', $store->id)->where('user_id', $user->id)->exists();
+    }
+
+    private function complete(Request $request, User $user, Store $store, ?Device $device = null): void
+    {
+        Auth::guard('web')->login($user);
+        $request->session()->regenerate();
+        $request->session()->put(SetTenantContext::SESSION_STORE, $store->id);
+
+        if ($device) {
+            $request->session()->put(SetTenantContext::SESSION_COUNTER, $device->id);
+        } else {
+            $request->session()->forget(SetTenantContext::SESSION_COUNTER);
+        }
+    }
+
+    private function ensureNotLocked(string $key, string $field): void
+    {
+        if (RateLimiter::tooManyAttempts($key, self::MAX_ATTEMPTS)) {
+            throw ValidationException::withMessages([$field => __('Too many tries. Wait :minutes minutes and try again.', [
+                'minutes' => max(1, (int) ceil(RateLimiter::availableIn($key) / 60)),
+            ])]);
+        }
+    }
+}

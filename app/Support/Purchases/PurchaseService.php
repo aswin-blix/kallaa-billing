@@ -1,0 +1,271 @@
+<?php
+
+namespace App\Support\Purchases;
+
+use App\Models\Product;
+use App\Models\Purchase;
+use App\Models\PurchasePayment;
+use App\Models\StockMovement;
+use App\Models\Store;
+use App\Models\Supplier;
+use App\Support\Catalogue\PriceHistory;
+use App\Support\Numbering\DocumentNumber;
+use App\Support\Stock\StockLedger;
+use App\Support\Tenancy\TenantContext;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * Draft → Posted → Cancelled lifecycle of a supplier purchase.
+ *
+ * Posting gives the purchase its number, adds stock at landed unit cost (updating
+ * the weighted average), updates catalogue prices and records any payment made now.
+ * Cancelling reverses the stock at the same cost; payments stay on record as supplier credit.
+ */
+class PurchaseService
+{
+    public const DOC_TYPE = 'purchase';
+
+    public function __construct(
+        private readonly TenantContext $context,
+        private readonly PurchaseCalculator $calculator,
+        private readonly StockLedger $ledger,
+        private readonly DocumentNumber $numbers,
+        private readonly PriceHistory $history,
+    ) {}
+
+    /**
+     * Create or replace a draft from validated form data.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function saveDraft(?Purchase $purchase, array $data, ?int $userId): Purchase
+    {
+        if ($purchase) {
+            $this->guardStore($purchase);
+        }
+        if ($purchase && ! $purchase->isDraft()) {
+            throw ValidationException::withMessages(['purchase' => __('Only draft purchases can be edited.')]);
+        }
+
+        return DB::transaction(function () use ($purchase, $data, $userId): Purchase {
+            $store = Store::query()->findOrFail($this->context->requireCurrentStoreId());
+            /** @var Supplier $supplier */
+            $supplier = Supplier::query()->findOrFail((string) $data['supplier_id']);
+
+            /** @var list<array<string, mixed>> $lines */
+            $lines = array_values($data['items']);
+            $result = $this->calculator->calculate(
+                $lines,
+                (bool) $data['prices_include_tax'],
+                $this->isInterstate($store, $supplier),
+                $data['other_charges'] ?? 0,
+                $store->gstin !== null && $store->gstin !== '',
+            );
+
+            $purchase ??= new Purchase(['status' => Purchase::DRAFT, 'created_by' => $userId]);
+            $purchase->fill([
+                'supplier_id' => $supplier->id,
+                'supplier_invoice_no' => $data['supplier_invoice_no'] ?? null,
+                'supplier_invoice_date' => $data['supplier_invoice_date'] ?? null,
+                'purchase_date' => $data['purchase_date'],
+                'is_interstate' => $this->isInterstate($store, $supplier),
+                'prices_include_tax' => (bool) $data['prices_include_tax'],
+                'notes' => $data['notes'] ?? null,
+                ...$result['totals'],
+            ]);
+            $purchase->save();
+
+            $purchase->items()->delete();
+            foreach ($result['lines'] as $i => $calculated) {
+                $input = $lines[$i];
+                $purchase->items()->create([
+                    'store_id' => $purchase->store_id,
+                    'product_id' => $input['product_id'],
+                    'line_no' => $i + 1,
+                    ...array_diff_key($calculated, ['gross_amount' => true, 'discount_amount' => true]),
+                    'batch_no' => ($input['batch_no'] ?? null) ?: null,
+                    'expiry_date' => ($input['expiry_date'] ?? null) ?: null,
+                    'mrp' => ($input['mrp'] ?? null) === '' ? null : ($input['mrp'] ?? null),
+                    'selling_price' => ($input['selling_price'] ?? null) === '' ? null : ($input['selling_price'] ?? null),
+                ]);
+            }
+
+            return $purchase->refresh();
+        });
+    }
+
+    /**
+     * @param  array{amount?: mixed, payment_method_id?: string|null, reference?: string|null}  $payment
+     */
+    public function post(Purchase $purchase, ?int $userId, array $payment = []): Purchase
+    {
+        return DB::transaction(function () use ($purchase, $userId, $payment): Purchase {
+            /** @var Purchase $locked */
+            $locked = Purchase::query()->whereKey($purchase->id)->lockForUpdate()->firstOrFail();
+            $this->guardStore($locked);
+
+            if (! $locked->isDraft()) {
+                throw ValidationException::withMessages(['purchase' => __('This purchase is already posted.')]);
+            }
+
+            $items = $locked->items()->with('product')->get();
+            if ($items->isEmpty()) {
+                throw ValidationException::withMessages(['items' => __('Add at least one item.')]);
+            }
+
+            $number = $this->numbers->next(self::DOC_TYPE, '0', $locked->purchase_date);
+            $movedAt = $locked->purchase_date->copy()->setTimeFrom(now());
+
+            foreach ($items as $item) {
+                /** @var Product $product */
+                $product = $item->product;
+
+                if ($product->track_stock) {
+                    $this->ledger->move($product, [
+                        'type' => 'purchase',
+                        'qty' => bcadd($item->qty, $item->free_qty, 3),
+                        'unit_cost' => $item->unit_cost,
+                        'batch_no' => $item->batch_no,
+                        'expiry_date' => $item->expiry_date?->toDateString(),
+                        'source_type' => 'purchase',
+                        'source_id' => $locked->id,
+                        'reference' => $number,
+                        'created_by' => $userId,
+                        'moved_at' => $movedAt,
+                    ]);
+                }
+
+                $this->updateCatalogue($product, $item->unit_cost, $item->mrp, $item->selling_price, $userId);
+            }
+
+            $locked->forceFill([
+                'number' => $number,
+                'status' => Purchase::POSTED,
+                'posted_by' => $userId,
+                'posted_at' => now(),
+            ])->save();
+
+            $amount = StockLedger::dec($payment['amount'] ?? 0, 2);
+            if (bccomp($amount, '0', 2) > 0) {
+                $this->addPayment($locked, [...$payment, 'amount' => $amount, 'paid_on' => $locked->purchase_date->toDateString()], $userId);
+            }
+
+            return $locked->refresh();
+        });
+    }
+
+    /**
+     * @param  array<string, mixed>  $data  amount, paid_on, payment_method_id, reference
+     */
+    public function addPayment(Purchase $purchase, array $data, ?int $userId): PurchasePayment
+    {
+        return DB::transaction(function () use ($purchase, $data, $userId): PurchasePayment {
+            /** @var Purchase $locked */
+            $locked = Purchase::query()->whereKey($purchase->id)->lockForUpdate()->firstOrFail();
+            $this->guardStore($locked);
+
+            if (! $locked->isPosted()) {
+                throw ValidationException::withMessages(['amount' => __('Payments can only be added to posted purchases.')]);
+            }
+
+            $amount = StockLedger::dec($data['amount'], 2);
+            if (bccomp($amount, $locked->balance_due, 2) > 0) {
+                throw ValidationException::withMessages(['amount' => __('That is more than the balance due (:due).', ['due' => $locked->balance_due])]);
+            }
+
+            $payment = $locked->payments()->create([
+                'store_id' => $locked->store_id,
+                'supplier_id' => $locked->supplier_id,
+                'payment_method_id' => $data['payment_method_id'] ?? null,
+                'amount' => $amount,
+                'paid_on' => $data['paid_on'] ?? now()->toDateString(),
+                'reference' => $data['reference'] ?? null,
+                'created_by' => $userId,
+            ]);
+
+            $locked->forceFill(['paid_amount' => bcadd($locked->paid_amount, $amount, 2)])->save();
+
+            return $payment;
+        });
+    }
+
+    public function cancel(Purchase $purchase, ?int $userId): Purchase
+    {
+        return DB::transaction(function () use ($purchase, $userId): Purchase {
+            /** @var Purchase $locked */
+            $locked = Purchase::query()->whereKey($purchase->id)->lockForUpdate()->firstOrFail();
+            $this->guardStore($locked);
+
+            if (! $locked->isPosted()) {
+                throw ValidationException::withMessages(['purchase' => __('Only posted purchases can be cancelled.')]);
+            }
+
+            $movements = StockMovement::query()
+                ->where('source_type', 'purchase')
+                ->where('source_id', $locked->id)
+                ->where('type', 'purchase')
+                ->with('product')
+                ->get();
+
+            foreach ($movements as $movement) {
+                /** @var Product $product */
+                $product = $movement->product;
+                $this->ledger->move($product, [
+                    'type' => 'purchase_cancel',
+                    'qty' => bcmul($movement->qty, '-1', 3),
+                    'unit_cost' => $movement->unit_cost,
+                    'reverses_cost' => true,
+                    'batch_no' => $movement->batch_no,
+                    'source_type' => 'purchase',
+                    'source_id' => $locked->id,
+                    'reference' => $locked->number,
+                    'note' => __('Purchase cancelled'),
+                    'created_by' => $userId,
+                ]);
+            }
+
+            $locked->forceFill([
+                'status' => Purchase::CANCELLED,
+                'cancelled_by' => $userId,
+                'cancelled_at' => now(),
+            ])->save();
+
+            return $locked->refresh();
+        });
+    }
+
+    /** Stock and numbers are written for the current store, so the purchase must belong to it. */
+    private function guardStore(Purchase $purchase): void
+    {
+        if ($purchase->store_id !== $this->context->requireCurrentStoreId()) {
+            throw ValidationException::withMessages(['purchase' => __('Switch to the store this purchase belongs to first.')]);
+        }
+    }
+
+    public function isInterstate(Store $store, Supplier $supplier): bool
+    {
+        return $store->state_code !== null && $supplier->state_code !== null && $store->state_code !== $supplier->state_code;
+    }
+
+    /**
+     * @param  numeric-string  $unitCost
+     */
+    private function updateCatalogue(Product $product, string $unitCost, ?string $mrp, ?string $sellingPrice, ?int $userId): void
+    {
+        $before = $product->only(PriceHistory::FIELDS);
+        $changes = ['purchase_price' => bcround($unitCost, 2)];
+        if ($mrp !== null) {
+            $changes['mrp'] = $mrp;
+        }
+        if ($sellingPrice !== null) {
+            $changes['selling_price'] = $sellingPrice;
+        }
+
+        $product->fill($changes);
+        if ($product->isDirty()) {
+            $product->save();
+            $this->history->record($product->id, $before, $changes, 'purchase', $userId);
+        }
+    }
+}

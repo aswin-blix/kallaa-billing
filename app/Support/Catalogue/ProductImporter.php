@@ -1,0 +1,360 @@
+<?php
+
+namespace App\Support\Catalogue;
+
+use App\Models\Brand;
+use App\Models\Category;
+use App\Models\Product;
+use App\Models\Unit;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use OpenSpout\Reader\CSV\Reader as CsvReader;
+use OpenSpout\Reader\XLSX\Reader as XlsxReader;
+
+/**
+ * Bulk product upload from .xlsx or .csv.
+ *
+ * Step 1, preview(): read the file, match columns by header, check every row
+ * and say what will happen (create / update / error) without saving anything.
+ * Step 2, commit(): save the valid rows. Rows are matched to existing products
+ * by code, then by barcode. Missing categories and brands are created; units
+ * must already exist (by code or short name), so typos don't create junk units.
+ */
+class ProductImporter
+{
+    public const MAX_ROWS = 5000;
+
+    /** Header aliases → field. Headers are compared lower-case with spaces/underscores removed. */
+    public const COLUMNS = [
+        'code' => ['code', 'productcode', 'itemcode', 'sku'],
+        'name' => ['name', 'productname', 'itemname', 'product'],
+        'name_ta' => ['nameta', 'tamilname', 'nameintamil'],
+        'category' => ['category', 'categoryname'],
+        'brand' => ['brand', 'brandname'],
+        'unit' => ['unit', 'uom'],
+        'purchase_price' => ['purchaseprice', 'cost', 'buyprice', 'purchaserate'],
+        'selling_price' => ['sellingprice', 'price', 'salesprice', 'rate', 'salerate'],
+        'mrp' => ['mrp'],
+        'gst_rate' => ['gstrate', 'gst', 'tax', 'taxrate', 'gst%'],
+        'hsn' => ['hsn', 'hsncode'],
+        'barcode' => ['barcode', 'ean'],
+        'min_stock' => ['minstock', 'minimumstock', 'reorderlevel'],
+        'track_stock' => ['trackstock', 'maintainstock'],
+        'highlighted' => ['highlighted', 'showinhighlights', 'quickbill'],
+        'active' => ['active', 'isactive', 'status'],
+    ];
+
+    public function __construct(private readonly PriceHistory $history) {}
+
+    /**
+     * @return array{rows: list<array<string, mixed>>, unknownHeaders: list<string>, summary: array<string, int>}
+     */
+    public function preview(UploadedFile $file, string $accountId): array
+    {
+        [$headers, $records] = $this->read($file);
+        $map = $this->mapHeaders($headers);
+
+        $units = Unit::query()->where('is_active', true)->get();
+        $existingByCode = Product::query()->pluck('id', 'code')->all();
+        $existingByBarcode = Product::query()->whereNotNull('barcode')->pluck('id', 'barcode')->all();
+        $seenCodes = [];
+        $seenBarcodes = [];
+
+        $rows = [];
+        foreach ($records as $index => $record) {
+            $values = [];
+            foreach ($map as $column => $field) {
+                $values[$field] = trim((string) ($record[$column] ?? ''));
+            }
+
+            if (implode('', $values) === '') {
+                continue; // blank line
+            }
+
+            $rows[] = $this->checkRow($index + 2, $values, $units, $existingByCode, $existingByBarcode, $seenCodes, $seenBarcodes);
+        }
+
+        return [
+            'rows' => $rows,
+            'unknownHeaders' => array_values(array_diff($headers, array_keys($map))),
+            'summary' => [
+                'create' => count(array_filter($rows, fn ($r) => $r['action'] === 'create')),
+                'update' => count(array_filter($rows, fn ($r) => $r['action'] === 'update')),
+                'error' => count(array_filter($rows, fn ($r) => $r['action'] === 'error')),
+            ],
+        ];
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $rows  rows from preview()
+     * @return array{created: int, updated: int, skipped: int}
+     */
+    public function commit(array $rows, string $accountId, ?int $userId): array
+    {
+        $result = ['created' => 0, 'updated' => 0, 'skipped' => 0];
+
+        DB::transaction(function () use ($rows, $accountId, $userId, &$result): void {
+            $categories = [];
+            $brands = [];
+
+            foreach ($rows as $row) {
+                if ($row['action'] === 'error') {
+                    $result['skipped']++;
+
+                    continue;
+                }
+
+                $data = $row['data'];
+
+                if ($data['category'] !== '') {
+                    $key = mb_strtolower($data['category']);
+                    $categories[$key] ??= Category::query()->whereRaw('lower(name) = ?', [$key])->first()
+                        ?? Category::query()->create(['account_id' => $accountId, 'name' => $data['category']]);
+                }
+                if ($data['brand'] !== '') {
+                    $key = mb_strtolower($data['brand']);
+                    $brands[$key] ??= Brand::query()->whereRaw('lower(name) = ?', [$key])->first()
+                        ?? Brand::query()->create(['account_id' => $accountId, 'name' => $data['brand']]);
+                }
+
+                $attributes = array_filter([
+                    'name' => $data['name'],
+                    'name_ta' => $data['name_ta'] ?: null,
+                    'category_id' => $data['category'] !== '' ? $categories[mb_strtolower($data['category'])]->id : null,
+                    'brand_id' => $data['brand'] !== '' ? $brands[mb_strtolower($data['brand'])]->id : null,
+                    'unit_id' => $data['unit_id'],
+                    'purchase_price' => $data['purchase_price'],
+                    'selling_price' => $data['selling_price'],
+                    'mrp' => $data['mrp'],
+                    'gst_rate' => $data['gst_rate'],
+                    'hsn' => $data['hsn'] ?: null,
+                    'barcode' => $data['barcode'] ?: null,
+                    'min_stock' => $data['min_stock'],
+                    'track_stock' => $data['track_stock'],
+                    'is_highlighted' => $data['highlighted'],
+                    'is_active' => $data['active'],
+                ], fn ($value) => $value !== null);
+
+                if ($row['action'] === 'update') {
+                    $product = Product::query()->whereKey($row['productId'])->firstOrFail();
+                    $before = $product->only(PriceHistory::FIELDS);
+                    $product->update($attributes);
+                    $this->history->record($product->id, $before, $attributes, 'import', $userId);
+                    $result['updated']++;
+                } else {
+                    Product::query()->create([...$attributes, 'account_id' => $accountId, 'code' => $data['code']]);
+                    $result['created']++;
+                }
+            }
+        });
+
+        return $result;
+    }
+
+    /** CSV template with the expected headers and two example rows. */
+    public function template(): string
+    {
+        $lines = [
+            ['code', 'name', 'name_ta', 'category', 'brand', 'unit', 'purchase_price', 'selling_price', 'mrp', 'gst_rate', 'hsn', 'barcode', 'min_stock', 'track_stock', 'highlighted', 'active'],
+            ['', 'TOOR DAL', 'துவரம் பருப்பு', 'Pulses', '', 'KG', '140', '160', '', '0', '07136000', '', '5', 'yes', 'no', 'yes'],
+            ['P-0101', 'GINGELLY OIL 1L', 'நல்லெண்ணெய் 1 லி', 'Oils', 'Idhayam', 'PCS', '310', '340', '360', '5', '15155091', '8901234567897', '6', 'yes', 'yes', 'yes'],
+        ];
+
+        $out = fopen('php://temp', 'r+');
+        if ($out === false) {
+            return '';
+        }
+        fwrite($out, "\xEF\xBB\xBF"); // UTF-8 BOM so Excel shows Tamil correctly
+        foreach ($lines as $line) {
+            fputcsv($out, $line, escape: '');
+        }
+        rewind($out);
+
+        return (string) stream_get_contents($out);
+    }
+
+    /**
+     * @param  array<string, string>  $values
+     * @param  Collection<int, Unit>  $units
+     * @param  array<string, string>  $existingByCode
+     * @param  array<string, string>  $existingByBarcode
+     * @param  array<string, int>  $seenCodes
+     * @param  array<string, int>  $seenBarcodes
+     * @return array<string, mixed>
+     */
+    private function checkRow(int $line, array $values, $units, array $existingByCode, array $existingByBarcode, array &$seenCodes, array &$seenBarcodes): array
+    {
+        $errors = [];
+        $get = fn (string $field) => $values[$field] ?? '';
+
+        $code = strtoupper($get('code'));
+        $barcode = $get('barcode');
+        $name = $get('name');
+
+        if ($name === '') {
+            $errors[] = __('Name is missing.');
+        } elseif (mb_strlen($name) > 120) {
+            $errors[] = __('Name is longer than 120 characters.');
+        }
+
+        $unitText = mb_strtolower($get('unit'));
+        $unit = $units->first(fn (Unit $u) => mb_strtolower($u->code) === $unitText || mb_strtolower($u->short_name) === $unitText || mb_strtolower($u->name) === $unitText);
+        if (! $unit) {
+            $errors[] = $unitText === ''
+                ? __('Unit is missing.')
+                : __('Unit ":unit" is not switched on. Add it under Units first.', ['unit' => $get('unit')]);
+        }
+
+        $number = function (string $field, bool $required = false) use ($get, &$errors): ?string {
+            $raw = str_replace([',', '₹', ' '], '', $get($field));
+            if ($raw === '') {
+                if ($required) {
+                    $errors[] = __(':field is missing.', ['field' => Str::headline($field)]);
+                }
+
+                return null;
+            }
+            if (! is_numeric($raw) || (float) $raw < 0) {
+                $errors[] = __(':field ":value" is not a valid amount.', ['field' => Str::headline($field), 'value' => $get($field)]);
+
+                return null;
+            }
+
+            return number_format((float) $raw, 2, '.', '');
+        };
+
+        $purchase = $number('purchase_price') ?? '0.00';
+        $selling = $number('selling_price', true);
+        $mrp = $number('mrp');
+        $minStock = $get('min_stock') === '' ? '0' : (is_numeric($get('min_stock')) ? $get('min_stock') : null);
+        if ($minStock === null) {
+            $errors[] = __('Min stock ":value" is not a number.', ['value' => $get('min_stock')]);
+        }
+
+        $gstRaw = trim(str_replace('%', '', $get('gst_rate')));
+        $gst = $gstRaw === '' ? '0' : (is_numeric($gstRaw) ? rtrim(rtrim(number_format((float) $gstRaw, 2, '.', ''), '0'), '.') : $gstRaw);
+        if (! in_array($gst, Product::GST_RATES, true)) {
+            $errors[] = __('GST rate ":value" must be one of :rates.', ['value' => $get('gst_rate'), 'rates' => implode(', ', Product::GST_RATES)]);
+        }
+
+        if ($selling !== null && $mrp !== null && (float) $mrp < (float) $selling) {
+            $errors[] = __('MRP is lower than the selling price.');
+        }
+        if ($get('hsn') !== '' && ! preg_match('/^[0-9]{4,8}$/', $get('hsn'))) {
+            $errors[] = __('HSN ":value" should be 4 to 8 digits.', ['value' => $get('hsn')]);
+        }
+
+        if ($code !== '') {
+            if (isset($seenCodes[$code])) {
+                $errors[] = __('Code :code also appears on line :line.', ['code' => $code, 'line' => $seenCodes[$code]]);
+            }
+            $seenCodes[$code] = $line;
+        }
+        if ($barcode !== '') {
+            if (isset($seenBarcodes[$barcode])) {
+                $errors[] = __('Barcode also appears on line :line.', ['line' => $seenBarcodes[$barcode]]);
+            }
+            $seenBarcodes[$barcode] = $line;
+        }
+
+        $productId = ($code !== '' ? ($existingByCode[$code] ?? null) : null)
+            ?? ($barcode !== '' ? ($existingByBarcode[$barcode] ?? null) : null);
+
+        if ($productId && $barcode !== '' && isset($existingByBarcode[$barcode]) && $existingByBarcode[$barcode] !== $productId) {
+            $errors[] = __('Barcode is already used by another product.');
+        }
+
+        return [
+            'line' => $line,
+            'action' => $errors ? 'error' : ($productId ? 'update' : 'create'),
+            'productId' => $productId,
+            'errors' => $errors,
+            'data' => [
+                'code' => $code,
+                'name' => $name,
+                'name_ta' => $get('name_ta'),
+                'category' => $get('category'),
+                'brand' => $get('brand'),
+                'unit' => $unit->short_name ?? $get('unit'),
+                'unit_id' => $unit?->id,
+                'purchase_price' => $purchase,
+                'selling_price' => $selling,
+                'mrp' => $mrp,
+                'gst_rate' => $gst,
+                'hsn' => $get('hsn'),
+                'barcode' => $barcode,
+                'min_stock' => $minStock ?? '0',
+                'track_stock' => self::yes($get('track_stock'), true),
+                'highlighted' => self::yes($get('highlighted'), false),
+                'active' => self::yes($get('active'), true),
+            ],
+        ];
+    }
+
+    private static function yes(string $value, bool $default): bool
+    {
+        $value = mb_strtolower(trim($value));
+
+        return $value === '' ? $default : in_array($value, ['1', 'yes', 'y', 'true', 'active', 'ஆம்'], true);
+    }
+
+    /**
+     * @param  list<string>  $headers
+     * @return array<string, string> header => field
+     */
+    private function mapHeaders(array $headers): array
+    {
+        $map = [];
+        foreach ($headers as $header) {
+            $normal = str_replace([' ', '_', '-', '.'], '', mb_strtolower($header));
+            foreach (self::COLUMNS as $field => $aliases) {
+                if (in_array($normal, $aliases, true) && ! in_array($field, $map, true)) {
+                    $map[$header] = $field;
+                    break;
+                }
+            }
+        }
+
+        return $map;
+    }
+
+    /** @return array{0: list<string>, 1: list<array<string, string>>} */
+    private function read(UploadedFile $file): array
+    {
+        $extension = strtolower($file->getClientOriginalExtension());
+        $reader = $extension === 'xlsx' ? new XlsxReader : new CsvReader;
+        $reader->open($file->getRealPath());
+
+        $headers = [];
+        $records = [];
+
+        try {
+            foreach ($reader->getSheetIterator() as $sheet) {
+                foreach ($sheet->getRowIterator() as $row) {
+                    $cells = array_map(fn ($v) => $v instanceof \DateTimeInterface ? $v->format('Y-m-d') : (is_scalar($v) ? (string) $v : ''), $row->toArray());
+
+                    if ($headers === []) {
+                        $headers = array_values(array_map(fn ($h) => trim(preg_replace('/^\xEF\xBB\xBF/', '', $h) ?? ''), $cells));
+
+                        continue;
+                    }
+
+                    if (count($records) >= self::MAX_ROWS) {
+                        break 2;
+                    }
+
+                    /** @var array<string, string> $record */
+                    $record = array_combine($headers, array_pad(array_slice($cells, 0, count($headers)), count($headers), ''));
+                    $records[] = $record;
+                }
+                break; // first sheet only
+            }
+        } finally {
+            $reader->close();
+        }
+
+        return [$headers, $records];
+    }
+}

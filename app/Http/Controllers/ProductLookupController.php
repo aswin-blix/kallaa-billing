@@ -1,0 +1,62 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Product;
+use App\Models\ProductStock;
+use App\Support\Tenancy\TenantContext;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+
+/** Small JSON search used by item pickers (purchases now, billing later). */
+class ProductLookupController extends Controller
+{
+    public function __invoke(Request $request, TenantContext $context): JsonResponse
+    {
+        $term = trim((string) $request->query('q', ''));
+
+        $products = Product::query()
+            ->where('products.is_active', true)
+            ->with('unit:id,short_name,decimals')
+            ->search($term)
+            // An exact code or barcode match comes first (scanner input).
+            ->orderByRaw('CASE WHEN products.barcode = ? OR lower(products.code) = ? THEN 0 ELSE 1 END', [$term, mb_strtolower($term)])
+            ->orderBy('products.name')
+            ->limit(20)
+            ->get();
+
+        $stock = ProductStock::query()
+            ->where('store_id', $context->requireCurrentStoreId())
+            ->whereIn('product_id', $products->pluck('id'))
+            ->pluck('qty', 'product_id');
+
+        return response()->json([
+            'data' => $products->map(fn (Product $p) => [...self::present($p), 'stock' => $stock[$p->id] ?? '0.000'])->values(),
+        ]);
+    }
+
+    /** "18.00" → "18", "0.25" → "0.25" (the form values in Product::GST_RATES). */
+    public static function rate(string $value): string
+    {
+        return str_contains($value, '.') ? (rtrim(rtrim($value, '0'), '.') ?: '0') : $value;
+    }
+
+    /** @return array<string, mixed> */
+    public static function present(Product $product): array
+    {
+        return [
+            'id' => $product->id,
+            'code' => $product->code,
+            'name' => $product->name,
+            'name_ta' => $product->name_ta,
+            'barcode' => $product->barcode,
+            'unit' => $product->unit?->short_name,
+            'decimals' => (int) ($product->unit?->getAttribute('decimals') ?? 0),
+            'gst_rate' => self::rate($product->gst_rate),
+            'purchase_price' => $product->purchase_price,
+            'selling_price' => $product->selling_price,
+            'mrp' => $product->mrp,
+            'track_stock' => $product->track_stock,
+        ];
+    }
+}

@@ -1,0 +1,122 @@
+<?php
+
+namespace App\Support\Purchases;
+
+use App\Support\Stock\StockLedger;
+
+/**
+ * Works out purchase line and bill totals. The Vue form mirrors this logic
+ * (resources/js/lib/purchase.ts) so the user sees the same numbers before saving.
+ *
+ * Per line:  gross = qty × rate;  discount = gross × disc%;  net = gross − discount
+ *            prices exclude tax → taxable = net, tax = taxable × gst%
+ *            prices include tax → taxable = net × 100 / (100 + gst%), tax = net − taxable
+ * Bill:      tax is split CGST/SGST half each, or all IGST for inter-state suppliers;
+ *            grand total = taxable + tax + other charges, rounded to the rupee.
+ * Unit cost: (taxable [+ tax when the store can't claim GST input credit] + share of other charges) ÷ (qty + free qty)
+ */
+class PurchaseCalculator
+{
+    /**
+     * @param  list<array<string, mixed>>  $lines  qty, free_qty, rate, discount_pct, gst_rate
+     * @return array{lines: list<array<string, numeric-string>>, totals: array<string, numeric-string>}
+     */
+    public function calculate(array $lines, bool $pricesIncludeTax, bool $isInterstate, mixed $otherCharges, bool $claimsInputTax): array
+    {
+        $out = [];
+        $sum = ['gross' => '0', 'discount' => '0', 'taxable' => '0', 'tax' => '0'];
+
+        foreach ($lines as $line) {
+            $qty = StockLedger::dec(self::scalar($line['qty'] ?? 0), 3);
+            $free = StockLedger::dec(self::scalar($line['free_qty'] ?? 0), 3);
+            $rate = StockLedger::dec(self::scalar($line['rate'] ?? 0), 4);
+            $disc = StockLedger::dec(self::scalar($line['discount_pct'] ?? 0), 2);
+            $gst = StockLedger::dec(self::scalar($line['gst_rate'] ?? 0), 2);
+
+            $gross = bcround(bcmul($qty, $rate, 8), 2);
+            $discount = bcround(bcdiv(bcmul($gross, $disc, 8), '100', 8), 2);
+            $net = bcsub($gross, $discount, 2);
+
+            if ($pricesIncludeTax) {
+                $taxable = bcround(bcdiv(bcmul($net, '100', 8), bcadd('100', $gst, 8), 8), 2);
+                $tax = bcsub($net, $taxable, 2);
+            } else {
+                $taxable = $net;
+                $tax = bcround(bcdiv(bcmul($taxable, $gst, 8), '100', 8), 2);
+            }
+
+            $out[] = [
+                'qty' => $qty,
+                'free_qty' => $free,
+                'rate' => $rate,
+                'discount_pct' => $disc,
+                'gst_rate' => $gst,
+                'gross_amount' => $gross,
+                'discount_amount' => $discount,
+                'taxable_amount' => $taxable,
+                'tax_amount' => $tax,
+                'line_total' => bcadd($taxable, $tax, 2),
+            ];
+
+            $sum['gross'] = bcadd($sum['gross'], $gross, 2);
+            $sum['discount'] = bcadd($sum['discount'], $discount, 2);
+            $sum['taxable'] = bcadd($sum['taxable'], $taxable, 2);
+            $sum['tax'] = bcadd($sum['tax'], $tax, 2);
+        }
+
+        $other = StockLedger::dec(self::scalar($otherCharges), 2);
+
+        // Spread other charges over lines by taxable value; the last line takes the rounding remainder.
+        $allocated = '0';
+        foreach ($out as $i => $line) {
+            $share = '0';
+            if (bccomp($other, '0', 2) !== 0 && bccomp($sum['taxable'], '0', 2) > 0) {
+                $share = $i === array_key_last($out)
+                    ? bcsub($other, $allocated, 2)
+                    : bcround(bcdiv(bcmul($other, $line['taxable_amount'], 8), $sum['taxable'], 8), 2);
+                $allocated = bcadd($allocated, $share, 2);
+            }
+
+            $landed = bcadd($line['taxable_amount'], $share, 2);
+            if (! $claimsInputTax) {
+                $landed = bcadd($landed, $line['tax_amount'], 2);
+            }
+
+            $units = bcadd($line['qty'], $line['free_qty'], 3);
+            $out[$i]['unit_cost'] = bcround(bcdiv($landed, $units, 8), 4);
+        }
+
+        if ($isInterstate) {
+            $cgst = '0.00';
+            $sgst = '0.00';
+            $igst = $sum['tax'];
+        } else {
+            $cgst = bcround(bcdiv($sum['tax'], '2', 8), 2);
+            $sgst = bcsub($sum['tax'], $cgst, 2);
+            $igst = '0.00';
+        }
+
+        $total = bcadd(bcadd($sum['taxable'], $sum['tax'], 2), $other, 2);
+        $grand = bcround($total, 0);
+
+        return [
+            'lines' => $out,
+            'totals' => [
+                'gross_amount' => $sum['gross'],
+                'discount_amount' => $sum['discount'],
+                'taxable_amount' => $sum['taxable'],
+                'cgst_amount' => $cgst,
+                'sgst_amount' => $sgst,
+                'igst_amount' => $igst,
+                'other_charges' => $other,
+                'round_off' => bcsub($grand, $total, 2),
+                'grand_total' => bcadd($grand, '0', 2),
+            ],
+        ];
+    }
+
+    private static function scalar(mixed $value): string|int|float|null
+    {
+        return is_string($value) || is_int($value) || is_float($value) ? $value : null;
+    }
+}

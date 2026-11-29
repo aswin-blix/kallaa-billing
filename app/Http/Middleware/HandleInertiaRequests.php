@@ -1,0 +1,104 @@
+<?php
+
+namespace App\Http\Middleware;
+
+use App\Models\Account;
+use App\Models\Licence;
+use App\Models\Store;
+use App\Models\User;
+use App\Support\Tenancy\TenantContext;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\File;
+use Inertia\Middleware;
+
+class HandleInertiaRequests extends Middleware
+{
+    /**
+     * The root template that's loaded on the first page visit.
+     *
+     * @see https://inertiajs.com/server-side-setup#root-template
+     *
+     * @var string
+     */
+    protected $rootView = 'app';
+
+    public function __construct(private readonly TenantContext $context) {}
+
+    /**
+     * Determines the current asset version.
+     *
+     * @see https://inertiajs.com/asset-versioning
+     */
+    public function version(Request $request): ?string
+    {
+        return parent::version($request);
+    }
+
+    /**
+     * Define the props that are shared by default.
+     *
+     * @see https://inertiajs.com/shared-data
+     *
+     * @return array<string, mixed>
+     */
+    public function share(Request $request): array
+    {
+        /** @var User|null $user */
+        $user = $request->user();
+
+        return [
+            ...parent::share($request),
+            'name' => config('app.name'),
+            'auth' => [
+                'user' => $user?->only(['id', 'name', 'email', 'username', 'role', 'is_platform_admin', 'locale']),
+                'permissions' => $user?->permissions() ?? [],
+                'onCounter' => $request->hasSession() && $request->session()->has(SetTenantContext::SESSION_COUNTER),
+            ],
+            'tenant' => fn () => $this->tenant(),
+            'locale' => app()->getLocale(),
+            'translations' => fn () => $this->translations(app()->getLocale()),
+            'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
+        ];
+    }
+
+    /** @return array<string, mixed>|null */
+    private function tenant(): ?array
+    {
+        if (! $this->context->hasAccount()) {
+            return null;
+        }
+
+        $account = Account::query()->find($this->context->accountId());
+        $stores = Store::query()
+            ->whereIn('id', $this->context->storeIds())
+            ->orderBy('name')
+            ->get(['id', 'name', 'name_ta', 'login_code', 'city']);
+        $current = $stores->firstWhere('id', $this->context->currentStoreId());
+        $licence = $current ? Licence::query()->where('store_id', $current->id)->first() : null;
+
+        return [
+            'account' => $account?->only(['id', 'name']),
+            'stores' => $stores->map->only(['id', 'name', 'name_ta', 'login_code', 'city'])->values(),
+            'currentStore' => $current?->only(['id', 'name', 'name_ta', 'login_code', 'city']),
+            'licence' => $licence ? [
+                'plan' => $licence->plan,
+                'status' => $licence->status,
+                'expiresOn' => $licence->expires_on->toDateString(),
+                'daysLeft' => $licence->daysLeft(),
+                'maxDevices' => $licence->max_devices,
+            ] : null,
+        ];
+    }
+
+    /** @return array<string, string> */
+    private function translations(string $locale): array
+    {
+        if ($locale === 'en') {
+            return [];
+        }
+
+        $path = lang_path("{$locale}.json");
+
+        return File::exists($path) ? (array) json_decode(File::get($path), true) : [];
+    }
+}

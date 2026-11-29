@@ -1,0 +1,128 @@
+<?php
+
+use App\Http\Controllers\Auth\StoreLoginController;
+use App\Http\Controllers\BillingController;
+use App\Http\Controllers\BillSettingsController;
+use App\Http\Controllers\CounterController;
+use App\Http\Controllers\MasterController;
+use App\Http\Controllers\ProductBulkController;
+use App\Http\Controllers\ProductController;
+use App\Http\Controllers\ProductLookupController;
+use App\Http\Controllers\PurchaseController;
+use App\Http\Controllers\ReceiptController;
+use App\Http\Controllers\SaleController;
+use App\Http\Controllers\StaffController;
+use App\Http\Controllers\StockController;
+use App\Http\Controllers\WorkspaceController;
+use App\Support\Masters\MasterResources;
+use Illuminate\Support\Facades\Route;
+
+Route::redirect('/', '/dashboard')->name('home');
+
+Route::post('locale', [WorkspaceController::class, 'setLocale'])->name('locale.update');
+
+// Bill link shared with the customer on WhatsApp (signed, no login).
+Route::get('b/{sale}', [SaleController::class, 'public'])
+    ->whereUuid('sale')
+    ->middleware(['signed', 'throttle:60,1'])
+    ->name('bills.public');
+
+// Store-side logins (owners use Fortify's POST /login with email or mobile).
+Route::middleware('guest')->group(function () {
+    Route::post('login/staff', [StoreLoginController::class, 'staff'])->name('login.staff');
+    Route::post('login/passcode', [StoreLoginController::class, 'passcode'])->name('login.passcode');
+    Route::post('counter-requests', [StoreLoginController::class, 'requestCounter'])
+        ->middleware('throttle:10,1')
+        ->name('counter-requests.store');
+});
+
+Route::middleware(['auth'])->group(function () {
+    Route::inertia('dashboard', 'Dashboard')->name('dashboard');
+    Route::inertia('licence-inactive', 'LicenceInactive')->name('licence.inactive');
+
+    Route::post('stores/{store}/switch', [WorkspaceController::class, 'switchStore'])
+        ->whereUuid('store')
+        ->name('stores.switch');
+
+    Route::middleware('can:staff.manage')->group(function () {
+        Route::get('staff', [StaffController::class, 'index'])->name('staff.index');
+        Route::post('staff', [StaffController::class, 'store'])->name('staff.store');
+        Route::put('staff/{user}', [StaffController::class, 'update'])->name('staff.update');
+    });
+
+    Route::middleware('can:counters.manage')->group(function () {
+        Route::get('counters', [CounterController::class, 'index'])->name('counters.index');
+        Route::post('counters/this-browser', [CounterController::class, 'registerThisBrowser'])->name('counters.register-this-browser');
+        Route::post('counters/{device}/approve', [CounterController::class, 'approve'])->whereUuid('device')->name('counters.approve');
+        Route::put('counters/{device}', [CounterController::class, 'rename'])->whereUuid('device')->name('counters.rename');
+        Route::delete('counters/{device}', [CounterController::class, 'destroy'])->whereUuid('device')->name('counters.destroy');
+    });
+
+    Route::middleware('can:masters.manage')->group(function () {
+        Route::get('products', [ProductController::class, 'index'])->name('products.index');
+        Route::get('products/create', [ProductController::class, 'create'])->name('products.create');
+        Route::post('products', [ProductController::class, 'store'])->name('products.store');
+        Route::get('products/bulk-edit', [ProductBulkController::class, 'edit'])->name('products.bulk-edit');
+        Route::put('products/bulk-edit', [ProductBulkController::class, 'update'])->name('products.bulk-update');
+        Route::get('products/import', [ProductBulkController::class, 'import'])->name('products.import');
+        Route::get('products/import/template', [ProductBulkController::class, 'template'])->name('products.import-template');
+        Route::post('products/import', [ProductBulkController::class, 'preview'])->name('products.import-preview');
+        Route::post('products/import/{token}', [ProductBulkController::class, 'commit'])->where('token', '[A-Za-z0-9]{32}')->name('products.import-commit');
+        Route::get('products/{product}/edit', [ProductController::class, 'edit'])->whereUuid('product')->name('products.edit');
+        // POST so the form can carry an image file (multipart).
+        Route::post('products/{product}', [ProductController::class, 'update'])->whereUuid('product')->name('products.update');
+        Route::put('products/{product}/store-settings', [ProductController::class, 'updateStoreSettings'])->whereUuid('product')->name('products.store-settings');
+
+        $resources = implode('|', MasterResources::keys());
+        Route::get('masters/{resource}', [MasterController::class, 'index'])->where('resource', $resources)->name('masters.index');
+        Route::post('masters/{resource}', [MasterController::class, 'store'])->where('resource', $resources)->name('masters.store');
+        Route::put('masters/{resource}/{id}', [MasterController::class, 'update'])->where('resource', $resources)->whereUuid('id')->name('masters.update');
+        Route::delete('masters/{resource}/{id}', [MasterController::class, 'destroy'])->where('resource', $resources)->whereUuid('id')->name('masters.destroy');
+        Route::post('masters/units/system/{systemUnit}', [MasterController::class, 'enableSystemUnit'])->whereNumber('systemUnit')->name('masters.units.enable-system');
+    });
+
+    Route::middleware('can:settings.store')->group(function () {
+        Route::get('bill-settings', [BillSettingsController::class, 'edit'])->name('bill-settings.edit');
+        Route::put('bill-settings', [BillSettingsController::class, 'update'])->name('bill-settings.update');
+    });
+
+    // Store work that needs a live licence (billing, stock, purchases).
+    Route::middleware('licence.active')->group(function () {
+        Route::middleware('can:billing.use')->group(function () {
+            Route::get('billing', [BillingController::class, 'create'])->name('billing.create');
+            Route::post('billing', [BillingController::class, 'store'])->name('billing.store');
+            Route::get('billing/lookup', [BillingController::class, 'lookup'])->name('billing.lookup');
+            Route::get('billing/customers', [BillingController::class, 'customers'])->name('billing.customers');
+            Route::get('billing/upi-qr', [BillingController::class, 'upiQr'])->name('billing.upi-qr');
+
+            Route::get('sales', [SaleController::class, 'index'])->name('sales.index');
+            Route::get('sales/{sale}', [SaleController::class, 'show'])->whereUuid('sale')->name('sales.show');
+            Route::get('sales/{sale}/print', [SaleController::class, 'print'])->whereUuid('sale')->name('sales.print');
+            Route::post('sales/{sale}/cancel', [SaleController::class, 'cancel'])->whereUuid('sale')->middleware('can:billing.cancel')->name('sales.cancel');
+
+            Route::get('receipts', [ReceiptController::class, 'index'])->name('receipts.index');
+            Route::post('receipts', [ReceiptController::class, 'store'])->name('receipts.store');
+        });
+
+        Route::middleware('can:stock.manage')->group(function () {
+            Route::get('product-lookup', ProductLookupController::class)->name('products.lookup');
+
+            Route::get('stock', [StockController::class, 'index'])->name('stock.index');
+            Route::get('stock/movements', [StockController::class, 'movements'])->name('stock.movements');
+            Route::get('stock/opening', [StockController::class, 'opening'])->name('stock.opening');
+            Route::post('stock/opening', [StockController::class, 'storeOpening'])->name('stock.opening.store');
+
+            Route::get('purchases', [PurchaseController::class, 'index'])->name('purchases.index');
+            Route::get('purchases/create', [PurchaseController::class, 'create'])->name('purchases.create');
+            Route::post('purchases', [PurchaseController::class, 'store'])->name('purchases.store');
+            Route::get('purchases/{purchase}', [PurchaseController::class, 'show'])->whereUuid('purchase')->name('purchases.show');
+            Route::get('purchases/{purchase}/edit', [PurchaseController::class, 'edit'])->whereUuid('purchase')->name('purchases.edit');
+            Route::put('purchases/{purchase}', [PurchaseController::class, 'update'])->whereUuid('purchase')->name('purchases.update');
+            Route::delete('purchases/{purchase}', [PurchaseController::class, 'destroy'])->whereUuid('purchase')->name('purchases.destroy');
+            Route::post('purchases/{purchase}/cancel', [PurchaseController::class, 'cancel'])->whereUuid('purchase')->name('purchases.cancel');
+            Route::post('purchases/{purchase}/payments', [PurchaseController::class, 'addPayment'])->whereUuid('purchase')->name('purchases.payments.store');
+        });
+    });
+});
+
+require __DIR__.'/settings.php';
