@@ -43,6 +43,7 @@ class StockTransferService
 
         return DB::transaction(function () use ($storeId, $toStoreId, $sentOn, $movedAt, $lines, $notes, $userId): StockTransfer {
             $products = Product::query()->whereIn('id', array_column($lines, 'product_id'))->get()->keyBy('id');
+            $this->ledger->lock($products->filter(fn (Product $p) => $p->track_stock)->keys());
 
             $transfer = StockTransfer::query()->create([
                 'store_id' => $storeId,
@@ -136,6 +137,7 @@ class StockTransferService
     private function bringIn(StockTransfer $transfer, ?int $userId, mixed $note): void
     {
         $transfer->load('items.product');
+        $this->ledger->lock($transfer->items->pluck('product_id'));
 
         foreach ($transfer->items as $item) {
             /** @var StockTransferItem $item */

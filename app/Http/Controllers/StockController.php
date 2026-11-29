@@ -181,6 +181,8 @@ class StockController extends Controller
 
         $count = DB::transaction(function () use ($rows, $data, $storeId, $request): int {
             $products = Product::query()->whereIn('id', array_column($rows, 'product_id'))->get()->keyBy('id');
+            // Locked first, so two opening-stock saves can't both see "never moved".
+            $this->ledger->lock($products->keys());
             $already = StockMovement::query()->where('store_id', $storeId)->whereIn('product_id', $products->keys())->distinct()->pluck('product_id')->flip();
             $movedAt = Carbon::parse($data['as_of'])->startOfDay();
             $count = 0;

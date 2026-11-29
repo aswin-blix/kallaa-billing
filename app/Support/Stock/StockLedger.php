@@ -25,6 +25,42 @@ class StockLedger
     public function __construct(private readonly TenantContext $context) {}
 
     /**
+     * Lock the stock rows of these products (creating missing ones) in one fixed order, before any
+     * move() in the same transaction. Two documents touching the same products then always wait for
+     * each other instead of deadlocking, and a count can read a product's stock knowing nobody else
+     * is changing it. Call it at the start of the transaction, with every product the document moves.
+     *
+     * @param  iterable<string>  $productIds
+     */
+    public function lock(iterable $productIds): void
+    {
+        if (DB::transactionLevel() === 0) {
+            throw new InvalidArgumentException('StockLedger::lock() must run inside a database transaction.');
+        }
+
+        $ids = array_values(array_unique(array_map('strval', is_array($productIds) ? $productIds : iterator_to_array($productIds, false))));
+        if ($ids === []) {
+            return;
+        }
+        sort($ids, SORT_STRING);
+
+        $accountId = $this->context->requireAccountId();
+        $storeId = $this->context->requireCurrentStoreId();
+
+        foreach ($ids as $id) {
+            DB::insert(
+                'INSERT INTO product_stocks (account_id, store_id, product_id, qty, avg_cost, created_at, updated_at) VALUES (?, ?, ?, 0, 0, now(), now()) ON CONFLICT (store_id, product_id) DO NOTHING',
+                [$accountId, $storeId, $id],
+            );
+        }
+
+        DB::select(
+            'SELECT product_id FROM product_stocks WHERE store_id = ? AND product_id = ANY (?::uuid[]) ORDER BY product_id FOR UPDATE',
+            [$storeId, '{'.implode(',', $ids).'}'],
+        );
+    }
+
+    /**
      * @param  array{
      *     type: string,
      *     qty: string,

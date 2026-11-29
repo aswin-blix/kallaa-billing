@@ -4,6 +4,7 @@ namespace App\Support\Purchases;
 
 use App\Models\Product;
 use App\Models\Purchase;
+use App\Models\PurchaseItem;
 use App\Models\PurchasePayment;
 use App\Models\StockMovement;
 use App\Models\Store;
@@ -121,6 +122,7 @@ class PurchaseService
 
             $number = $this->numbers->next(self::DOC_TYPE, '0', $locked->purchase_date);
             $movedAt = $locked->purchase_date->copy()->setTimeFrom(now());
+            $this->ledger->lock($items->filter(fn (PurchaseItem $i): bool => $i->product !== null && $i->product->track_stock)->pluck('product_id'));
 
             foreach ($items as $item) {
                 /** @var Product $product */
@@ -212,6 +214,7 @@ class PurchaseService
                 ->where('type', 'purchase')
                 ->with('product')
                 ->get();
+            $this->ledger->lock($movements->pluck('product_id'));
 
             foreach ($movements as $movement) {
                 /** @var Product $product */

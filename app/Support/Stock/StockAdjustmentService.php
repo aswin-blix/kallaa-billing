@@ -43,6 +43,8 @@ class StockAdjustmentService
 
         return DB::transaction(function () use ($kind, $adjustedOn, $movedAt, $lines, $notes, $userId, $storeId): StockAdjustment {
             $products = Product::query()->whereIn('id', array_column($lines, 'product_id'))->get()->keyBy('id');
+            // Locked (and created if new) before reading "before" quantities, so two counts can't both start from 0.
+            $this->ledger->lock($products->filter(fn (Product $p) => $p->track_stock)->keys());
 
             $adjustment = StockAdjustment::query()->create([
                 'number' => $this->numbers->next(self::DOC_TYPE, '0', $adjustedOn, self::MARK),

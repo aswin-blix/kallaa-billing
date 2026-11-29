@@ -45,6 +45,7 @@ class ProcessingService
         return DB::transaction(function () use ($storeId, $processedOn, $movedAt, $inputs, $outputs, $notes, $userId): Processing {
             $ids = [...array_column($inputs, 'product_id'), ...array_column($outputs, 'product_id')];
             $products = Product::query()->whereIn('id', $ids)->get()->keyBy('id');
+            $this->ledger->lock($products->filter(fn (Product $p) => $p->track_stock)->keys());
 
             $processing = Processing::query()->create([
                 'number' => $this->numbers->next(self::DOC_TYPE, '0', $processedOn, self::MARK),

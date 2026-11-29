@@ -53,7 +53,8 @@ class SaleService
         }
 
         try {
-            return DB::transaction(fn (): Sale => $this->store($id, $data, $user, $counter));
+            // Retried if Postgres picks this bill as a deadlock victim.
+            return DB::transaction(fn (): Sale => $this->store($id, $data, $user, $counter), 3);
         } catch (UniqueConstraintViolationException $e) {
             // Two submits of the same bill raced; the first one won.
             return $this->existing($id) ?? throw $e;
@@ -104,7 +105,7 @@ class SaleService
         // is renumbered on the second try, because by then the number is visibly taken.
         for ($attempt = 1; ; $attempt++) {
             try {
-                return ['sale' => DB::transaction(fn (): Sale => $this->store($id, $data, $user, $counter, $offline)), 'duplicate' => false];
+                return ['sale' => DB::transaction(fn (): Sale => $this->store($id, $data, $user, $counter, $offline), 3), 'duplicate' => false];
             } catch (UniqueConstraintViolationException $e) {
                 if ($existing = $this->existing($id)) {
                     return ['sale' => $existing, 'duplicate' => true];
@@ -277,6 +278,9 @@ class SaleService
         ]);
         $sale->save();
 
+        // All stock rows of the bill at once, in a fixed order (see StockLedger::lock()).
+        $this->ledger->lock(array_map(fn (array $l) => $l['product']->id, array_filter($lines, fn (array $l) => $l['product']->track_stock)));
+
         $cost = '0';
         foreach ($result['lines'] as $i => $calculated) {
             /** @var Product $product */
@@ -399,6 +403,9 @@ class SaleService
     public function cancel(Sale $sale, User $user, ?string $reason): Sale
     {
         return DB::transaction(function () use ($sale, $user, $reason): Sale {
+            // Same lock order as billing and Receive: customer, then the bill, then stock.
+            $customer = $sale->customer_id ? Customer::query()->whereKey($sale->customer_id)->lockForUpdate()->first() : null;
+
             /** @var Sale $locked */
             $locked = Sale::query()->whereKey($sale->id)->lockForUpdate()->firstOrFail();
             if ($locked->store_id !== $this->context->requireCurrentStoreId()) {
@@ -414,6 +421,7 @@ class SaleService
                 ->where('type', 'sale')
                 ->with('product')
                 ->get();
+            $this->ledger->lock($movements->pluck('product_id'));
 
             foreach ($movements as $movement) {
                 /** @var Product $product */
@@ -431,9 +439,7 @@ class SaleService
             }
 
             $balance = $locked->balance_due;
-            if ($locked->customer_id && bccomp($balance, '0', 2) > 0) {
-                /** @var Customer $customer */
-                $customer = Customer::query()->whereKey($locked->customer_id)->lockForUpdate()->firstOrFail();
+            if ($customer !== null && bccomp($balance, '0', 2) > 0) {
                 $due = bcsub($customer->due_amount, $balance, 2);
                 $customer->forceFill(['due_amount' => bccomp($due, '0', 2) < 0 ? '0.00' : $due])->save();
             }
