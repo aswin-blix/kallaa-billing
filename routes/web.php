@@ -139,6 +139,7 @@ Route::middleware(['auth', 'shop'])->group(function () {
 
             Route::get('receipts', [ReceiptController::class, 'index'])->name('receipts.index');
             Route::post('receipts', [ReceiptController::class, 'store'])->name('receipts.store');
+            Route::post('receipts/{receipt}/cancel', [ReceiptController::class, 'cancel'])->whereUuid('receipt')->middleware('can:billing.cancel')->name('receipts.cancel');
         });
 
         Route::middleware('can:cash.manage')->group(function () {

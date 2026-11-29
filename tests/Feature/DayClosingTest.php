@@ -116,20 +116,24 @@ class DayClosingTest extends TestCase
             'expense_category_id' => $this->expenseCategoryId(), 'payment_method_id' => $this->methodId('cash'), 'amount' => 5, 'spent_on' => $today,
         ])->assertSessionHasErrors('spent_on');
 
-        // Cash received after closing flags the day as changed.
+        // A receipt dated on the closed day is refused, like expenses.
         $this->actingAs($this->manager)->post(route('receipts.store'), [
             'customer_id' => $customer->id, 'payment_method_id' => $this->methodId('cash'), 'amount' => 10, 'received_on' => $today,
-        ])->assertSessionHasNoErrors();
+        ])->assertSessionHasErrors('received_on');
+
+        // A cash bill cancelled after closing gives cash back today: the day shows as changed.
+        $cashBill = $this->asSystem(fn () => Sale::query()->where('status', Sale::COMPLETED)->orderBy('number')->firstOrFail());
+        $this->actingAs($this->manager)->post(route('sales.cancel', $cashBill))->assertSessionHasNoErrors();
         $this->actingAs($this->manager)->get(route('day-closing.index'))
             ->assertInertia(fn ($page) => $page->where('closings.data.0.changed', true)->where('closings.data.1.changed', false)->where('preview', null));
         $this->actingAs($this->manager)->get(route('day-closing.show', $closing))
-            ->assertInertia(fn ($page) => $page->component('day-closing/Show')->where('live.expected_cash', '595.00')->where('canReopen', true));
+            ->assertInertia(fn ($page) => $page->component('day-closing/Show')->where('live.expected_cash', '485.00')->where('canReopen', true));
 
         // Only the latest day can be reopened; then it can be closed again.
         $yesterday = $this->asSystem(fn () => DayClosing::query()->whereDate('closing_date', now()->subDay()->toDateString())->firstOrFail());
         $this->actingAs($this->manager)->delete(route('day-closing.destroy', $yesterday))->assertSessionHasErrors('closing');
         $this->actingAs($this->manager)->delete(route('day-closing.destroy', $closing))->assertRedirect();
-        $this->close($today, '595', '400')->assertSessionHasNoErrors();
+        $this->close($today, '485', '400')->assertSessionHasNoErrors();
         $this->assertSame('0.00', $this->asSystem(fn () => DayClosing::query()->whereDate('closing_date', $today)->value('difference')));
     }
 

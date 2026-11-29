@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToStore;
+use App\Support\Tenancy\TenantContext;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
@@ -24,6 +25,10 @@ use Illuminate\Support\Carbon;
  * @property string|null $reference
  * @property string|null $notes
  * @property int|null $created_by
+ * @property numeric-string $opening_paid
+ * @property Carbon|null $cancelled_at
+ * @property int|null $cancelled_by
+ * @property string|null $cancel_reason
  * @property Carbon $created_at
  */
 #[Fillable(['account_id', 'store_id', 'number', 'customer_id', 'payment_method_id', 'amount', 'received_on', 'reference', 'notes', 'created_by'])]
@@ -33,7 +38,16 @@ class Receipt extends Model
 
     protected function casts(): array
     {
-        return ['amount' => 'decimal:2', 'received_on' => 'date'];
+        return ['amount' => 'decimal:2', 'opening_paid' => 'decimal:2', 'received_on' => 'date', 'cancelled_at' => 'datetime'];
+    }
+
+    /** URLs only open receipts of the store you are working in. */
+    public function resolveRouteBinding($value, $field = null): ?Model
+    {
+        return static::query()
+            ->where('store_id', app(TenantContext::class)->currentStoreId())
+            ->where($field ?? $this->getRouteKeyName(), $value)
+            ->firstOrFail();
     }
 
     /** @return BelongsTo<Customer, $this> */

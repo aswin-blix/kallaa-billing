@@ -24,6 +24,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property string $credit_limit
  * @property string $opening_balance
  * @property numeric-string $due_amount
+ * @property numeric-string $opening_due
  * @property string|null $notes
  * @property bool $is_active
  */

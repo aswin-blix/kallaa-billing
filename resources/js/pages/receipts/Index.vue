@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, useForm } from '@inertiajs/vue3';
+import { Head, router, useForm } from '@inertiajs/vue3';
 import { HandCoins } from '@lucide/vue';
 import { computed, onMounted, ref } from 'vue';
 import InputError from '@/components/InputError.vue';
@@ -17,13 +17,19 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useTrans } from '@/composables/useTrans';
 import { formatDate, formatMoney } from '@/lib/format';
-import { index, store as storeReceipt } from '@/routes/receipts';
+import {
+    cancel as cancelReceipt,
+    index,
+    store as storeReceipt,
+} from '@/routes/receipts';
 
 type Due = {
     customer: { id: string; code: string; name: string; phone: string | null };
     due: string;
+    /** Still owed from before the app (any store can collect it); part of due. */
+    opening_due: string;
     bills: number;
-    oldest: string;
+    oldest: string | null;
 };
 
 const props = defineProps<{
@@ -38,13 +44,17 @@ const props = defineProps<{
             method: string | null;
             reference: string | null;
             bills: number;
+            opening_paid: string;
             by: string | null;
+            cancelled: boolean;
+            cancel_reason: string | null;
         }[];
         last_page: number;
         links: { url: string | null; label: string; active: boolean }[];
     };
     paymentMethods: { id: string; name: string; kind: string }[];
     selected: string | null;
+    canCancel: boolean;
 }>();
 
 defineOptions({
@@ -83,6 +93,20 @@ function save(): void {
         preserveScroll: true,
         onSuccess: () => (open.value = false),
     });
+}
+
+/** A receipt entered by mistake: the bills (and opening due) are owed again. */
+function cancel(r: { id: string; number: string }): void {
+    const reason = window.prompt(
+        t('Cancel receipt :number? Say why (optional):', { number: r.number }),
+        '',
+    );
+    if (reason === null) return;
+    router.post(
+        cancelReceipt(r.id).url,
+        { reason: reason || null },
+        { preserveScroll: true },
+    );
 }
 
 onMounted(() => {
@@ -127,18 +151,32 @@ onMounted(() => {
                         <div class="min-w-0 text-sm">
                             <p class="font-semibold">{{ d.customer.name }}</p>
                             <p class="text-xs text-muted-foreground">
-                                {{ d.customer.phone ?? d.customer.code }} ·
-                                {{
-                                    t(
-                                        d.bills === 1
-                                            ? '1 bill since :date'
-                                            : ':count bills since :date',
-                                        {
-                                            count: d.bills,
-                                            date: formatDate(d.oldest, locale),
-                                        },
-                                    )
-                                }}
+                                {{ d.customer.phone ?? d.customer.code }}
+                                <template v-if="d.bills && d.oldest">
+                                    ·
+                                    {{
+                                        t(
+                                            d.bills === 1
+                                                ? '1 bill since :date'
+                                                : ':count bills since :date',
+                                            {
+                                                count: d.bills,
+                                                date: formatDate(
+                                                    d.oldest,
+                                                    locale,
+                                                ),
+                                            },
+                                        )
+                                    }}
+                                </template>
+                                <template v-if="Number(d.opening_due) > 0">
+                                    ·
+                                    {{
+                                        t('Opening due :amount', {
+                                            amount: money(d.opening_due),
+                                        })
+                                    }}
+                                </template>
                             </p>
                         </div>
                         <div class="flex items-center gap-3">
@@ -181,10 +219,15 @@ onMounted(() => {
                             <th class="px-4 py-2 text-right">
                                 {{ t('Amount') }}
                             </th>
+                            <th v-if="canCancel" class="px-4 py-2"></th>
                         </tr>
                     </thead>
                     <tbody class="divide-y">
-                        <tr v-for="r in receipts.data" :key="r.id">
+                        <tr
+                            v-for="r in receipts.data"
+                            :key="r.id"
+                            :class="r.cancelled ? 'text-muted-foreground' : ''"
+                        >
                             <td class="px-4 py-2 whitespace-nowrap">
                                 {{ formatDate(r.received_on, locale) }}
                             </td>
@@ -214,13 +257,30 @@ onMounted(() => {
                             </td>
                             <td
                                 class="px-4 py-2 text-right font-semibold tabular-nums"
+                                :class="r.cancelled ? 'line-through' : ''"
                             >
                                 {{ money(r.amount) }}
+                                <span
+                                    v-if="r.cancelled"
+                                    class="block text-xs font-normal no-underline"
+                                    :title="r.cancel_reason ?? ''"
+                                    >{{ t('Cancelled') }}</span
+                                >
+                            </td>
+                            <td v-if="canCancel" class="px-2 py-2 text-right">
+                                <Button
+                                    v-if="!r.cancelled"
+                                    size="sm"
+                                    variant="ghost"
+                                    :data-test="`cancel-receipt-${r.number}`"
+                                    @click="cancel(r)"
+                                    >{{ t('Cancel') }}</Button
+                                >
                             </td>
                         </tr>
                         <tr v-if="!receipts.data.length">
                             <td
-                                colspan="4"
+                                :colspan="canCancel ? 5 : 4"
                                 class="px-4 py-10 text-center text-muted-foreground"
                             >
                                 {{ t('No receipts yet.') }}

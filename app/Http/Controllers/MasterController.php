@@ -3,17 +3,21 @@
 namespace App\Http\Controllers;
 
 use App\Models\Category;
+use App\Models\Customer;
 use App\Models\SystemUnit;
 use App\Models\Unit;
 use App\Support\Catalogue\AccountDefaults;
 use App\Support\Masters\MasterResources;
 use App\Support\Numbering\AccountCodes;
+use App\Support\Sales\CustomerDues;
+use App\Support\Stock\StockLedger;
 use App\Support\Tenancy\TenantContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -38,6 +42,7 @@ class MasterController extends Controller
     public function __construct(
         private readonly MasterResources $resources,
         private readonly TenantContext $context,
+        private readonly CustomerDues $dues,
     ) {}
 
     public function index(Request $request, string $resource): Response
@@ -89,7 +94,12 @@ class MasterController extends Controller
         $definition = $this->resources->get($resource);
         $data = $this->prepare($resource, $request->validate($this->resources->rules($resource)));
 
-        $definition['model']::query()->create($data);
+        DB::transaction(function () use ($definition, $data): void {
+            $record = $definition['model']::query()->create($data);
+            if ($record instanceof Customer) {
+                $this->dues->openingBalanceChanged($record, null);
+            }
+        });
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __(':thing added.', ['thing' => __($definition['singular'])])]);
 
@@ -106,7 +116,13 @@ class MasterController extends Controller
             return back()->withErrors(['parent_id' => __('A category cannot sit inside one of its own sub-categories.')]);
         }
 
-        $record->update($data);
+        DB::transaction(function () use ($record, $data): void {
+            $before = $record instanceof Customer ? StockLedger::dec((string) $record->opening_balance, 2) : null;
+            $record->update($data);
+            if ($record instanceof Customer) {
+                $this->dues->openingBalanceChanged($record, $before);
+            }
+        });
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Saved.')]);
 

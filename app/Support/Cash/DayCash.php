@@ -88,7 +88,7 @@ class DayCash
 
         $received = $this->sum(DB::table('receipts')
             ->join('payment_methods as pm', 'pm.id', '=', 'receipts.payment_method_id')
-            ->where('receipts.store_id', $storeId)->where('pm.kind', 'cash')->whereBetween('receipts.received_on', $range), 'receipts.amount');
+            ->where('receipts.store_id', $storeId)->where('pm.kind', 'cash')->whereNull('receipts.cancelled_at')->whereBetween('receipts.received_on', $range), 'receipts.amount');
 
         // Cash paid on bills cancelled in the range (at billing or later through Receive) goes back out.
         $refunds = $this->sum(DB::table('sale_payments as sp')
@@ -140,7 +140,7 @@ class DayCash
 
         $receipts = DB::table('receipts')
             ->leftJoin('payment_methods as pm', 'pm.id', '=', 'receipts.payment_method_id')
-            ->where('receipts.store_id', $storeId)->where('receipts.received_on', $date)
+            ->where('receipts.store_id', $storeId)->whereNull('receipts.cancelled_at')->where('receipts.received_on', $date)
             ->groupBy('pm.kind')
             ->selectRaw("coalesce(pm.kind, 'other') as kind, sum(receipts.amount) as total")
             ->pluck('total', 'kind')

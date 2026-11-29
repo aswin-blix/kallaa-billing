@@ -62,6 +62,7 @@ class Collections extends Report
         $receipts = DB::table('receipts as r')
             ->leftJoin('payment_methods as pm', 'pm.id', '=', 'r.payment_method_id')
             ->whereIn('r.store_id', $filters->storeIds)
+            ->whereNull('r.cancelled_at')
             ->whereBetween('r.received_on', [$filters->from, $filters->to])
             ->selectRaw("r.store_id, r.received_on as day, coalesce(pm.kind, 'other') as kind, r.amount, true as is_receipt");
 

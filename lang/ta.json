@@ -627,5 +627,12 @@
     "A manager discarded this bill, so it was not saved.": "மேலாளர் இந்த பில்லை நிராகரித்ததால் அது சேமிக்கப்படவில்லை.",
     ":count waiting bills had been discarded by a manager and were not saved.": ":count காத்திருந்த பில்களை மேலாளர் நிராகரித்திருந்ததால் அவை சேமிக்கப்படவில்லை.",
     "Made by a login that is not part of this store; saved under :name, who sent it.": "இந்தக் கடையைச் சேராத உள்நுழைவால் போடப்பட்டது; அனுப்பிய :name பெயரில் சேமிக்கப்பட்டது.",
-    "A deduction can't be more than the value of the goods.": "கழிவு பொருட்களின் மதிப்பை விட அதிகமாக இருக்க முடியாது."
+    "A deduction can't be more than the value of the goods.": "கழிவு பொருட்களின் மதிப்பை விட அதிகமாக இருக்க முடியாது.",
+    "Cancel receipt :number? Say why (optional):": "ரசீது :number ரத்து செய்யவா? காரணம் (விருப்பம்):",
+    "Opening due :amount": "தொடக்க நிலுவை :amount",
+    "Receipt :number cancelled. The customer owes that amount again.": "ரசீது :number ரத்து செய்யப்பட்டது. வாடிக்கையாளர் அந்தத் தொகையை மீண்டும் செலுத்த வேண்டும்.",
+    "Switch to the store this receipt belongs to first.": "முதலில் இந்த ரசீது உள்ள கடைக்கு மாறவும்.",
+    "This receipt is already cancelled.": "இந்த ரசீது ஏற்கனவே ரத்து செய்யப்பட்டது.",
+    "Bill :number was cancelled after this payment, so the receipt can't be cancelled.": "இந்தப் பணம் வந்த பிறகு பில் :number ரத்து செய்யப்பட்டதால், ரசீதை ரத்து செய்ய முடியாது.",
+    ":amount was already received against the opening due, so it can't be lower than that.": "தொடக்க நிலுவைக்கு எதிராக ஏற்கனவே :amount பெறப்பட்டுள்ளது, எனவே அதைவிடக் குறைவாக இருக்க முடியாது."
 }

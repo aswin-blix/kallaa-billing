@@ -39,6 +39,7 @@ class SaleService
         private readonly SaleCalculator $calculator,
         private readonly StockLedger $ledger,
         private readonly DocumentNumber $numbers,
+        private readonly CustomerDues $dues,
     ) {}
 
     /**
@@ -439,8 +440,7 @@ class SaleService
 
             $balance = $locked->balance_due;
             if ($customer !== null && bccomp($balance, '0', 2) > 0) {
-                $due = bcsub($customer->due_amount, $balance, 2);
-                $customer->forceFill(['due_amount' => bccomp($due, '0', 2) < 0 ? '0.00' : $due])->save();
+                $this->dues->adjust($customer, bcsub('0', $balance, 2), "bill {$locked->number} cancelled");
             }
 
             $locked->forceFill([
