@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Http\Middleware\EnsureDeviceKey;
+use App\Models\Category;
 use App\Models\Product;
 use App\Models\Sale;
 use App\Models\Store;
@@ -200,7 +201,7 @@ class ReportsTest extends TestCase
                     'sale_date' => now()->toDateString(), 'sold_at' => now(), 'counter_code' => 'A',
                     'taxable_amount' => '400.00', 'grand_total' => '400.00', 'paid_amount' => '400.00', 'cost_amount' => '300.00', 'is_tax_invoice' => false,
                 ]);
-                app(StockLedger::class)->move($this->oil, ['type' => 'opening', 'qty' => '5', 'unit_cost' => '80']);
+                app(StockLedger::class)->move($this->oil, ['type' => 'opening', 'qty' => '40', 'unit_cost' => '80']);
             });
         });
 
@@ -212,7 +213,21 @@ class ReportsTest extends TestCase
             ->where('totals.net', '505.00'));
         $this->report('sales-register', ['store' => 'all'], $owner)->assertInertia(fn ($page) => $page->has('rows', 2)->where('columns.1.key', 'store'));
         $this->report('profit', ['store' => 'all', 'by_store' => 1], $owner)->assertInertia(fn ($page) => $page->has('rows', 2)->where('totals.gross_profit', '140.00'));
-        $this->report('stock-valuation', ['store' => $branch->id], $owner)->assertInertia(fn ($page) => $page->where('totals.cost_value', '400.00'));
+        $this->report('stock-valuation', ['store' => $branch->id], $owner)->assertInertia(fn ($page) => $page->where('totals.cost_value', '3200.00'));
+
+        // Split per store keeps each store's rows together, biggest first within the store:
+        // A oils 4000, A grains 2940, then B oils 3200 (not A 4000, B 3200, A 2940).
+        $this->asSystem(function (): void {
+            $oils = Category::query()->create(['account_id' => $this->shop->account_id, 'name' => 'Oils']);
+            $grains = Category::query()->create(['account_id' => $this->shop->account_id, 'name' => 'Grains']);
+            $this->oil->update(['category_id' => $oils->id]);
+            $this->rice->update(['category_id' => $grains->id]);
+        });
+        $this->report('stock-valuation', ['store' => 'all', 'by_store' => 1], $owner)->assertInertia(fn ($page) => $page
+            ->where('rows.0.store', 'A Shop')->where('rows.0.category', 'Oils')
+            ->where('rows.1.store', 'A Shop')->where('rows.1.category', 'Grains')
+            ->where('rows.2.store', 'B Shop')->where('rows.2.cost_value', '3200.00')
+            ->where('totals.cost_value', '10140.00'));
 
         // A manager asking for all stores, or another store, gets only their own.
         $this->report('sales-summary', ['store' => 'all'], $this->manager)->assertInertia(fn ($page) => $page->where('totals.net', '105.00')->where('filters.store', 'current')->has('stores', 0));

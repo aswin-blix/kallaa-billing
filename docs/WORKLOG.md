@@ -3,6 +3,11 @@
 > Append-only, newest entry at the top. One entry per working session or phase step: what was done, checks run, problems hit and how they were fixed, what is left.
 > Format: `## YYYY-MM-DD — short title`.
 
+## 2026-11-29 — Owner's combined-stores view checked
+
+- Logged in as owner@sk.test: the dashboard lists both stores (SK Fresh current, SK Supermarket ₹804 today); stock valuation for SK Fresh alone ₹344.80, all stores ₹21,022.90 combined and split (same total); sales, purchase register and customer dues work with "All stores".
+- Fixed: "Show each store separately" mixed the stores' rows when sorted by value; rows are now grouped per store, keeping the report's order inside each store. Test added (fails without the fix).
+
 ## 2026-11-29 — Phase 7: dashboard & reports built
 
 - Owner sent "Start Phase 7". The docs never named HSBill's 13 reports, so a standard retail set was chosen (decision #35) for the owner to confirm.

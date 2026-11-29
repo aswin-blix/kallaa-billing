@@ -141,7 +141,7 @@ abstract class Report
     {
         $names = $filters->isConsolidated() ? $filters->storeNames() : [];
 
-        return array_values($query->limit(self::MAX_ROWS)->get()->map(function (object $row) use ($names): array {
+        $rows = array_values($query->limit(self::MAX_ROWS)->get()->map(function (object $row) use ($names): array {
             $data = (array) $row;
             if (array_key_exists('store_id', $data)) {
                 $data['store'] = $names[$data['store_id']] ?? '';
@@ -150,6 +150,14 @@ abstract class Report
 
             return $data;
         })->all());
+
+        // Split per store: keep each store's rows together (the sort is stable, so the
+        // report's own order stays within each store).
+        if ($filters->byStore) {
+            usort($rows, fn (array $a, array $b) => strcmp((string) ($a['store'] ?? ''), (string) ($b['store'] ?? '')));
+        }
+
+        return $rows;
     }
 
     /**

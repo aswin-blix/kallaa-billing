@@ -95,7 +95,7 @@ _Last updated: 2026-11-29 (Phase 7 built, browser-checked and committed)_
 - Browser automation (Playwright MCP) did not deliver real key/mouse events this session; the click-through used in-page events. Worth one manual pass with a real keyboard + barcode scanner.
 - Folder renamed from `hsbill-replica` to `kallaa-billing` on 2026-11-29.
 - Phase 6: transfers are received in full (no partial receipt); no recipes / saved processing templates; day closing is per store, not per counter, and has no denomination count; receiving a transfer was tested automatically but not clicked through (needs a login at SK Fresh).
-- Phase 7: the 13 report names are our choice (HSBill's list wasn't in the docs) — owner to confirm; no GSTR-1 JSON / Tally export yet; dashboard figures are not cached; the owner's consolidated view was tested automatically, not clicked through (needs an owner login).
+- Phase 7: the 13 report names are our choice (HSBill's list wasn't in the docs) — owner to confirm; no GSTR-1 JSON / Tally export yet; dashboard figures are not cached;.
 - `.claude/launch.json` exists but the preview tool did not pick it up; the server is started with `php artisan serve` instead.
 
 ## Next up
