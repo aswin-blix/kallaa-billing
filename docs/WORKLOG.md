@@ -3,6 +3,10 @@
 > Append-only, newest entry at the top. One entry per working session or phase step: what was done, checks run, problems hit and how they were fixed, what is left.
 > Format: `## YYYY-MM-DD — short title`.
 
+## 2026-11-29 — Session wrap-up
+
+- Phase 9 report sent to the owner. No code changes. Added handoff notes to PROGRESS.md (local data and browser state) for the next session.
+
 ## 2026-11-29 — Phase 9: offline billing built
 
 - Owner sent "Start Phase 9". Commits: server side (`020321d`), device side + service worker + review page (`bf2b7f5`).

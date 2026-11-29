@@ -117,3 +117,9 @@ _Last updated: 2026-11-29 (Phase 9 built, browser-checked and committed)_
 
 1. Owner checks Phases 4–9 locally (see the "Trying …" sections in [local-dev.md](local-dev.md)) and confirms or changes the list of 13 reports.
 2. Fix anything found, then wait for "Start Phase 10" (GST e-invoice).
+
+### Handoff notes (end of 2026-11-29 session)
+
+- Local data, SK Supermarket counter A: offline bills SK1A/2627/0004–0005, online 0006, test bill 0008 cancelled (it had taken rice stock negative), one held test bill discarded on the review page.
+- Browser (Playwright profile) is logged in as ravi (manager, SK Supermarket) on counter A.
+- Offline mode only works on the built app (`npm run build`), not the Vite dev server.
