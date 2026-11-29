@@ -39,7 +39,7 @@ npm run types:check && npm run check
 
 | Who                                     | Login              | Sees                           |
 | --------------------------------------- | ------------------ | ------------------------------ |
-| Platform admin                          | admin@kallaa.test  | Admin area (phase 8)           |
+| Platform admin                          | admin@kallaa.test  | Admin area `/admin`            |
 | SK Group owner (chain, 2 stores)        | owner@sk.test      | Both SK stores, store switcher |
 | Murugan Stores owner (independent shop) | owner@murugan.test | Only Murugan Stores            |
 
@@ -86,6 +86,15 @@ Local test data from the 2026-11-29 check: wastage A0001 (curd −2), stock coun
 1. Log in as manager SKS1 / ravi: the **Dashboard** shows today's figures from the local test bills.
 2. **Reports** → pick one → change dates (or a quick range) → **Excel** downloads an .xlsx, **Print / PDF** opens a print page (use "Save as PDF").
 3. As the owner (several stores), each report has a store picker: this store, one store, or all stores together, with "Show each store separately".
+
+## Trying the admin panel (Phase 8)
+
+1. Log in as admin@kallaa.test (Owner tab). You land on `/admin` after confirming the password again.
+2. **New account** → fill the business, first store (login code and prefix are suggested from the name), owner and licence → the owner can log in at once with that email and password.
+3. Open a store → renew, change counters allowed, suspend the licence (its staff see the licence page), remove counters.
+4. Suspend an account → its users are logged out on their next click; reactivate to undo.
+
+Local test data from the 2026-11-29 check: account Lakshmi Traders (store LT1, owner lakshmi@example.com).
 
 ## Bill numbers
 

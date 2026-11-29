@@ -3,6 +3,14 @@
 > Append-only, newest entry at the top. One entry per working session or phase step: what was done, checks run, problems hit and how they were fixed, what is left.
 > Format: `## YYYY-MM-DD — short title`.
 
+## 2026-11-29 — Phase 8: admin panel built
+
+- Owner sent "Start Phase 8". Built the admin area, the audit log (migration `001000`), account suspension at login, and kept the platform admin out of shop pages. Commit `6dd43ed`.
+- Route-model binding runs before route middleware, so `EnsurePlatformAdmin` was added to the priority list before `SubstituteBindings`; otherwise RLS hid `{account}` / `{store}` and admin pages 404'd.
+- Browser check as admin@kallaa.test: password re-confirm, overview, created Lakshmi Traders (codes suggested from the name, owner + licence), renewed 6 months, changed counters, suspended and reactivated the account.
+- Fixed from the click-through: saving licence settings after a renewal put the old expiry back (stale form) — the form now refreshes and the expiry is only sent when changed (test added); validation messages showed raw keys ("store.name"); "1 stores".
+- Checks: 154 tests, phpstan 0, pint, types, lint, build pass.
+
 ## 2026-11-29 — Owner's combined-stores view checked
 
 - Logged in as owner@sk.test: the dashboard lists both stores (SK Fresh current, SK Supermarket ₹804 today); stock valuation for SK Fresh alone ₹344.80, all stores ₹21,022.90 combined and split (same total); sales, purchase register and customer dues work with "All stores".

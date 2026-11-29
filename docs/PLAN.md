@@ -44,7 +44,7 @@ It uses the old HSBill app (https://sivatask.free.nf) as a **functional referenc
 | 5   | Billing                 | 🔍 Awaiting owner check | Simple / Quick / Expert billing screens, weighing-scale barcodes, split & UPI payments, Receive (customer payments), receipts, thermal print, WhatsApp share                                   |
 | 6   | Cash & stock operations | 🔍 Awaiting owner check | See "Phase 6 scope" below                                                                                                                                                                      |
 | 7   | Dashboard & reports     | 🔍 Awaiting owner check | See "Phase 7 scope" below                                                                                                                                                                      |
-| 8   | Admin panel             | Not started             | Platform admin: accounts, stores, licences, device limits, renewals                                                                                                                            |
+| 8   | Admin panel             | 🔍 Awaiting owner check | See "Phase 8 scope" below                                                                                                                                                                      |
 | 9   | Offline PWA             | Not started             | Billing screen as offline app (Dexie catalogue, sync queue, `/api/sync` with idempotent UUIDs, conflict review)                                                                                |
 | 10  | GST e-invoice           | Not started             | IRN + QR for B2B invoices through a GSP sandbox, then live                                                                                                                                     |
 | 11  | Launch                  | Not started             | Hostinger KVM 1 setup, CloudPanel, Postgres/Redis tuning for 4 GB, backups, domain kallaa.in — only after the owner confirms                                                                   |
@@ -92,6 +92,15 @@ Status values: `Not started`, `⏭ Next`, `🚧 In progress`, `🔍 Awaiting own
 - **Consolidated**: owners choose this store, any one store, or all stores together, optionally split per store. Managers always get their own store.
 - **Export**: Excel (.xlsx) for every report; a print page for paper or "Save as PDF".
 - Not in this phase: GSTR-1 JSON / Tally export, scheduled e-mail reports, cached dashboard figures, comparison against last year.
+
+### Phase 8 scope (admin panel) — as built
+
+- Admin area `/admin` for the platform admin only (asks for the password again; the admin never sees shop pages).
+- **Overview**: totals, licences expiring in 14 days / expired / suspended with quick renew, per-store usage (bills in 30 days, last bill, counters used / allowed, licence), latest admin actions.
+- **Accounts**: search, set up a new customer in one step (business, first store with login code and bill prefix, owner login with a first password, licence), edit details, suspend / reactivate (suspended accounts can't log in), set a new owner password, add stores.
+- **Store page**: edit details (bill prefix locked once bills are numbered), renew the licence (from the expiry date, or today if expired), plan / counters allowed / expiry / suspend, remove counters, history.
+- **Audit log** of every admin action, append-only and invisible to shops.
+- Not in this phase: payments / invoices for licences, e-mail or SMS reminders before expiry, "support access" to look inside a shop, deleting accounts, admin 2FA enforcement, Tamil for the admin pages.
 
 ## Verification for every phase
 

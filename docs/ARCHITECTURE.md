@@ -78,6 +78,13 @@ Account (a business)  ──<  Store (a shop, login_code e.g. SKS1, invoice_pref
 - Raw SQL fragments are `literal-string` (phpstan checks it), so no user input can reach them; values always go in as bindings.
 - `DashboardController` builds the home page figures for the current store; `SalesTrendChart.vue` draws the 14-day bars at the card's real width.
 
+## Admin panel (Phase 8)
+
+- Routes `/admin/*` (`admin.` names) use `auth`, `platform.admin` (`EnsurePlatformAdmin`: 403 unless `is_platform_admin`, then runs the request inside `TenantContext::runAsSystem`) and `RequirePassword`. `EnsurePlatformAdmin` is in the middleware priority list before `SubstituteBindings`, so `{account}` / `{store}` bind inside the system context.
+- The main shop route group has `shop` (`KeepPlatformAdminOut`), which sends the platform admin to `/admin`. `SetTenantContext` logs out users whose account is `suspended`.
+- Services: `App\Support\Admin\AccountProvisioner` (account + first store + licence + owner + `AccountDefaults`), `LicenceManager` (renew / expiry / counters / plan / status), `Audit` (writes `platform_audit_logs`), `StoreRules` (validation, prefix lock).
+- Pages: `admin/Overview`, `admin/accounts/{Index,Create,Show}`, `admin/stores/Show`; the sidebar, Ctrl+K and phone tabs show `adminNavigation` for the platform admin.
+
 ## Code map
 
 | Area                 | Where                                                                                                                                                                                                                    |
