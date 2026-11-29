@@ -4,6 +4,7 @@ use App\Http\Controllers\Auth\StoreLoginController;
 use App\Http\Controllers\BillingController;
 use App\Http\Controllers\BillSettingsController;
 use App\Http\Controllers\CounterController;
+use App\Http\Controllers\DayClosingController;
 use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\MasterController;
 use App\Http\Controllers\ProcessingController;
@@ -113,6 +114,11 @@ Route::middleware(['auth'])->group(function () {
             Route::get('expenses', [ExpenseController::class, 'index'])->name('expenses.index');
             Route::post('expenses', [ExpenseController::class, 'store'])->name('expenses.store');
             Route::post('expenses/{expense}/cancel', [ExpenseController::class, 'cancel'])->whereUuid('expense')->name('expenses.cancel');
+
+            Route::get('day-closing', [DayClosingController::class, 'index'])->name('day-closing.index');
+            Route::post('day-closing', [DayClosingController::class, 'store'])->name('day-closing.store');
+            Route::get('day-closing/{closing}', [DayClosingController::class, 'show'])->whereUuid('closing')->name('day-closing.show');
+            Route::delete('day-closing/{closing}', [DayClosingController::class, 'destroy'])->whereUuid('closing')->name('day-closing.destroy');
         });
 
         Route::middleware('can:stock.manage')->group(function () {

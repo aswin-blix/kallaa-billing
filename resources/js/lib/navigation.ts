@@ -31,6 +31,8 @@ import { dashboard } from '@/routes';
 import { edit as billSettingsEdit } from '@/routes/bill-settings';
 import { create as billingCreate } from '@/routes/billing';
 import { index as countersIndex } from '@/routes/counters';
+import { index as dayClosingIndex } from '@/routes/day-closing';
+import { index as expensesIndex } from '@/routes/expenses';
 import { index as mastersIndex } from '@/routes/masters';
 import { index as processingIndex } from '@/routes/processing';
 import { index as productsIndex } from '@/routes/products';
@@ -186,15 +188,15 @@ export const appNavigation: AppNavGroup[] = [
             {
                 title: 'Expenses',
                 icon: Wallet,
-                href: null,
-                phase: 6,
+                href: expensesIndex(),
+                permission: 'cash.manage',
                 keywords: 'spend cost',
             },
             {
                 title: 'Day closing',
                 icon: Moon,
-                href: null,
-                phase: 6,
+                href: dayClosingIndex(),
+                permission: 'cash.manage',
                 keywords: 'cash drawer count close',
             },
         ],
