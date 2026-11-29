@@ -1,0 +1,177 @@
+<?php
+
+namespace Tests\Feature\Auth;
+
+use App\Http\Middleware\EnsureDeviceKey;
+use App\Http\Middleware\SetTenantContext;
+use App\Models\User;
+use Tests\Concerns\BuildsStores;
+use Tests\Concerns\RefreshDatabase;
+use Tests\TestCase;
+
+class StoreLoginTest extends TestCase
+{
+    use BuildsStores, RefreshDatabase;
+
+    public function test_owner_can_log_in_with_mobile_number(): void
+    {
+        $store = $this->storeWithLicence();
+        User::factory()->create(['account_id' => $store->account_id, 'phone' => '9840012345']);
+
+        $this->post(route('login.store'), ['email' => '+91 98400 12345', 'password' => 'password'])
+            ->assertRedirect(route('dashboard'));
+
+        $this->assertAuthenticated();
+    }
+
+    public function test_manager_logs_in_with_store_code_username_and_password(): void
+    {
+        $store = $this->storeWithLicence(['login_code' => 'SKS1']);
+        $manager = $this->staffMember($store, User::ROLE_MANAGER, ['username' => 'ravi']);
+
+        $this->post(route('login.staff'), ['store_code' => 'sks1', 'username' => 'Ravi', 'password' => 'password'])
+            ->assertRedirect(route('dashboard'))
+            ->assertSessionHas(SetTenantContext::SESSION_STORE, $store->id);
+
+        $this->assertAuthenticatedAs($manager);
+    }
+
+    public function test_manager_cannot_use_another_stores_code(): void
+    {
+        $mine = $this->storeWithLicence(['login_code' => 'MINE1']);
+        $other = $this->storeWithLicence(['login_code' => 'OTHER', 'account_id' => $mine->account_id]);
+        $this->staffMember($mine, User::ROLE_MANAGER, ['username' => 'ravi']);
+
+        $this->post(route('login.staff'), ['store_code' => $other->login_code, 'username' => 'ravi', 'password' => 'password'])
+            ->assertSessionHasErrors('username');
+
+        $this->assertGuest();
+    }
+
+    public function test_username_from_another_account_does_not_work(): void
+    {
+        $store = $this->storeWithLicence(['login_code' => 'SKS1']);
+        $elsewhere = $this->storeWithLicence();
+        $this->staffMember($elsewhere, User::ROLE_MANAGER, ['username' => 'ravi']);
+
+        $this->post(route('login.staff'), ['store_code' => 'SKS1', 'username' => 'ravi', 'password' => 'password'])
+            ->assertSessionHasErrors('username');
+
+        $this->assertGuest();
+    }
+
+    public function test_cashier_logs_in_with_passcode_on_an_approved_counter(): void
+    {
+        $store = $this->storeWithLicence();
+        $cashier = $this->staffMember($store, User::ROLE_CASHIER, ['passcode' => 'K7P4']);
+        $device = $this->counter($store, key: $key = '0190f3a2-0000-7000-8000-000000000001');
+
+        $this->withCookie(EnsureDeviceKey::COOKIE, $key)
+            ->post(route('login.passcode'), ['passcode' => 'k7p4'])
+            ->assertRedirect(route('dashboard'))
+            ->assertSessionHas(SetTenantContext::SESSION_COUNTER, $device->id);
+
+        $this->assertAuthenticatedAs($cashier);
+    }
+
+    public function test_passcode_does_not_work_on_an_unapproved_browser(): void
+    {
+        $store = $this->storeWithLicence();
+        $this->staffMember($store, User::ROLE_CASHIER, ['passcode' => 'K7P4']);
+        $this->counter($store, 'pending', key: $key = '0190f3a2-0000-7000-8000-000000000002');
+
+        $this->withCookie(EnsureDeviceKey::COOKIE, $key)
+            ->post(route('login.passcode'), ['passcode' => 'K7P4'])
+            ->assertSessionHasErrors('passcode');
+
+        $this->assertGuest();
+    }
+
+    public function test_passcode_of_another_stores_cashier_is_rejected(): void
+    {
+        $store = $this->storeWithLicence();
+        $other = $this->storeWithLicence(['account_id' => $store->account_id]);
+        $this->staffMember($other, User::ROLE_CASHIER, ['passcode' => 'K7P4']);
+        $this->counter($store, key: $key = '0190f3a2-0000-7000-8000-000000000003');
+
+        $this->withCookie(EnsureDeviceKey::COOKIE, $key)
+            ->post(route('login.passcode'), ['passcode' => 'K7P4'])
+            ->assertSessionHasErrors('passcode');
+
+        $this->assertGuest();
+    }
+
+    public function test_counter_locks_after_five_wrong_passcodes(): void
+    {
+        $store = $this->storeWithLicence();
+        $this->staffMember($store, User::ROLE_CASHIER, ['passcode' => 'K7P4']);
+        $this->counter($store, key: $key = '0190f3a2-0000-7000-8000-000000000004');
+
+        foreach (range(1, 5) as $ignored) {
+            $this->withCookie(EnsureDeviceKey::COOKIE, $key)->post(route('login.passcode'), ['passcode' => 'XXXX']);
+        }
+
+        $this->withCookie(EnsureDeviceKey::COOKIE, $key)
+            ->post(route('login.passcode'), ['passcode' => 'K7P4'])
+            ->assertSessionHasErrors(['passcode' => __('Too many tries. Wait :minutes minutes and try again.', ['minutes' => 5])]);
+
+        $this->assertGuest();
+    }
+
+    public function test_expired_licence_blocks_counter_login(): void
+    {
+        $store = $this->storeWithLicence(daysLeft: -1);
+        $this->staffMember($store, User::ROLE_CASHIER, ['passcode' => 'K7P4']);
+        $this->counter($store, key: $key = '0190f3a2-0000-7000-8000-000000000005');
+
+        $this->withCookie(EnsureDeviceKey::COOKIE, $key)
+            ->post(route('login.passcode'), ['passcode' => 'K7P4'])
+            ->assertSessionHasErrors('passcode');
+
+        $this->assertGuest();
+    }
+
+    public function test_removing_a_counter_signs_out_whoever_is_using_it(): void
+    {
+        $store = $this->storeWithLicence();
+        $cashier = $this->staffMember($store, User::ROLE_CASHIER, ['passcode' => 'K7P4']);
+        $device = $this->counter($store, key: $key = '0190f3a2-0000-7000-8000-000000000006');
+
+        $this->withCookie(EnsureDeviceKey::COOKIE, $key)->post(route('login.passcode'), ['passcode' => 'K7P4']);
+        $this->assertAuthenticatedAs($cashier);
+
+        $this->asSystem(fn () => $device->update(['status' => 'revoked']));
+
+        $this->get(route('dashboard'))->assertRedirect(route('login'));
+        $this->assertGuest();
+    }
+
+    public function test_switched_off_staff_cannot_log_in(): void
+    {
+        $store = $this->storeWithLicence(['login_code' => 'SKS1']);
+        $this->staffMember($store, User::ROLE_MANAGER, ['username' => 'ravi', 'is_active' => false]);
+
+        $this->post(route('login.staff'), ['store_code' => 'SKS1', 'username' => 'ravi', 'password' => 'password'])
+            ->assertSessionHasErrors('username');
+    }
+
+    public function test_a_browser_can_ask_to_become_a_counter(): void
+    {
+        $store = $this->storeWithLicence(['login_code' => 'SKS1']);
+
+        $this->withCookie(EnsureDeviceKey::COOKIE, $key = '0190f3a2-0000-7000-8000-000000000007')
+            ->post(route('counter-requests.store'), ['store_code' => 'sks1', 'counter_name' => 'Front desk'])
+            ->assertSessionHasNoErrors();
+
+        $device = $this->asSystem(fn () => $store->devices()->first());
+        $this->assertSame('pending', $device->status);
+        $this->assertSame($key, $device->device_key);
+        $this->assertNull($device->counter_code);
+    }
+
+    public function test_counter_request_with_unknown_store_code_is_rejected(): void
+    {
+        $this->post(route('counter-requests.store'), ['store_code' => 'NOPE', 'counter_name' => 'Front desk'])
+            ->assertSessionHasErrors('store_code');
+    }
+}
