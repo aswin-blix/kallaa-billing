@@ -1,6 +1,7 @@
 import type { InertiaLinkProps } from '@inertiajs/vue3';
 import type { LucideIcon } from '@lucide/vue';
 import {
+    ClipboardCheck,
     ArrowLeftRight,
     Banknote,
     Boxes,
@@ -40,6 +41,7 @@ import {
     index as stockIndex,
     movements as stockMovements,
 } from '@/routes/stock';
+import { index as adjustmentsIndex } from '@/routes/stock/adjustments';
 
 export type AppNavItem = {
     /** English label; translated with useTrans().t() */
@@ -132,10 +134,17 @@ export const appNavigation: AppNavGroup[] = [
                 keywords: 'buy supplier bill',
             },
             {
+                title: 'Stock counts',
+                icon: ClipboardCheck,
+                href: adjustmentsIndex({ query: { kind: 'count' } }),
+                permission: 'stock.manage',
+                keywords: 'physical count audit shelf adjust correct',
+            },
+            {
                 title: 'Wastage',
                 icon: Trash2,
-                href: null,
-                phase: 6,
+                href: adjustmentsIndex({ query: { kind: 'wastage' } }),
+                permission: 'stock.manage',
                 keywords: 'damaged expired spoiled',
             },
             {

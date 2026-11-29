@@ -13,6 +13,7 @@ use App\Http\Controllers\PurchaseController;
 use App\Http\Controllers\ReceiptController;
 use App\Http\Controllers\SaleController;
 use App\Http\Controllers\StaffController;
+use App\Http\Controllers\StockAdjustmentController;
 use App\Http\Controllers\StockController;
 use App\Http\Controllers\WorkspaceController;
 use App\Support\Masters\MasterResources;
@@ -118,6 +119,10 @@ Route::middleware(['auth'])->group(function () {
             Route::get('stock/movements', [StockController::class, 'movements'])->name('stock.movements');
             Route::get('stock/opening', [StockController::class, 'opening'])->name('stock.opening');
             Route::post('stock/opening', [StockController::class, 'storeOpening'])->name('stock.opening.store');
+            Route::get('stock/adjustments', [StockAdjustmentController::class, 'index'])->name('stock.adjustments.index');
+            Route::get('stock/adjustments/create', [StockAdjustmentController::class, 'create'])->name('stock.adjustments.create');
+            Route::post('stock/adjustments', [StockAdjustmentController::class, 'store'])->name('stock.adjustments.store');
+            Route::get('stock/adjustments/{adjustment}', [StockAdjustmentController::class, 'show'])->whereUuid('adjustment')->name('stock.adjustments.show');
 
             Route::get('purchases', [PurchaseController::class, 'index'])->name('purchases.index');
             Route::get('purchases/create', [PurchaseController::class, 'create'])->name('purchases.create');

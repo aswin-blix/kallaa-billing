@@ -11,6 +11,7 @@ import { useTrans } from '@/composables/useTrans';
 import { formatDateTime, formatMoney, formatQuantity } from '@/lib/format';
 import { show as showPurchase } from '@/routes/purchases';
 import { index as stockIndex, movements } from '@/routes/stock';
+import { show as showAdjustment } from '@/routes/stock/adjustments';
 
 type Row = {
     id: string;
@@ -77,7 +78,7 @@ const typeLabels: Record<string, string> = {
     sale: 'Sale',
     sale_cancel: 'Bill cancelled',
     sale_return: 'Sale return',
-    adjustment: 'Adjustment',
+    adjustment: 'Stock count',
     wastage: 'Wastage',
     transfer_in: 'Transfer in',
     transfer_out: 'Transfer out',
@@ -221,6 +222,15 @@ const showBalance = computed(() => props.product !== null);
                                     m.source_type === 'purchase' && m.source_id
                                 "
                                 :href="showPurchase(m.source_id)"
+                                class="text-primary hover:underline"
+                                >{{ m.reference }}</Link
+                            >
+                            <Link
+                                v-else-if="
+                                    m.source_type === 'stock_adjustment' &&
+                                    m.source_id
+                                "
+                                :href="showAdjustment(m.source_id)"
                                 class="text-primary hover:underline"
                                 >{{ m.reference }}</Link
                             >

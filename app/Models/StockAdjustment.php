@@ -44,6 +44,16 @@ class StockAdjustment extends Model
 
     public const REASONS = ['expired', 'damaged', 'spoiled', 'theft', 'sample', 'other'];
 
+    /** English labels (translation keys); keep in step with resources/js/lib/stock.ts. */
+    public const REASON_LABELS = [
+        'expired' => 'Expired',
+        'damaged' => 'Damaged',
+        'spoiled' => 'Spoiled',
+        'theft' => 'Theft / missing',
+        'sample' => 'Sample / own use',
+        'other' => 'Other',
+    ];
+
     /** URLs only open documents of the store you are working in. */
     public function resolveRouteBinding($value, $field = null): ?Model
     {
