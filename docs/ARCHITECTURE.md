@@ -57,7 +57,7 @@ Account (a business)  ──<  Store (a shop, login_code e.g. SKS1, invoice_pref
 - Prices: `SaleService::sellable($storeId)` joins `store_products` (store price/MRP/active) and `product_stocks`. Without `billing.change-price` the rate must equal the store price and discounts must be 0 (rejected, not silently changed).
 - Payments: change can only come out of cash; cash rows are stored net of change. Unpaid balance needs a customer, respects `credit_limit` (0 = no limit) and adds to `customers.due_amount` (account-wide).
 - Cancel (`billing.cancel`): `sale_cancel` movements at the original cost, customer due reduced by the bill's balance, `refunded_amount` = what had been paid.
-- Receive (`ReceiptService`): pays the current store's open credit bills oldest first as `sale_payments` with `receipt_id`; receipt numbers use series `0`.
+- Receive (`ReceiptService`): pays the current store's open credit bills oldest first as `sale_payments` with `receipt_id`; receipt numbers use series `0` plus the mark `R` (`SK10/2627/R0001`). Any new back-office document type should get its own mark letter.
 - Weighing-scale EAN-13 labels: `ScaleBarcode` (store settings prefix / item digits / weight-or-price, check digit verified); products match on `ltrim(scale_code, '0')`.
 - Receipt: Blade view `resources/views/receipts/bill.blade.php` (thermal 58/80 mm or A4). Public WhatsApp link `/b/{sale}` is a signed URL with no login; it looks the bill up as system, then renders inside that store's tenant context.
 - Held bills and the bill in progress live in the browser's `localStorage` per store (`kallaa.billing.*`); nothing is saved on the server until Pay.

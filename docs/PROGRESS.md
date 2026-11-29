@@ -3,12 +3,12 @@
 > Update this file at the end of every working session and whenever a phase changes status.
 > Keep it short and current: it is the first thing the next agent reads after [README.md](README.md).
 
-_Last updated: 2026-11-29 (Phase 5 billing built and checked in the browser)_
+_Last updated: 2026-11-29 (Phases 4 and 5 checked in the browser; repo committed)_
 
 ## Where we are
 
 - **Phases 1–5 are built locally.** Phase 5 (billing) passes all automated checks and was clicked through in the browser (desktop + phone width). Waiting for the owner to check Phases 4 and 5.
-- Phase 4's own click-through was never done separately, but billing exercised its stock (stock out, cancel back in).
+- Phase 4 was clicked through too (purchases list, post draft with payment, record payment, cancel, stock balance, movements, opening stock).
 - Local server: `php artisan serve` on http://127.0.0.1:8000 (see [local-dev.md](local-dev.md)). This browser profile is registered as counter A of SK Supermarket.
 - Git repo on `main` (first commits 2026-11-29, no remote). Commit regularly. Nothing deployed.
 
@@ -16,7 +16,7 @@ _Last updated: 2026-11-29 (Phase 5 billing built and checked in the browser)_
 
 | Check                                  | Result     |
 | -------------------------------------- | ---------- |
-| `php artisan test`                     | 118 passed |
+| `php artisan test`                     | 119 passed |
 | `vendor/bin/phpstan analyse`           | 0 errors   |
 | `vendor/bin/pint --test`               | pass       |
 | `npm run types:check && npm run check` | pass       |
@@ -76,7 +76,6 @@ _Last updated: 2026-11-29 (Phase 5 billing built and checked in the browser)_
 - Laravel Boost interactive install was not run.
 - Phase 3 save / upload flows were covered by tests but not all clicked through in the browser.
 - Phase 4: buying in a secondary unit (box → pcs) and batch-wise stock/expiry alerts are not built (batch + expiry are stored on purchase lines and movements).
-- Phase 4 screens not separately clicked through (billing covered stock out / back in).
 - Phase 5: no sale returns / exchanges yet (only full cancel); customer `opening_balance` is not part of `due_amount`; held bills are per browser only; the Simple-mode tiles show only "Highlight" products unless a category is picked.
 - Phase 5: Tamil strings cover the main billing labels, not every message.
 - Browser automation (Playwright MCP) did not deliver real key/mouse events this session; the click-through used in-page events. Worth one manual pass with a real keyboard + barcode scanner.

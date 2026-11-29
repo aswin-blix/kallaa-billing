@@ -3,11 +3,18 @@
 > Append-only, newest entry at the top. One entry per working session or phase step: what was done, checks run, problems hit and how they were fixed, what is left.
 > Format: `## YYYY-MM-DD — short title`.
 
+## 2026-11-29 — Phase 4 click-through, receipt numbering fix
+
+- Browser check of Phase 4 (manager ravi): purchases list, post the draft with ₹500 paid (SK10/2627/0002), record ₹150 payment, cancel (stock removed, ₹650 stays as supplier credit), stock balance totals match every action, movements, opening stock (Curd 30 → value +₹840).
+- Re-checked Receive with a part payment in the browser (₹150 of ₹454): works; the earlier miss was the test script not waiting for the dialog.
+- Fixed: receipts and purchases could both be numbered `SK10/2627/0001` → receipts now `SK10/2627/R0001` (optional mark letter in `DocumentNumber`); local receipts renumbered. Stock movements showed raw `sale_cancel` → "Bill cancelled".
+- Checks: 119 tests, phpstan 0, pint, types, lint, build pass. Commits `493e468` (track AGENTS/CLAUDE), `e20b0b3` (fixes).
+
 ## 2026-11-29 — First commits
 
 - Owner asked to commit everything in batches and to commit regularly from now on. The folder already had `git init` (branch `main`, no commits, no remote).
 - Six commits by area: scaffold/config, database, backend, UI, tests, docs. Checked first: `.env` and `.claude/` are ignored; only the documented local demo password is in the seeder.
-- Rule changed in AGENTS.md / PLAN.md: commit regularly; push only when asked. Note: `AGENTS.md` and `CLAUDE.md` are in `.gitignore` (Laravel Boost default), so they are not tracked.
+- Rule changed in AGENTS.md / PLAN.md: commit regularly; push only when asked. `AGENTS.md` and `CLAUDE.md` were in `.gitignore` (Laravel Boost default); at the owner's request they are now tracked.
 
 ## 2026-11-29 — Phase 5: billing built
 

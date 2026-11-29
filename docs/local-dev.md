@@ -67,10 +67,10 @@ Excel upload template: Products → Upload Excel → Download template.
 5. UPI QR needs the store's UPI ID: log in as the owner → **Bill settings**.
 6. Receipts print from the bill (`/sales/{id}/print`, 58/80 mm, `?paper=a4` for A4); the WhatsApp link opens a signed public bill page.
 
-Note: the local DB has 2 test bills and 1 receipt from the 2026-11-29 browser check (one bill cancelled).
+Note: the local DB has test data from the 2026-11-29 browser checks: bills SK1A/2627/0001–0003 (0001 cancelled), receipts R0001–R0002, purchase SK10/2627/0002 (cancelled), Curd opening stock 30.
 
 ## Bill numbers
 
 `{store prefix}{counter}/{financial year}/{number}`, e.g. `SK1A/2627/0123` — store SK1, counter A, FY 2026-27, bill 123.
 Each counter has its own series, so offline counters never clash, and numbers never exceed GST's 16-character limit.
-Back-office documents (purchases, receipts) use series `0`, e.g. purchase `SK10/2627/0001`, receipt `SK10/2627/0001` (separate counters per document type).
+Back-office documents use series `0`: purchases `SK10/2627/0001`, receipts `SK10/2627/R0001` (the R keeps them apart).
