@@ -4,6 +4,7 @@ use App\Http\Controllers\Auth\StoreLoginController;
 use App\Http\Controllers\BillingController;
 use App\Http\Controllers\BillSettingsController;
 use App\Http\Controllers\CounterController;
+use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\MasterController;
 use App\Http\Controllers\ProductBulkController;
 use App\Http\Controllers\ProductController;
@@ -102,6 +103,12 @@ Route::middleware(['auth'])->group(function () {
 
             Route::get('receipts', [ReceiptController::class, 'index'])->name('receipts.index');
             Route::post('receipts', [ReceiptController::class, 'store'])->name('receipts.store');
+        });
+
+        Route::middleware('can:cash.manage')->group(function () {
+            Route::get('expenses', [ExpenseController::class, 'index'])->name('expenses.index');
+            Route::post('expenses', [ExpenseController::class, 'store'])->name('expenses.store');
+            Route::post('expenses/{expense}/cancel', [ExpenseController::class, 'cancel'])->whereUuid('expense')->name('expenses.cancel');
         });
 
         Route::middleware('can:stock.manage')->group(function () {
