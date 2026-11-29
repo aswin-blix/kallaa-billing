@@ -133,6 +133,17 @@ class FortifyServiceProvider extends ServiceProvider
             return Limit::perMinute(5)->by($throttleKey);
         });
 
+        // Asking to become a counter needs no login: limited per browser address and per store code,
+        // so nobody can flood one store's waiting list from many addresses.
+        RateLimiter::for('counter-requests', function (Request $request) {
+            $code = Str::upper(trim((string) $request->input('store_code')));
+
+            return [
+                Limit::perMinute(10)->by('ip:'.$request->ip()),
+                Limit::perHour(CounterDevices::REQUESTS_PER_CODE_PER_HOUR)->by('code:'.$code),
+            ];
+        });
+
         RateLimiter::for('passkeys', function (Request $request) {
             return Limit::perMinute(10)->by(
                 ($request->input('credential.id') ?: $request->session()->getId()).'|'.$request->ip(),

@@ -5,6 +5,7 @@ namespace Tests\Feature\Auth;
 use App\Http\Middleware\EnsureDeviceKey;
 use App\Http\Middleware\SetTenantContext;
 use App\Models\User;
+use App\Support\Counters\CounterDevices;
 use Tests\Concerns\BuildsStores;
 use Tests\Concerns\RefreshDatabase;
 use Tests\TestCase;
@@ -173,5 +174,35 @@ class StoreLoginTest extends TestCase
     {
         $this->post(route('counter-requests.store'), ['store_code' => 'NOPE', 'counter_name' => 'Front desk'])
             ->assertSessionHasErrors('store_code');
+    }
+
+    public function test_counter_requests_give_nothing_away_and_cannot_flood_a_store(): void
+    {
+        $store = $this->storeWithLicence(['login_code' => 'SKS1']);
+        $ask = fn (string $code) => $this->post(route('counter-requests.store'), ['store_code' => $code, 'counter_name' => 'Front desk']);
+
+        // Fill the waiting list from fresh browsers (no device cookie each time).
+        for ($i = 0; $i < CounterDevices::MAX_PENDING_PER_STORE; $i++) {
+            $this->withServerVariables(['REMOTE_ADDR' => "10.0.0.{$i}"]);
+            $ask('SKS1')->assertSessionHasNoErrors();
+        }
+        $this->withServerVariables(['REMOTE_ADDR' => '10.0.1.1']);
+        $full = $ask('SKS1')->assertSessionHasErrors('store_code');
+        $unknown = $ask('NOPE')->assertSessionHasErrors('store_code');
+        $this->assertSame(session('errors')->get('store_code'), $unknown->getSession()->get('errors')->get('store_code'));
+        unset($full);
+
+        // Requests nobody approved within a day are dropped and free their places.
+        $this->asSystem(fn () => $store->devices()->update(['created_at' => now()->subHours(CounterDevices::PENDING_HOURS + 1)]));
+        $ask('SKS1')->assertSessionHasNoErrors();
+        $this->assertSame(1, $this->asSystem(fn () => $store->devices()->count()));
+
+        // Per store code, whatever the address.
+        for ($i = 0; $i < CounterDevices::REQUESTS_PER_CODE_PER_HOUR; $i++) {
+            $this->withServerVariables(['REMOTE_ADDR' => "10.0.2.{$i}"]);
+            $ask('SKS1');
+        }
+        $this->withServerVariables(['REMOTE_ADDR' => '10.0.3.1']);
+        $ask('SKS1')->assertStatus(429);
     }
 }

@@ -22,6 +22,11 @@ class CounterDevices
 
     public const MAX_PENDING_PER_STORE = 10;
 
+    public const REQUESTS_PER_CODE_PER_HOUR = 20;
+
+    /** A request nobody approved within this many hours is dropped, so old ones don't fill the list. */
+    public const PENDING_HOURS = 24;
+
     public function __construct(private readonly TenantContext $context) {}
 
     public function keyFor(Request $request): string
@@ -51,9 +56,15 @@ class CounterDevices
         return $this->context->runAsSystem(function () use ($request, $key, $storeCode, $name): Device {
             $store = Store::query()->where('login_code', strtoupper(trim($storeCode)))->where('is_active', true)->first();
 
+            // The same answer for an unknown code and a full list, so codes can't be found by trying.
+            $refuse = fn () => ValidationException::withMessages(['store_code' => __('This request could not be sent. Check the store code, or ask your manager to look at waiting counter requests.')]);
+
             if (! $store) {
-                throw ValidationException::withMessages(['store_code' => __('No active store uses that code. Check it with your manager.')]);
+                throw $refuse();
             }
+
+            Device::query()->where('store_id', $store->id)->where('status', 'pending')->whereNull('counter_code')
+                ->where('created_at', '<', now()->subHours(self::PENDING_HOURS))->delete();
 
             $existing = Device::query()->where('store_id', $store->id)->where('device_key', $key)->first();
 
@@ -68,7 +79,7 @@ class CounterDevices
             $pending = Device::query()->where('store_id', $store->id)->where('status', 'pending')->count();
 
             if ($pending >= self::MAX_PENDING_PER_STORE) {
-                throw ValidationException::withMessages(['store_code' => __('This store already has too many counter requests waiting. Ask your manager to review them.')]);
+                throw $refuse();
             }
 
             return Device::query()->create([

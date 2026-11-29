@@ -46,7 +46,7 @@ Route::middleware('guest')->group(function () {
     Route::post('login/staff', [StoreLoginController::class, 'staff'])->name('login.staff');
     Route::post('login/passcode', [StoreLoginController::class, 'passcode'])->name('login.passcode');
     Route::post('counter-requests', [StoreLoginController::class, 'requestCounter'])
-        ->middleware('throttle:10,1')
+        ->middleware('throttle:counter-requests')
         ->name('counter-requests.store');
 });
 
