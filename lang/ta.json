@@ -607,5 +607,8 @@
     "Bill printed as :printed is saved as :number.": ":printed என அச்சிட்ட பில் :number ஆகச் சேமிக்கப்பட்டது.",
     "Review": "சரிபார்",
     "Choose a customer to give credit (:amount unpaid).": "கடன் கொடுக்க வாடிக்கையாளரைத் தேர்ந்தெடுக்கவும் (:amount செலுத்தப்படவில்லை).",
-    "Only cash can be more than the bill. Lower the UPI / card amount.": "ரொக்கம் மட்டுமே பில் தொகையை விட அதிகமாக இருக்கலாம். UPI / கார்டு தொகையைக் குறைக்கவும்."
+    "Only cash can be more than the bill. Lower the UPI / card amount.": "ரொக்கம் மட்டுமே பில் தொகையை விட அதிகமாக இருக்கலாம். UPI / கார்டு தொகையைக் குறைக்கவும்.",
+    "This bill series has used every number for this financial year. Contact support.": "இந்த பில் வரிசை இந்த நிதியாண்டின் எல்லா எண்களையும் பயன்படுத்திவிட்டது. Kallaa ஆதரவைத் தொடர்பு கொள்ளவும்.",
+    "Printed as :printed; saved as :number because that number was already used.": ":printed என அச்சிடப்பட்டது; அந்த எண் ஏற்கனவே பயன்பாட்டில் இருந்ததால் :number ஆகச் சேமிக்கப்பட்டது.",
+    "Printed as :printed; saved as :number because the printed number was too far ahead of this counter's series.": ":printed என அச்சிடப்பட்டது; அச்சிட்ட எண் இந்தக் கவுண்டரின் வரிசையை விட மிக முன்னால் இருந்ததால் :number ஆகச் சேமிக்கப்பட்டது."
 }

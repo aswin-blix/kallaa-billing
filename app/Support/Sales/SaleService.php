@@ -224,7 +224,9 @@ class SaleService
             $number = $claim['number'];
             if ($claim['renumbered']) {
                 $printed = $offline['number'] !== '' ? $offline['number'] : null;
-                $issues[] = self::issue('renumbered', 'Printed as :printed; saved as :number because that number was already used.', ['printed' => $printed ?? '—', 'number' => $number]);
+                $issues[] = $claim['too_far']
+                    ? self::issue('renumbered', 'Printed as :printed; saved as :number because the printed number was too far ahead of this counter\'s series.', ['printed' => $printed ?? '—', 'number' => $number])
+                    : self::issue('renumbered', 'Printed as :printed; saved as :number because that number was already used.', ['printed' => $printed ?? '—', 'number' => $number]);
             }
             if ($claim['gap']) {
                 $issues[] = self::issue('number_gap', 'Bill numbers before :number never reached the server.', ['number' => $number]);

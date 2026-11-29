@@ -8,6 +8,7 @@ use Carbon\CarbonImmutable;
 use DateTimeInterface;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 
 /**
@@ -25,6 +26,15 @@ use InvalidArgumentException;
 class DocumentNumber
 {
     public const MAX_LENGTH = 16;
+
+    public const MAX_NUMBER = 999_999;
+
+    /**
+     * How far ahead of the server an offline counter's printed number may be. Bills that never
+     * arrived explain a small gap; a bigger jump is a broken or tampered counter, and honouring it
+     * would burn the rest of the series for the year.
+     */
+    public const MAX_GAP = 500;
 
     public function __construct(private readonly TenantContext $context) {}
 
@@ -47,6 +57,11 @@ SQL,
             [(string) Str::uuid7(), $store->account_id, $store->id, $docType, $series, $fiscalYear],
         );
 
+        if ((int) $row->issued > self::MAX_NUMBER) {
+            // The surrounding transaction rolls the increment back.
+            throw ValidationException::withMessages(['number' => __('This bill series has used every number for this financial year. Contact support.')]);
+        }
+
         return self::format($store->invoice_prefix, $series, $fiscalYear, (int) $row->issued, $mark);
     }
 
@@ -57,8 +72,11 @@ SQL,
      * number is ahead (bills lost on the way) the series jumps past it; if it is behind and
      * already used by another document, the server gives a new number and says so.
      *
+     * A number more than MAX_GAP ahead of the series is not honoured: the bill gets the next
+     * number instead (renumbered, with too_far set so the review page can say why).
+     *
      * @param  callable(string): bool  $taken  whether a document already has this number
-     * @return array{number: string, renumbered: bool, gap: bool}
+     * @return array{number: string, renumbered: bool, gap: bool, too_far: bool}
      */
     public function claim(string $docType, string $series, DateTimeInterface $date, string $number, callable $taken): array
     {
@@ -68,7 +86,7 @@ SQL,
 
         $pattern = '#^'.preg_quote(strtoupper($store->invoice_prefix).strtoupper($series).'/'.$fiscalYear.'/', '#').'(\d{4,6})$#';
         if (! preg_match($pattern, strtoupper($number), $m)) {
-            return ['number' => $this->next($docType, $series, $date), 'renumbered' => true, 'gap' => false];
+            return ['number' => $this->next($docType, $series, $date), 'renumbered' => true, 'gap' => false, 'too_far' => false];
         }
         $n = (int) $m[1];
 
@@ -81,6 +99,10 @@ SQL,
             [$store->id, $docType, $series, $fiscalYear],
         )->next_number;
 
+        if ($n - $next > self::MAX_GAP || $n >= self::MAX_NUMBER) {
+            return ['number' => $this->next($docType, $series, $date), 'renumbered' => true, 'gap' => false, 'too_far' => true];
+        }
+
         $formatted = self::format($store->invoice_prefix, $series, $fiscalYear, $n);
 
         if ($n >= $next) {
@@ -89,14 +111,14 @@ SQL,
                 [$n + 1, $store->id, $docType, $series, $fiscalYear],
             );
 
-            return ['number' => $formatted, 'renumbered' => false, 'gap' => $n > $next];
+            return ['number' => $formatted, 'renumbered' => false, 'gap' => $n > $next, 'too_far' => false];
         }
 
         if ($taken($formatted)) {
-            return ['number' => $this->next($docType, $series, $date), 'renumbered' => true, 'gap' => false];
+            return ['number' => $this->next($docType, $series, $date), 'renumbered' => true, 'gap' => false, 'too_far' => false];
         }
 
-        return ['number' => $formatted, 'renumbered' => false, 'gap' => false];
+        return ['number' => $formatted, 'renumbered' => false, 'gap' => false, 'too_far' => false];
     }
 
     /** Next number of a series without using it (what an offline counter should print next). */

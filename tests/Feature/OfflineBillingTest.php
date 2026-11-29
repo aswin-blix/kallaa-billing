@@ -9,6 +9,7 @@ use App\Models\Product;
 use App\Models\Sale;
 use App\Models\SyncFailure;
 use App\Models\User;
+use App\Support\Numbering\DocumentNumber;
 use App\Support\Numbering\FiscalYear;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -142,6 +143,37 @@ class OfflineBillingTest extends TestCase
         $this->sellOnline()->assertSessionHasNoErrors();
         $this->assertTrue($this->asSystem(fn () => Sale::query()->where('number', $this->number(6))->exists()));
         unset($clash);
+    }
+
+    public function test_a_number_far_ahead_of_the_series_is_not_honoured(): void
+    {
+        // A broken or tampered counter prints the last number of the year: honouring it would block the series.
+        $this->sync([$this->offlineBill(999999)])->assertOk()
+            ->assertJsonPath('results.0.status', 'synced')
+            ->assertJsonPath('results.0.number', $this->number(1))
+            ->assertJsonPath('results.0.printed_number', $this->number(999999))
+            ->assertJsonPath('results.0.issues.0.code', 'renumbered');
+
+        // Just past the allowed gap is renumbered too; within it the printed number is kept.
+        $this->sync([$this->offlineBill(2 + DocumentNumber::MAX_GAP + 1)])->assertJsonPath('results.0.number', $this->number(2));
+        $this->sync([$this->offlineBill(3 + DocumentNumber::MAX_GAP)])->assertJsonPath('results.0.number', $this->number(3 + DocumentNumber::MAX_GAP))
+            ->assertJsonPath('results.0.issues.0.code', 'number_gap');
+
+        // Online billing on that counter still works and carries on after the last number.
+        $this->sellOnline()->assertSessionHasNoErrors();
+        $this->assertTrue($this->asSystem(fn () => Sale::query()->where('number', $this->number(4 + DocumentNumber::MAX_GAP))->exists()));
+    }
+
+    public function test_a_used_up_series_is_a_clear_error_not_a_crash(): void
+    {
+        $this->asSystem(fn () => DB::table('document_sequences')->insert([
+            'id' => (string) Str::uuid7(), 'account_id' => $this->shop->account_id, 'store_id' => $this->shop->id,
+            'doc_type' => 'sale', 'series' => 'A', 'fiscal_year' => FiscalYear::code(now()), 'next_number' => DocumentNumber::MAX_NUMBER + 1,
+            'created_at' => now(), 'updated_at' => now(),
+        ]));
+
+        $this->sellOnline()->assertSessionHasErrors('number');
+        $this->assertSame(0, $this->asSystem(fn () => Sale::query()->count()));
     }
 
     public function test_what_already_happened_is_accepted_and_flagged(): void
