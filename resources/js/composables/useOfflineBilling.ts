@@ -74,7 +74,7 @@ export function useOfflineBilling(
                 waiting.value.length,
             );
             catalogue.value = fresh;
-            catalogueAt.value = new Date(fresh.version);
+            catalogueAt.value = new Date(fresh.downloadedAt ?? fresh.version);
             reachable.value = true;
         } catch {
             reachable.value = false;
@@ -144,7 +144,7 @@ export function useOfflineBilling(
         const cached = await cachedCatalogue(storeId.value);
         if (cached) {
             catalogue.value = cached;
-            catalogueAt.value = new Date(cached.version);
+            catalogueAt.value = new Date(cached.downloadedAt ?? cached.version);
         }
         await loadWaiting();
         await sync();

@@ -104,6 +104,25 @@ class OfflineBillingTest extends TestCase
             ->assertJsonPath('store.scale_prefix', $this->asSystem(fn () => $this->shop->fresh()?->scale_prefix));
     }
 
+    public function test_an_unchanged_catalogue_is_not_sent_again(): void
+    {
+        $get = fn (array $headers = []) => $this->actingAs($this->cashier)->withCredentials()->withCookie(EnsureDeviceKey::COOKIE, $this->deviceKey)
+            ->withHeaders($headers)->getJson(route('billing.catalogue'));
+
+        $first = $get()->assertOk()->assertHeader('ETag')->assertJsonPath('products.0.name', 'Rice')
+            ->assertJsonPath('products.0.stock', '10.000')->assertJsonPath('products.0.decimals', 0);
+        $etag = (string) $first->headers->get('ETag');
+        $this->assertNotNull($first->json('version'));
+
+        $this->travel(5)->minutes();
+        $get(['If-None-Match' => $etag])->assertStatus(304);
+
+        // A price change makes a new catalogue.
+        $this->asSystem(fn () => $this->rice->update(['selling_price' => '55']));
+        $changed = $get(['If-None-Match' => $etag])->assertOk()->assertJsonPath('products.0.price', '55.00');
+        $this->assertNotSame($etag, $changed->headers->get('ETag'));
+    }
+
     public function test_offline_bills_keep_their_time_and_number_and_sending_twice_is_harmless(): void
     {
         $bill = $this->offlineBill(1);

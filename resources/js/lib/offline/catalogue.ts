@@ -60,6 +60,8 @@ export type CatalogueStore = {
 
 export type Catalogue = {
     version: string;
+    /** When this browser last got it (a 304 keeps the server's older "version"). */
+    downloadedAt?: string;
     store: CatalogueStore;
     numbering: Numbering | null;
     products: CatalogueItem[];
@@ -86,7 +88,11 @@ export async function downloadCatalogue(
         credentials: 'same-origin',
     });
     if (!response.ok) throw new Error(`Catalogue: HTTP ${response.status}`);
-    const catalogue = (await response.json()) as Catalogue;
+    // An unchanged catalogue comes back from the browser's HTTP cache (ETag / 304).
+    const catalogue = {
+        ...((await response.json()) as Catalogue),
+        downloadedAt: new Date().toISOString(),
+    };
     await kvSet(key(storeId), catalogue);
     return catalogue;
 }

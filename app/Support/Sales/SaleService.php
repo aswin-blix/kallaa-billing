@@ -16,6 +16,7 @@ use App\Support\Tenancy\TenantContext;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -479,6 +480,25 @@ class SaleService
             ->leftJoin('store_products as sp', fn ($j) => $j->on('sp.product_id', '=', 'products.id')->where('sp.store_id', '=', $storeId))
             ->leftJoin('product_stocks as ps', fn ($j) => $j->on('ps.product_id', '=', 'products.id')->where('ps.store_id', '=', $storeId))
             ->select('products.*')
+            ->selectRaw('coalesce(sp.selling_price, products.selling_price) as store_price')
+            ->selectRaw('coalesce(sp.mrp, products.mrp) as store_mrp')
+            ->selectRaw('coalesce(ps.qty, 0) as stock_qty');
+    }
+
+    /**
+     * The sellable catalogue of a store as plain rows (no models): what an offline counter
+     * downloads. Kept light because a shop may have tens of thousands of products.
+     */
+    public static function sellableRows(string $storeId): QueryBuilder
+    {
+        return self::sellable($storeId)->toBase()
+            ->leftJoin('units as u', 'u.id', '=', 'products.unit_id')
+            ->select([
+                'products.id', 'products.code', 'products.name', 'products.name_ta', 'products.barcode',
+                'products.category_id', 'products.gst_rate', 'products.price_includes_tax', 'products.track_stock',
+                'products.allow_negative_stock', 'products.image_path', 'products.scale_code', 'products.is_highlighted',
+                'u.short_name as unit', 'u.decimals as decimals',
+            ])
             ->selectRaw('coalesce(sp.selling_price, products.selling_price) as store_price')
             ->selectRaw('coalesce(sp.mrp, products.mrp) as store_mrp')
             ->selectRaw('coalesce(ps.qty, 0) as stock_qty');

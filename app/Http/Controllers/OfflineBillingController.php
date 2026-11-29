@@ -7,7 +7,6 @@ use App\Models\Customer;
 use App\Models\Device;
 use App\Models\Licence;
 use App\Models\PaymentMethod;
-use App\Models\Product;
 use App\Models\Store;
 use App\Models\SyncFailure;
 use App\Models\User;
@@ -16,15 +15,18 @@ use App\Support\Numbering\DocumentNumber;
 use App\Support\Numbering\FiscalYear;
 use App\Support\Sales\SaleService;
 use App\Support\Stock\InsufficientStock;
+use App\Support\Stock\StockLedger;
 use App\Support\Tenancy\TenantContext;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpFoundation\Response;
 use Throwable;
 
 /**
@@ -41,6 +43,9 @@ class OfflineBillingController extends Controller
 
     public const MAX_CUSTOMERS = 5000;
 
+    /** Placeholder in the catalogue JSON where the (pre-encoded) products go. */
+    private const PRODUCTS_SLOT = '__kallaa_products__';
+
     public function __construct(
         private readonly TenantContext $context,
         private readonly CounterDevices $counters,
@@ -48,22 +53,44 @@ class OfflineBillingController extends Controller
         private readonly DocumentNumber $numbers,
     ) {}
 
-    public function catalogue(Request $request): JsonResponse
+    /**
+     * Sent with an ETag: a counter whose copy is still current gets 304 Not Modified instead of
+     * the whole catalogue again.
+     */
+    public function catalogue(Request $request): Response
     {
         $store = Store::query()->findOrFail($this->context->requireCurrentStoreId());
         $counter = $this->counterFor($request);
         $licence = Licence::query()->where('store_id', $store->id)->first();
         $now = now();
+        $images = Storage::disk('public');
 
-        $products = SaleService::sellable($store->id)->orderBy('products.name')->get()
-            ->map(fn (Product $p) => [
-                ...BillingController::present($p),
+        // Each product is encoded as it is read, so memory stays near the size of the JSON.
+        $products = [];
+        foreach (SaleService::sellableRows($store->id)->orderBy('products.name')->orderBy('products.id')->cursor() as $p) {
+            $products[] = (string) json_encode([
+                'id' => $p->id,
+                'code' => $p->code,
+                'name' => $p->name,
+                'name_ta' => $p->name_ta,
+                'barcode' => $p->barcode,
+                'category_id' => $p->category_id,
+                'unit' => $p->unit,
+                'decimals' => (int) ($p->decimals ?? 0),
+                'price' => StockLedger::dec((string) $p->store_price, 2),
+                'mrp' => $p->store_mrp !== null ? StockLedger::dec((string) $p->store_mrp, 2) : null,
+                'gst_rate' => ProductLookupController::rate((string) $p->gst_rate),
+                'price_includes_tax' => (bool) $p->price_includes_tax,
+                'track_stock' => (bool) $p->track_stock,
+                'allow_negative_stock' => (bool) $p->allow_negative_stock,
+                'stock' => StockLedger::dec((string) $p->stock_qty, 3),
+                'image_url' => $p->image_path ? $images->url($p->image_path) : null,
                 'scale_code' => $p->scale_code !== null ? (ltrim($p->scale_code, '0') ?: '0') : null,
-                'is_highlighted' => $p->is_highlighted,
-            ])->values();
+                'is_highlighted' => (bool) $p->is_highlighted,
+            ]);
+        }
 
-        return response()->json([
-            'version' => $now->toIso8601String(),
+        $catalogue = [
             'store' => [
                 'id' => $store->id,
                 'name' => $store->name,
@@ -87,11 +114,30 @@ class OfflineBillingController extends Controller
                 'fiscal_year' => FiscalYear::code($now),
                 'next' => $this->numbers->peek(SaleService::DOC_TYPE, (string) $counter->counter_code, $now),
             ] : null,
-            'products' => $products,
+            'products' => self::PRODUCTS_SLOT,
             'customers' => Customer::query()->where('is_active', true)->orderBy('name')->limit(self::MAX_CUSTOMERS)
                 ->get(['id', 'code', 'name', 'phone', 'gstin', 'state_code', 'credit_limit', 'due_amount']),
             'paymentMethods' => PaymentMethod::query()->where('is_active', true)->orderBy('sort')->get(['id', 'name', 'kind']),
             'categories' => Category::query()->where('is_active', true)->orderBy('name')->get(['id', 'name', 'name_ta']),
+        ];
+
+        $body = str_replace(
+            '"'.self::PRODUCTS_SLOT.'"',
+            '['.implode(',', $products).']',
+            (string) json_encode($catalogue),
+        );
+        unset($products);
+
+        $etag = '"'.md5($body).'"';
+        $headers = ['ETag' => $etag, 'Cache-Control' => 'private, no-cache'];
+        if (in_array($etag, $request->getETags(), true)) {
+            return response()->noContent(304, $headers);
+        }
+
+        // "version" (when it was made) is left out of the ETag so an unchanged catalogue matches.
+        return response('{"version":'.json_encode($now->toIso8601String()).','.substr($body, 1), 200, [
+            ...$headers,
+            'Content-Type' => 'application/json',
         ]);
     }
 
