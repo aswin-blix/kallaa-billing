@@ -77,3 +77,49 @@ export function toNumber(value: Dec): number {
 /** Round a plain number half away from zero, without float surprises (1.005 → 1.01). */
 export const roundNumber = (value: number, places = 2): number =>
     toNumber(round(dec(value, SCALE), places));
+
+const CENT = 10n ** BigInt(SCALE - 2);
+
+/**
+ * Split an amount over lines by weight, to the paisa, exactly like App\Support\Money\Spread: each share
+ * rounded, leftover paise one at a time to the biggest lines (first wins a tie); shares never cross
+ * zero, a negative share is never below minus its weight, and with capAtWeight a share is never above it.
+ */
+export function spread(
+    amount: Dec,
+    weights: Dec[],
+    capAtWeight = false,
+): Dec[] {
+    const total = sum(weights);
+    if (amount === 0n || total <= 0n) return weights.map(() => 0n);
+
+    const negative = amount < 0n;
+    const shares = weights.map((w) => round(div(mul(amount, w), total), 2));
+    const order = weights
+        .map((w, i) => ({ w, i }))
+        .sort((a, b) => (a.w === b.w ? a.i - b.i : a.w > b.w ? -1 : 1))
+        .map((x) => x.i);
+
+    let left = amount - sum(shares);
+    const step = left > 0n ? CENT : -CENT;
+    for (let guard = 0; left !== 0n && guard < 100; guard++) {
+        let moved = false;
+        for (const i of order) {
+            if (left === 0n) break;
+            const next = shares[i] + step;
+            const low = negative ? -weights[i] : 0n;
+            const high = negative ? 0n : capAtWeight ? weights[i] : null;
+            if (
+                weights[i] <= 0n ||
+                next < low ||
+                (high !== null && next > high)
+            )
+                continue;
+            shares[i] = next;
+            left -= step;
+            moved = true;
+        }
+        if (!moved) break;
+    }
+    return shares;
+}

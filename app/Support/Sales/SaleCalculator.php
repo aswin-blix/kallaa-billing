@@ -2,6 +2,7 @@
 
 namespace App\Support\Sales;
 
+use App\Support\Money\Spread;
 use App\Support\Stock\StockLedger;
 use InvalidArgumentException;
 
@@ -10,7 +11,8 @@ use InvalidArgumentException;
  * (resources/js/lib/sale.ts) so the cashier sees the same numbers before saving.
  *
  * Per line:  gross = qty × rate;  line discount = gross × disc%;  net = gross − line discount
- *            bill discount is spread over lines by net value (last line takes the remainder)
+ *            bill discount is spread over lines by net value (Spread: leftover paise to the biggest
+ *            lines, never more than a line's own value)
  *            after = net − bill discount share
  *            bill of supply (store has no GSTIN) → no tax, taxable = after
  *            rate includes tax → taxable = after × 100 / (100 + gst%), tax = after − taxable
@@ -58,16 +60,10 @@ class SaleCalculator
         }
 
         $sum = ['gross' => '0', 'discount' => '0', 'taxable' => '0', 'tax' => '0', 'total' => '0', 'qty' => '0'];
-        $allocated = '0';
+        $shares = Spread::of($billDiscount, array_map(fn (array $l) => bccomp($l['net'], '0', 2) > 0 ? $l['net'] : '0.00', $out), capAtWeight: true);
 
         foreach ($out as $i => $line) {
-            $share = '0.00';
-            if (bccomp($billDiscount, '0', 2) > 0 && bccomp($sumNet, '0', 2) > 0) {
-                $share = $i === array_key_last($out)
-                    ? bcsub($billDiscount, $allocated, 2)
-                    : bcround(bcdiv(bcmul($billDiscount, $line['net'], 8), $sumNet, 8), 2);
-                $allocated = bcadd($allocated, $share, 2);
-            }
+            $share = $shares[$i];
             $after = bcsub($line['net'], $share, 2);
 
             if ($line['price_includes_tax']) {

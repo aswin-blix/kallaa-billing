@@ -14,6 +14,7 @@ use App\Support\Stock\StockLedger;
 use App\Support\Tenancy\TenantContext;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
 
 /**
  * Draft → Posted → Cancelled lifecycle of a supplier purchase.
@@ -55,13 +56,17 @@ class PurchaseService
 
             /** @var list<array<string, mixed>> $lines */
             $lines = array_values($data['items']);
-            $result = $this->calculator->calculate(
-                $lines,
-                (bool) $data['prices_include_tax'],
-                $this->isInterstate($store, $supplier),
-                $data['other_charges'] ?? 0,
-                $store->gstin !== null && $store->gstin !== '',
-            );
+            try {
+                $result = $this->calculator->calculate(
+                    $lines,
+                    (bool) $data['prices_include_tax'],
+                    $this->isInterstate($store, $supplier),
+                    $data['other_charges'] ?? 0,
+                    $store->gstin !== null && $store->gstin !== '',
+                );
+            } catch (InvalidArgumentException) {
+                throw ValidationException::withMessages(['other_charges' => __('A deduction can\'t be more than the value of the goods.')]);
+            }
 
             $purchase ??= new Purchase(['status' => Purchase::DRAFT, 'created_by' => $userId]);
             $purchase->fill([

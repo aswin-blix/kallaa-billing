@@ -37,6 +37,35 @@ class CalculatorParityTest extends TestCase
         }
     }
 
+    public function test_shares_add_up_and_never_push_a_line_below_zero(): void
+    {
+        $fixture = json_decode((string) file_get_contents(self::FIXTURE), true);
+
+        foreach ($fixture['sales'] as $i => $case) {
+            $r = (new SaleCalculator)->calculate($case['input']['lines'], $case['input']['billDiscount'], $case['input']['isTaxInvoice'], $case['input']['isInterstate']);
+            $shares = '0';
+            foreach ($r['lines'] as $line) {
+                $shares = bcadd($shares, $line['bill_discount_share'], 2);
+                $this->assertGreaterThanOrEqual(0, bccomp($line['taxable_amount'], '0', 2), "sale case {$i}: line went negative");
+                $this->assertGreaterThanOrEqual(0, bccomp($line['bill_discount_share'], '0', 2), "sale case {$i}");
+            }
+            $this->assertSame($r['totals']['bill_discount'], $shares, "sale case {$i}: shares don't add up");
+        }
+
+        foreach ($fixture['purchases'] as $i => $case) {
+            $r = (new PurchaseCalculator)->calculate($case['input']['lines'], $case['input']['pricesIncludeTax'], $case['input']['isInterstate'], $case['input']['otherCharges'], $case['input']['claimsInputTax']);
+            foreach ($r['lines'] as $line) {
+                $this->assertGreaterThanOrEqual(0, bccomp($line['unit_cost'], '0', 4), "purchase case {$i}: negative cost");
+            }
+        }
+    }
+
+    public function test_a_deduction_bigger_than_the_goods_is_refused(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        (new PurchaseCalculator)->calculate([['qty' => '1', 'rate' => '10', 'gst_rate' => '0']], false, false, '-10.01', true);
+    }
+
     /** @return array<string, mixed> */
     private function sale(array $input): array
     {
@@ -91,6 +120,24 @@ class CalculatorParityTest extends TestCase
                 ['qty' => '3.050', 'rate' => '40.90', 'discount_pct' => '0', 'gst_rate' => '3', 'price_includes_tax' => false],
             ], 'billDiscount' => '11.35', 'isTaxInvoice' => true, 'isInterstate' => false],
             ['lines' => [['qty' => '1.0005', 'rate' => '10.005', 'discount_pct' => '2.505', 'gst_rate' => '18', 'price_includes_tax' => false]], 'billDiscount' => '0', 'isTaxInvoice' => true, 'isInterstate' => true],
+            // Bill discount remainder must not push a tiny or free last line below zero.
+            ['lines' => [
+                ['qty' => '1', 'rate' => '100', 'discount_pct' => '0', 'gst_rate' => '18', 'price_includes_tax' => false],
+                ['qty' => '1', 'rate' => '100', 'discount_pct' => '0', 'gst_rate' => '18', 'price_includes_tax' => false],
+                ['qty' => '1', 'rate' => '100', 'discount_pct' => '0', 'gst_rate' => '18', 'price_includes_tax' => false],
+                ['qty' => '1', 'rate' => '0.01', 'discount_pct' => '0', 'gst_rate' => '18', 'price_includes_tax' => false],
+            ], 'billDiscount' => '152', 'isTaxInvoice' => true, 'isInterstate' => false],
+            ['lines' => [
+                ['qty' => '1', 'rate' => '100', 'discount_pct' => '0', 'gst_rate' => '5', 'price_includes_tax' => true],
+                ['qty' => '1', 'rate' => '100', 'discount_pct' => '0', 'gst_rate' => '5', 'price_includes_tax' => true],
+                ['qty' => '1', 'rate' => '100', 'discount_pct' => '0', 'gst_rate' => '5', 'price_includes_tax' => true],
+                ['qty' => '1', 'rate' => '0', 'discount_pct' => '0', 'gst_rate' => '5', 'price_includes_tax' => true],
+            ], 'billDiscount' => '100', 'isTaxInvoice' => true, 'isInterstate' => false],
+            ['lines' => [
+                ['qty' => '1', 'rate' => '33.33', 'discount_pct' => '0', 'gst_rate' => '0', 'price_includes_tax' => true],
+                ['qty' => '1', 'rate' => '33.33', 'discount_pct' => '0', 'gst_rate' => '0', 'price_includes_tax' => true],
+                ['qty' => '1', 'rate' => '33.34', 'discount_pct' => '0', 'gst_rate' => '0', 'price_includes_tax' => true],
+            ], 'billDiscount' => '100', 'isTaxInvoice' => false, 'isInterstate' => false],
         ];
         for ($i = 0; $i < 120; $i++) {
             $lines = [];
@@ -114,6 +161,12 @@ class CalculatorParityTest extends TestCase
         $purchases = [
             ['lines' => [['qty' => '50', 'free_qty' => '0', 'rate' => '316.4729', 'discount_pct' => '0', 'gst_rate' => '5']], 'pricesIncludeTax' => true, 'isInterstate' => false, 'otherCharges' => '0', 'claimsInputTax' => true],
             ['lines' => [['qty' => '1', 'free_qty' => '0', 'rate' => '1.005', 'discount_pct' => '0', 'gst_rate' => '0']], 'pricesIncludeTax' => false, 'isInterstate' => false, 'otherCharges' => '0', 'claimsInputTax' => true],
+            // A negative charge (deduction) must not give a line a landed cost below zero.
+            ['lines' => [
+                ['qty' => '1', 'free_qty' => '0', 'rate' => '100', 'discount_pct' => '0', 'gst_rate' => '0'],
+                ['qty' => '1', 'free_qty' => '0', 'rate' => '100', 'discount_pct' => '0', 'gst_rate' => '0'],
+                ['qty' => '1', 'free_qty' => '0', 'rate' => '0.01', 'discount_pct' => '0', 'gst_rate' => '0'],
+            ], 'pricesIncludeTax' => false, 'isInterstate' => false, 'otherCharges' => '-200.01', 'claimsInputTax' => true],
         ];
         for ($i = 0; $i < 120; $i++) {
             $lines = [];

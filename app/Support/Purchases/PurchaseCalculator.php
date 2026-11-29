@@ -2,7 +2,9 @@
 
 namespace App\Support\Purchases;
 
+use App\Support\Money\Spread;
 use App\Support\Stock\StockLedger;
+use InvalidArgumentException;
 
 /**
  * Works out purchase line and bill totals. The Vue form mirrors this logic
@@ -66,16 +68,15 @@ class PurchaseCalculator
 
         $other = StockLedger::dec(self::scalar($otherCharges), 2);
 
-        // Spread other charges over lines by taxable value; the last line takes the rounding remainder.
-        $allocated = '0';
+        // A negative charge (a discount on the whole bill) can't be more than the goods are worth.
+        if (bccomp($other, '0', 2) < 0 && bccomp(bcadd($sum['taxable'], $other, 2), '0', 2) < 0) {
+            throw new InvalidArgumentException('A negative other charge cannot be more than the taxable value.');
+        }
+
+        // Spread other charges over lines by taxable value (Spread: leftover paise to the biggest lines).
+        $shares = Spread::of($other, array_map(fn (array $l) => bccomp($l['taxable_amount'], '0', 2) > 0 ? $l['taxable_amount'] : '0.00', $out));
         foreach ($out as $i => $line) {
-            $share = '0';
-            if (bccomp($other, '0', 2) !== 0 && bccomp($sum['taxable'], '0', 2) > 0) {
-                $share = $i === array_key_last($out)
-                    ? bcsub($other, $allocated, 2)
-                    : bcround(bcdiv(bcmul($other, $line['taxable_amount'], 8), $sum['taxable'], 8), 2);
-                $allocated = bcadd($allocated, $share, 2);
-            }
+            $share = $shares[$i];
 
             $landed = bcadd($line['taxable_amount'], $share, 2);
             if (! $claimsInputTax) {

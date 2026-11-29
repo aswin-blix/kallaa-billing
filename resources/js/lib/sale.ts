@@ -10,6 +10,7 @@ import {
     min,
     mul,
     round,
+    spread,
     sub,
     sum,
     toNumber,
@@ -81,16 +82,14 @@ export function calculateSale(
     // The server refuses a bill discount outside 0 … bill value; the screen just limits it.
     const billDiscount = min(max(dec(options.billDiscount, 2), 0n), sumNet);
 
-    let allocated = 0n;
+    // Spread over lines by net value; never more than a line is worth (see decimal.ts spread).
+    const shares = spread(
+        billDiscount,
+        prepared.map((l) => (l.net > 0n ? l.net : 0n)),
+        true,
+    );
     const exact = prepared.map((l, i) => {
-        let share = 0n;
-        if (billDiscount > 0n && sumNet > 0n) {
-            share =
-                i === prepared.length - 1
-                    ? sub(billDiscount, allocated)
-                    : round(div(mul(billDiscount, l.net), sumNet), 2);
-            allocated = add(allocated, share);
-        }
+        const share = shares[i];
         const after = sub(l.net, share);
         let taxable: Dec;
         let tax: Dec;

@@ -9,6 +9,7 @@ import {
     mul,
     round as decRound,
     roundNumber,
+    spread,
     sub,
     sum,
     toNumber,
@@ -85,17 +86,13 @@ export function calculatePurchase(
     const taxSum = sum(exact.map((r) => r.tax));
     const other = dec(options.otherCharges, 2);
 
-    // Other charges are spread by taxable value; the last line takes the rounding remainder.
-    let allocated = 0n;
+    // Other charges are spread by taxable value (see decimal.ts spread).
+    const shares = spread(
+        other,
+        exact.map((r) => (r.taxable > 0n ? r.taxable : 0n)),
+    );
     exact.forEach((r, i) => {
-        let share = 0n;
-        if (other !== 0n && taxableSum > 0n) {
-            share =
-                i === exact.length - 1
-                    ? sub(other, allocated)
-                    : round2(div(mul(other, r.taxable), taxableSum));
-            allocated = add(allocated, share);
-        }
+        const share = shares[i];
         let landed = add(r.taxable, share);
         if (!options.claimsInputTax) landed = add(landed, r.tax);
         r.unitCost = decRound(div(landed, add(r.qty, r.free)), 4);

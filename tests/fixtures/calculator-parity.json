@@ -209,6 +209,246 @@
             "input": {
                 "lines": [
                     {
+                        "qty": "1",
+                        "rate": "100",
+                        "discount_pct": "0",
+                        "gst_rate": "18",
+                        "price_includes_tax": false
+                    },
+                    {
+                        "qty": "1",
+                        "rate": "100",
+                        "discount_pct": "0",
+                        "gst_rate": "18",
+                        "price_includes_tax": false
+                    },
+                    {
+                        "qty": "1",
+                        "rate": "100",
+                        "discount_pct": "0",
+                        "gst_rate": "18",
+                        "price_includes_tax": false
+                    },
+                    {
+                        "qty": "1",
+                        "rate": "0.01",
+                        "discount_pct": "0",
+                        "gst_rate": "18",
+                        "price_includes_tax": false
+                    }
+                ],
+                "billDiscount": "152",
+                "isTaxInvoice": true,
+                "isInterstate": false
+            },
+            "expected": {
+                "lines": [
+                    {
+                        "gross": "100.00",
+                        "discount": "0.00",
+                        "billDiscountShare": "50.67",
+                        "taxable": "49.33",
+                        "tax": "8.88",
+                        "total": "58.21"
+                    },
+                    {
+                        "gross": "100.00",
+                        "discount": "0.00",
+                        "billDiscountShare": "50.66",
+                        "taxable": "49.34",
+                        "tax": "8.88",
+                        "total": "58.22"
+                    },
+                    {
+                        "gross": "100.00",
+                        "discount": "0.00",
+                        "billDiscountShare": "50.66",
+                        "taxable": "49.34",
+                        "tax": "8.88",
+                        "total": "58.22"
+                    },
+                    {
+                        "gross": "0.01",
+                        "discount": "0.00",
+                        "billDiscountShare": "0.01",
+                        "taxable": "0.00",
+                        "tax": "0.00",
+                        "total": "0.00"
+                    }
+                ],
+                "totals": {
+                    "qty": "4.000",
+                    "gross": "300.01",
+                    "lineDiscount": "0.00",
+                    "billDiscount": "152.00",
+                    "taxable": "148.01",
+                    "cgst": "13.32",
+                    "sgst": "13.32",
+                    "igst": "0.00",
+                    "roundOff": "0.35",
+                    "grandTotal": "175.00"
+                }
+            }
+        },
+        {
+            "input": {
+                "lines": [
+                    {
+                        "qty": "1",
+                        "rate": "100",
+                        "discount_pct": "0",
+                        "gst_rate": "5",
+                        "price_includes_tax": true
+                    },
+                    {
+                        "qty": "1",
+                        "rate": "100",
+                        "discount_pct": "0",
+                        "gst_rate": "5",
+                        "price_includes_tax": true
+                    },
+                    {
+                        "qty": "1",
+                        "rate": "100",
+                        "discount_pct": "0",
+                        "gst_rate": "5",
+                        "price_includes_tax": true
+                    },
+                    {
+                        "qty": "1",
+                        "rate": "0",
+                        "discount_pct": "0",
+                        "gst_rate": "5",
+                        "price_includes_tax": true
+                    }
+                ],
+                "billDiscount": "100",
+                "isTaxInvoice": true,
+                "isInterstate": false
+            },
+            "expected": {
+                "lines": [
+                    {
+                        "gross": "100.00",
+                        "discount": "0.00",
+                        "billDiscountShare": "33.34",
+                        "taxable": "63.49",
+                        "tax": "3.17",
+                        "total": "66.66"
+                    },
+                    {
+                        "gross": "100.00",
+                        "discount": "0.00",
+                        "billDiscountShare": "33.33",
+                        "taxable": "63.50",
+                        "tax": "3.17",
+                        "total": "66.67"
+                    },
+                    {
+                        "gross": "100.00",
+                        "discount": "0.00",
+                        "billDiscountShare": "33.33",
+                        "taxable": "63.50",
+                        "tax": "3.17",
+                        "total": "66.67"
+                    },
+                    {
+                        "gross": "0.00",
+                        "discount": "0.00",
+                        "billDiscountShare": "0.00",
+                        "taxable": "0.00",
+                        "tax": "0.00",
+                        "total": "0.00"
+                    }
+                ],
+                "totals": {
+                    "qty": "4.000",
+                    "gross": "300.00",
+                    "lineDiscount": "0.00",
+                    "billDiscount": "100.00",
+                    "taxable": "190.49",
+                    "cgst": "4.76",
+                    "sgst": "4.75",
+                    "igst": "0.00",
+                    "roundOff": "0.00",
+                    "grandTotal": "200.00"
+                }
+            }
+        },
+        {
+            "input": {
+                "lines": [
+                    {
+                        "qty": "1",
+                        "rate": "33.33",
+                        "discount_pct": "0",
+                        "gst_rate": "0",
+                        "price_includes_tax": true
+                    },
+                    {
+                        "qty": "1",
+                        "rate": "33.33",
+                        "discount_pct": "0",
+                        "gst_rate": "0",
+                        "price_includes_tax": true
+                    },
+                    {
+                        "qty": "1",
+                        "rate": "33.34",
+                        "discount_pct": "0",
+                        "gst_rate": "0",
+                        "price_includes_tax": true
+                    }
+                ],
+                "billDiscount": "100",
+                "isTaxInvoice": false,
+                "isInterstate": false
+            },
+            "expected": {
+                "lines": [
+                    {
+                        "gross": "33.33",
+                        "discount": "0.00",
+                        "billDiscountShare": "33.33",
+                        "taxable": "0.00",
+                        "tax": "0.00",
+                        "total": "0.00"
+                    },
+                    {
+                        "gross": "33.33",
+                        "discount": "0.00",
+                        "billDiscountShare": "33.33",
+                        "taxable": "0.00",
+                        "tax": "0.00",
+                        "total": "0.00"
+                    },
+                    {
+                        "gross": "33.34",
+                        "discount": "0.00",
+                        "billDiscountShare": "33.34",
+                        "taxable": "0.00",
+                        "tax": "0.00",
+                        "total": "0.00"
+                    }
+                ],
+                "totals": {
+                    "qty": "3.000",
+                    "gross": "100.00",
+                    "lineDiscount": "0.00",
+                    "billDiscount": "100.00",
+                    "taxable": "0.00",
+                    "cgst": "0.00",
+                    "sgst": "0.00",
+                    "igst": "0.00",
+                    "roundOff": "0.00",
+                    "grandTotal": "0.00"
+                }
+            }
+        },
+        {
+            "input": {
+                "lines": [
+                    {
                         "qty": "7.712",
                         "rate": "15.26",
                         "discount_pct": "16.51",
@@ -394,10 +634,10 @@
                     {
                         "gross": "9472.20",
                         "discount": "1452.09",
-                        "billDiscountShare": "1162.16",
-                        "taxable": "6857.95",
+                        "billDiscountShare": "1162.17",
+                        "taxable": "6857.94",
                         "tax": "0.00",
-                        "total": "6857.95"
+                        "total": "6857.94"
                     },
                     {
                         "gross": "324.44",
@@ -410,10 +650,10 @@
                     {
                         "gross": "7823.84",
                         "discount": "0.00",
-                        "billDiscountShare": "1133.73",
-                        "taxable": "6690.11",
+                        "billDiscountShare": "1133.72",
+                        "taxable": "6690.12",
                         "tax": "0.00",
-                        "total": "6690.11"
+                        "total": "6690.12"
                     }
                 ],
                 "totals": {
@@ -1899,10 +2139,10 @@
                     {
                         "gross": "1613.21",
                         "discount": "0.00",
-                        "billDiscountShare": "146.82",
-                        "taxable": "1047.42",
+                        "billDiscountShare": "146.83",
+                        "taxable": "1047.41",
                         "tax": "418.97",
-                        "total": "1466.39"
+                        "total": "1466.38"
                     },
                     {
                         "gross": "308.94",
@@ -1915,10 +2155,10 @@
                     {
                         "gross": "1420.38",
                         "discount": "0.00",
-                        "billDiscountShare": "129.28",
+                        "billDiscountShare": "129.27",
                         "taxable": "1253.50",
-                        "tax": "37.60",
-                        "total": "1291.10"
+                        "tax": "37.61",
+                        "total": "1291.11"
                     }
                 ],
                 "totals": {
@@ -1926,8 +2166,8 @@
                     "gross": "4688.30",
                     "lineDiscount": "0.00",
                     "billDiscount": "426.70",
-                    "taxable": "3801.98",
-                    "cgst": "229.81",
+                    "taxable": "3801.97",
+                    "cgst": "229.82",
                     "sgst": "229.81",
                     "igst": "0.00",
                     "roundOff": "0.40",
@@ -2752,18 +2992,18 @@
                     {
                         "gross": "1450.17",
                         "discount": "0.00",
-                        "billDiscountShare": "245.29",
-                        "taxable": "1204.88",
+                        "billDiscountShare": "245.30",
+                        "taxable": "1204.87",
                         "tax": "0.00",
-                        "total": "1204.88"
+                        "total": "1204.87"
                     },
                     {
                         "gross": "1409.00",
                         "discount": "0.00",
-                        "billDiscountShare": "238.34",
-                        "taxable": "1170.66",
+                        "billDiscountShare": "238.33",
+                        "taxable": "1170.67",
                         "tax": "0.00",
-                        "total": "1170.66"
+                        "total": "1170.67"
                     }
                 ],
                 "totals": {
@@ -3594,10 +3834,10 @@
                     {
                         "gross": "4143.84",
                         "discount": "0.00",
-                        "billDiscountShare": "43.47",
+                        "billDiscountShare": "43.46",
                         "taxable": "2928.84",
-                        "tax": "1171.53",
-                        "total": "4100.37"
+                        "tax": "1171.54",
+                        "total": "4100.38"
                     },
                     {
                         "gross": "14.81",
@@ -3610,10 +3850,10 @@
                     {
                         "gross": "3521.64",
                         "discount": "0.00",
-                        "billDiscountShare": "36.93",
-                        "taxable": "3318.77",
+                        "billDiscountShare": "36.94",
+                        "taxable": "3318.76",
                         "tax": "165.94",
-                        "total": "3484.71"
+                        "total": "3484.70"
                     }
                 ],
                 "totals": {
@@ -3621,9 +3861,9 @@
                     "gross": "9865.23",
                     "lineDiscount": "330.28",
                     "billDiscount": "100.02",
-                    "taxable": "7918.98",
+                    "taxable": "7918.97",
                     "cgst": "758.30",
-                    "sgst": "758.29",
+                    "sgst": "758.30",
                     "igst": "0.00",
                     "roundOff": "0.43",
                     "grandTotal": "9436.00"
@@ -3932,18 +4172,18 @@
                     {
                         "gross": "2552.88",
                         "discount": "0.00",
-                        "billDiscountShare": "716.34",
-                        "taxable": "1749.09",
+                        "billDiscountShare": "716.33",
+                        "taxable": "1749.10",
                         "tax": "87.45",
-                        "total": "1836.54"
+                        "total": "1836.55"
                     },
                     {
                         "gross": "867.84",
                         "discount": "0.00",
-                        "billDiscountShare": "243.51",
-                        "taxable": "487.76",
+                        "billDiscountShare": "243.52",
+                        "taxable": "487.75",
                         "tax": "136.57",
-                        "total": "624.33"
+                        "total": "624.32"
                     }
                 ],
                 "totals": {
@@ -5435,10 +5675,10 @@
                     {
                         "gross": "4386.00",
                         "discount": "0.00",
-                        "billDiscountShare": "528.03",
-                        "taxable": "2755.69",
+                        "billDiscountShare": "528.02",
+                        "taxable": "2755.70",
                         "tax": "1102.28",
-                        "total": "3857.97"
+                        "total": "3857.98"
                     },
                     {
                         "gross": "1671.79",
@@ -5451,10 +5691,10 @@
                     {
                         "gross": "2629.22",
                         "discount": "452.23",
-                        "billDiscountShare": "262.09",
-                        "taxable": "1709.73",
+                        "billDiscountShare": "262.08",
+                        "taxable": "1709.74",
                         "tax": "205.17",
-                        "total": "1914.90"
+                        "total": "1914.91"
                     },
                     {
                         "gross": "115.37",
@@ -5475,10 +5715,10 @@
                     {
                         "gross": "407.82",
                         "discount": "0.00",
-                        "billDiscountShare": "49.08",
-                        "taxable": "358.74",
+                        "billDiscountShare": "49.10",
+                        "taxable": "358.72",
                         "tax": "0.00",
-                        "total": "358.74"
+                        "total": "358.72"
                     }
                 ],
                 "totals": {
@@ -5813,10 +6053,10 @@
                     {
                         "gross": "8052.84",
                         "discount": "0.00",
-                        "billDiscountShare": "1075.42",
-                        "taxable": "6774.19",
+                        "billDiscountShare": "1075.41",
+                        "taxable": "6774.20",
                         "tax": "203.23",
-                        "total": "6977.42"
+                        "total": "6977.43"
                     },
                     {
                         "gross": "3447.18",
@@ -5845,10 +6085,10 @@
                     {
                         "gross": "6922.80",
                         "discount": "0.00",
-                        "billDiscountShare": "924.50",
-                        "taxable": "5983.34",
+                        "billDiscountShare": "924.51",
+                        "taxable": "5983.33",
                         "tax": "14.96",
-                        "total": "5998.30"
+                        "total": "5998.29"
                     }
                 ],
                 "totals": {
@@ -7472,18 +7712,18 @@
                     {
                         "gross": "4136.47",
                         "discount": "276.73",
-                        "billDiscountShare": "18.46",
-                        "taxable": "3841.28",
+                        "billDiscountShare": "18.45",
+                        "taxable": "3841.29",
                         "tax": "0.00",
-                        "total": "3841.28"
+                        "total": "3841.29"
                     },
                     {
                         "gross": "2203.45",
                         "discount": "0.00",
-                        "billDiscountShare": "10.53",
-                        "taxable": "2192.92",
+                        "billDiscountShare": "10.54",
+                        "taxable": "2192.91",
                         "tax": "109.65",
-                        "total": "2302.57"
+                        "total": "2302.56"
                     }
                 ],
                 "totals": {
@@ -7564,10 +7804,10 @@
                     {
                         "gross": "3473.40",
                         "discount": "462.66",
-                        "billDiscountShare": "217.98",
-                        "taxable": "2181.84",
+                        "billDiscountShare": "217.97",
+                        "taxable": "2181.85",
                         "tax": "610.92",
-                        "total": "2792.76"
+                        "total": "2792.77"
                     },
                     {
                         "gross": "864.90",
@@ -7580,10 +7820,10 @@
                     {
                         "gross": "1483.52",
                         "discount": "0.00",
-                        "billDiscountShare": "107.40",
-                        "taxable": "1228.68",
+                        "billDiscountShare": "107.41",
+                        "taxable": "1228.67",
                         "tax": "147.44",
-                        "total": "1376.12"
+                        "total": "1376.11"
                     }
                 ],
                 "totals": {
@@ -9921,6 +10161,76 @@
             "input": {
                 "lines": [
                     {
+                        "qty": "1",
+                        "free_qty": "0",
+                        "rate": "100",
+                        "discount_pct": "0",
+                        "gst_rate": "0"
+                    },
+                    {
+                        "qty": "1",
+                        "free_qty": "0",
+                        "rate": "100",
+                        "discount_pct": "0",
+                        "gst_rate": "0"
+                    },
+                    {
+                        "qty": "1",
+                        "free_qty": "0",
+                        "rate": "0.01",
+                        "discount_pct": "0",
+                        "gst_rate": "0"
+                    }
+                ],
+                "pricesIncludeTax": false,
+                "isInterstate": false,
+                "otherCharges": "-200.01",
+                "claimsInputTax": true
+            },
+            "expected": {
+                "lines": [
+                    {
+                        "gross": "100.00",
+                        "discount": "0.00",
+                        "taxable": "100.00",
+                        "tax": "0.00",
+                        "total": "100.00",
+                        "unitCost": "0.0000"
+                    },
+                    {
+                        "gross": "100.00",
+                        "discount": "0.00",
+                        "taxable": "100.00",
+                        "tax": "0.00",
+                        "total": "100.00",
+                        "unitCost": "0.0000"
+                    },
+                    {
+                        "gross": "0.01",
+                        "discount": "0.00",
+                        "taxable": "0.01",
+                        "tax": "0.00",
+                        "total": "0.01",
+                        "unitCost": "0.0000"
+                    }
+                ],
+                "totals": {
+                    "gross": "200.01",
+                    "discount": "0.00",
+                    "taxable": "200.01",
+                    "cgst": "0.00",
+                    "sgst": "0.00",
+                    "igst": "0.00",
+                    "other": "-200.01",
+                    "roundOff": "0.00",
+                    "grandTotal": "0.00"
+                }
+            }
+        },
+        {
+            "input": {
+                "lines": [
+                    {
                         "qty": "44",
                         "free_qty": "3",
                         "rate": "140.6397",
@@ -10755,7 +11065,7 @@
                         "taxable": "30241.96",
                         "tax": "8467.75",
                         "total": "38709.71",
-                        "unitCost": "967.8258"
+                        "unitCost": "967.8255"
                     },
                     {
                         "gross": "20181.76",
@@ -10771,7 +11081,7 @@
                         "taxable": "1508.73",
                         "tax": "181.05",
                         "total": "1689.78",
-                        "unitCost": "211.2425"
+                        "unitCost": "211.2438"
                     }
                 ],
                 "totals": {
@@ -11488,7 +11798,7 @@
                         "taxable": "35500.85",
                         "tax": "88.75",
                         "total": "35589.60",
-                        "unitCost": "713.3318"
+                        "unitCost": "713.3316"
                     },
                     {
                         "gross": "7767.37",
@@ -11496,7 +11806,7 @@
                         "taxable": "6068.26",
                         "tax": "1699.11",
                         "total": "7767.37",
-                        "unitCost": "358.1276"
+                        "unitCost": "358.1282"
                     }
                 ],
                 "totals": {
@@ -11942,7 +12252,7 @@
                         "taxable": "29237.10",
                         "tax": "5262.68",
                         "total": "34499.78",
-                        "unitCost": "298.7705"
+                        "unitCost": "298.7706"
                     },
                     {
                         "gross": "26302.62",
@@ -11966,7 +12276,7 @@
                         "taxable": "18407.49",
                         "tax": "5154.10",
                         "total": "23561.59",
-                        "unitCost": "292.6063"
+                        "unitCost": "292.6062"
                     }
                 ],
                 "totals": {
@@ -14566,7 +14876,7 @@
                         "taxable": "34374.31",
                         "tax": "1718.72",
                         "total": "36093.03",
-                        "unitCost": "709.3745"
+                        "unitCost": "709.3743"
                     },
                     {
                         "gross": "39021.51",
@@ -14574,7 +14884,7 @@
                         "taxable": "33069.08",
                         "tax": "5952.43",
                         "total": "39021.51",
-                        "unitCost": "482.7574"
+                        "unitCost": "482.7573"
                     },
                     {
                         "gross": "7073.75",
@@ -14606,7 +14916,7 @@
                         "taxable": "22829.61",
                         "tax": "0.00",
                         "total": "22829.61",
-                        "unitCost": "602.3448"
+                        "unitCost": "602.3453"
                     }
                 ],
                 "totals": {
@@ -15550,7 +15860,7 @@
                         "taxable": "49935.43",
                         "tax": "2496.77",
                         "total": "52432.20",
-                        "unitCost": "675.8553"
+                        "unitCost": "675.8554"
                     },
                     {
                         "gross": "28691.12",
@@ -15566,7 +15876,7 @@
                         "taxable": "9570.34",
                         "tax": "0.00",
                         "total": "9570.34",
-                        "unitCost": "239.6318"
+                        "unitCost": "239.6315"
                     }
                 ],
                 "totals": {
@@ -17333,7 +17643,7 @@
                         "taxable": "7298.64",
                         "tax": "2919.46",
                         "total": "10218.10",
-                        "unitCost": "308.3121"
+                        "unitCost": "308.3125"
                     },
                     {
                         "gross": "265.69",
@@ -17341,7 +17651,7 @@
                         "taxable": "265.03",
                         "tax": "0.66",
                         "total": "265.69",
-                        "unitCost": "170.6032"
+                        "unitCost": "170.5968"
                     }
                 ],
                 "totals": {
@@ -17798,7 +18108,7 @@
                         "taxable": "3240.49",
                         "tax": "8.10",
                         "total": "3248.59",
-                        "unitCost": "66.5369"
+                        "unitCost": "66.5371"
                     },
                     {
                         "gross": "39.74",
@@ -17806,7 +18116,7 @@
                         "taxable": "35.76",
                         "tax": "0.09",
                         "total": "35.85",
-                        "unitCost": "17.9950"
+                        "unitCost": "17.9900"
                     }
                 ],
                 "totals": {
@@ -18097,7 +18407,7 @@
                         "taxable": "19741.61",
                         "tax": "7896.64",
                         "total": "27638.25",
-                        "unitCost": "374.3012"
+                        "unitCost": "374.3014"
                     },
                     {
                         "gross": "3263.36",
@@ -18121,7 +18431,7 @@
                         "taxable": "26860.14",
                         "tax": "0.00",
                         "total": "26860.14",
-                        "unitCost": "261.5714"
+                        "unitCost": "261.5713"
                     }
                 ],
                 "totals": {
@@ -18585,7 +18895,7 @@
                         "taxable": "50358.37",
                         "tax": "1510.75",
                         "total": "51869.12",
-                        "unitCost": "700.9093"
+                        "unitCost": "700.9094"
                     },
                     {
                         "gross": "12603.92",
@@ -18601,7 +18911,7 @@
                         "taxable": "11629.42",
                         "tax": "29.07",
                         "total": "11658.49",
-                        "unitCost": "433.0631"
+                        "unitCost": "433.0627"
                     }
                 ],
                 "totals": {
@@ -18655,7 +18965,7 @@
                         "taxable": "14820.33",
                         "tax": "2667.66",
                         "total": "17487.99",
-                        "unitCost": "235.6227"
+                        "unitCost": "235.6228"
                     },
                     {
                         "gross": "2539.83",
@@ -18671,7 +18981,7 @@
                         "taxable": "4243.39",
                         "tax": "1697.36",
                         "total": "5940.75",
-                        "unitCost": "665.9289"
+                        "unitCost": "665.9278"
                     }
                 ],
                 "totals": {
