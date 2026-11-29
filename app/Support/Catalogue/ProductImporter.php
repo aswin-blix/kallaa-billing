@@ -6,6 +6,8 @@ use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Product;
 use App\Models\Unit;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -88,12 +90,16 @@ class ProductImporter
     }
 
     /**
+     * Save the previewed rows. Things may have changed since the preview (someone added a product
+     * with the same code, or deleted one being updated), so each row is checked again and saved on
+     * its own: a row that now clashes is skipped and reported, the rest are saved.
+     *
      * @param  list<array<string, mixed>>  $rows  rows from preview()
-     * @return array{created: int, updated: int, skipped: int}
+     * @return array{created: int, updated: int, skipped: int, problems: list<string>}
      */
     public function commit(array $rows, string $accountId, ?int $userId): array
     {
-        $result = ['created' => 0, 'updated' => 0, 'skipped' => 0];
+        $result = ['created' => 0, 'updated' => 0, 'skipped' => 0, 'problems' => []];
 
         DB::transaction(function () use ($rows, $accountId, $userId, &$result): void {
             $categories = [];
@@ -108,49 +114,88 @@ class ProductImporter
 
                 $data = $row['data'];
 
-                if ($data['category'] !== '') {
-                    $key = mb_strtolower($data['category']);
-                    $categories[$key] ??= Category::query()->whereRaw('lower(name) = ?', [$key])->first()
-                        ?? Category::query()->create(['account_id' => $accountId, 'name' => $data['category']]);
-                }
-                if ($data['brand'] !== '') {
-                    $key = mb_strtolower($data['brand']);
-                    $brands[$key] ??= Brand::query()->whereRaw('lower(name) = ?', [$key])->first()
-                        ?? Brand::query()->create(['account_id' => $accountId, 'name' => $data['brand']]);
-                }
+                try {
+                    // Each row in its own savepoint, so one clash doesn't undo the others.
+                    $done = DB::transaction(function () use ($row, $data, $accountId, $userId, &$categories, &$brands): string {
+                        $categoryId = $data['category'] !== '' ? $this->named(Category::class, $data['category'], $accountId, $categories) : null;
+                        $brandId = $data['brand'] !== '' ? $this->named(Brand::class, $data['brand'], $accountId, $brands) : null;
+                        $attributes = $this->attributes($data, $categoryId, $brandId);
 
-                $attributes = array_filter([
-                    'name' => $data['name'],
-                    'name_ta' => $data['name_ta'] ?: null,
-                    'category_id' => $data['category'] !== '' ? $categories[mb_strtolower($data['category'])]->id : null,
-                    'brand_id' => $data['brand'] !== '' ? $brands[mb_strtolower($data['brand'])]->id : null,
-                    'unit_id' => $data['unit_id'],
-                    'purchase_price' => $data['purchase_price'],
-                    'selling_price' => $data['selling_price'],
-                    'mrp' => $data['mrp'],
-                    'gst_rate' => $data['gst_rate'],
-                    'hsn' => $data['hsn'] ?: null,
-                    'barcode' => $data['barcode'] ?: null,
-                    'min_stock' => $data['min_stock'],
-                    'track_stock' => $data['track_stock'],
-                    'is_highlighted' => $data['highlighted'],
-                    'is_active' => $data['active'],
-                ], fn ($value) => $value !== null);
+                        // A product with this code may have been added since the preview: update it instead.
+                        $productId = $row['action'] === 'update'
+                            ? $row['productId']
+                            : ($data['code'] !== '' ? Product::query()->where('code', $data['code'])->value('id') : null);
 
-                if ($row['action'] === 'update') {
-                    $product = Product::query()->whereKey($row['productId'])->firstOrFail();
-                    $before = $product->only(PriceHistory::FIELDS);
-                    $product->update($attributes);
-                    $this->history->record($product->id, $before, $attributes, 'import', $userId);
-                    $result['updated']++;
-                } else {
-                    Product::query()->create([...$attributes, 'account_id' => $accountId, 'code' => $data['code']]);
-                    $result['created']++;
+                        if ($productId !== null) {
+                            $product = Product::query()->whereKey($productId)->lockForUpdate()->firstOrFail();
+                            $before = $product->only(PriceHistory::FIELDS);
+                            $product->update($attributes);
+                            $this->history->record($product->id, $before, $attributes, 'import', $userId);
+
+                            return 'updated';
+                        }
+
+                        Product::query()->create([...$attributes, 'account_id' => $accountId, 'code' => $data['code']]);
+
+                        return 'created';
+                    });
+                    $result[$done]++;
+                } catch (UniqueConstraintViolationException) {
+                    $result['skipped']++;
+                    $result['problems'][] = __('Row :row: the code is now used by another product.', ['row' => $row['line']]);
+                } catch (ModelNotFoundException) {
+                    $result['skipped']++;
+                    $result['problems'][] = __('Row :row: the product was deleted after the preview.', ['row' => $row['line']]);
                 }
             }
         });
 
         return $result;
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function attributes(array $data, ?string $categoryId, ?string $brandId): array
+    {
+        return array_filter([
+            'name' => $data['name'],
+            'name_ta' => $data['name_ta'] ?: null,
+            'category_id' => $categoryId,
+            'brand_id' => $brandId,
+            'unit_id' => $data['unit_id'],
+            'purchase_price' => $data['purchase_price'],
+            'selling_price' => $data['selling_price'],
+            'mrp' => $data['mrp'],
+            'gst_rate' => $data['gst_rate'],
+            'hsn' => $data['hsn'] ?: null,
+            'barcode' => $data['barcode'] ?: null,
+            'min_stock' => $data['min_stock'],
+            'track_stock' => $data['track_stock'],
+            'is_highlighted' => $data['highlighted'],
+            'is_active' => $data['active'],
+        ], fn ($value) => $value !== null);
+    }
+
+    /**
+     * Id of the category / brand with this name, created if missing. Remembered per import, but only
+     * once its row is saved (a skipped row's savepoint takes a new one back with it).
+     *
+     * @param  class-string<Category|Brand>  $model
+     * @param  array<string, string>  $known
+     */
+    private function named(string $model, string $name, string $accountId, array &$known): string
+    {
+        $key = mb_strtolower($name);
+        if (isset($known[$key]) && $model::query()->whereKey($known[$key])->exists()) {
+            return $known[$key];
+        }
+
+        $id = $model::query()->whereRaw('lower(name) = ?', [$key])->value('id')
+            ?? $model::query()->create(['account_id' => $accountId, 'name' => $name])->id;
+
+        return $known[$key] = (string) $id;
     }
 
     /** CSV template with the expected headers and two example rows. */

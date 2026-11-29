@@ -262,4 +262,34 @@ class MastersTest extends TestCase
             $this->assertSame(1, PriceChange::query()->where('source', 'import')->where('field', 'selling_price')->count());
         });
     }
+
+    public function test_import_commit_copes_with_changes_made_after_the_preview(): void
+    {
+        $manager = $this->managerWithDefaults();
+        $doomed = Product::factory()->create(['account_id' => $manager->account_id, 'code' => 'P-0201', 'selling_price' => 100]);
+
+        $csv = "code,name,unit,selling_price,gst_rate\n"
+            ."X-0001,SUGAR 1KG,PCS,48,5\n"
+            ."P-0201,SALT 1KG,PCS,22,5\n"
+            ."X-0002,TEA 250G,PCS,120,5\n";
+        $response = $this->actingAs($manager)->post(route('products.import-preview'), [
+            'file' => UploadedFile::fake()->createWithContent('products.csv', $csv),
+        ]);
+        parse_str((string) parse_url((string) $response->headers->get('Location'), PHP_URL_QUERY), $query);
+
+        // Meanwhile someone adds X-0001 by hand and deletes P-0201.
+        $added = Product::factory()->create(['account_id' => $manager->account_id, 'code' => 'X-0001', 'name' => 'SUGAR', 'selling_price' => 45]);
+        $this->asSystem(fn () => $doomed->delete());
+
+        $this->actingAs($manager)->post(route('products.import-commit', $query['token']))
+            ->assertRedirect(route('products.index'))
+            ->assertInertiaFlash('toast.type', 'warning');
+
+        $this->asSystem(function () use ($manager, $added) {
+            $this->assertSame('48.00', $added->fresh()->selling_price);   // updated, not a duplicate-code crash
+            $this->assertSame(1, Product::query()->where('account_id', $manager->account_id)->where('code', 'X-0001')->count());
+            $this->assertTrue(Product::query()->where('code', 'X-0002')->exists());   // the rest saved
+            $this->assertFalse(Product::query()->where('code', 'P-0201')->exists());  // deleted row skipped
+        });
+    }
 }

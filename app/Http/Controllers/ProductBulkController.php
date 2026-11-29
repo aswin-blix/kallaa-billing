@@ -151,8 +151,12 @@ class ProductBulkController extends Controller
         }
 
         $result = $importer->commit($preview['rows'], $this->context->requireAccountId(), $request->user()?->id);
+        $message = __('Imported: :created new, :updated updated, :skipped skipped.', ['created' => $result['created'], 'updated' => $result['updated'], 'skipped' => $result['skipped']]);
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Imported: :created new, :updated updated, :skipped skipped.', $result)]);
+        // Rows that changed since the preview are skipped and named, so they can be fixed and uploaded again.
+        Inertia::flash('toast', $result['problems'] === []
+            ? ['type' => 'success', 'message' => $message]
+            : ['type' => 'warning', 'message' => $message.' '.implode(' ', array_slice($result['problems'], 0, 5))]);
 
         return redirect()->route('products.index');
     }
