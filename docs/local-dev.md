@@ -81,6 +81,12 @@ Logged in as manager SKS1 / ravi:
 
 Local test data from the 2026-11-29 check: wastage A0001 (curd −2), stock count A0002 (rice −1), transfer T0001 to SK Fresh (cancelled).
 
+## Trying dashboard and reports (Phase 7)
+
+1. Log in as manager SKS1 / ravi: the **Dashboard** shows today's figures from the local test bills.
+2. **Reports** → pick one → change dates (or a quick range) → **Excel** downloads an .xlsx, **Print / PDF** opens a print page (use "Save as PDF").
+3. As the owner (several stores), each report has a store picker: this store, one store, or all stores together, with "Show each store separately".
+
 ## Bill numbers
 
 `{store prefix}{counter}/{financial year}/{number}`, e.g. `SK1A/2627/0123` — store SK1, counter A, FY 2026-27, bill 123.

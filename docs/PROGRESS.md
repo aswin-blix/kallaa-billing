@@ -3,20 +3,20 @@
 > Update this file at the end of every working session and whenever a phase changes status.
 > Keep it short and current: it is the first thing the next agent reads after [README.md](README.md).
 
-_Last updated: 2026-11-29 (Phase 6 built, browser-checked and committed)_
+_Last updated: 2026-11-29 (Phase 7 built, browser-checked and committed)_
 
 ## Where we are
 
-- **Phases 1–6 are built locally.** Phase 6 (cash & stock operations) passes all automated checks and was clicked through in the browser. Waiting for the owner to check Phases 4, 5 and 6.
+- **Phases 1–7 are built locally.** Phase 7 (dashboard & reports) passes all automated checks and was clicked through in the browser (desktop + phone). Waiting for the owner to check Phases 4–7.
 - Phase 4 was clicked through too (purchases list, post draft with payment, record payment, cancel, stock balance, movements, opening stock).
 - Local server: `php artisan serve` on http://127.0.0.1:8000 (see [local-dev.md](local-dev.md)). This browser profile is registered as counter A of SK Supermarket.
 - Git repo on `main` (first commits 2026-11-29, no remote). Commit regularly. Nothing deployed.
 
-## Last check results (end of Phase 6)
+## Last check results (end of Phase 7)
 
 | Check                                  | Result     |
 | -------------------------------------- | ---------- |
-| `php artisan test`                     | 141 passed |
+| `php artisan test`                     | 147 passed |
 | `vendor/bin/phpstan analyse`           | 0 errors   |
 | `vendor/bin/pint --test`               | pass       |
 | `npm run types:check && npm run check` | pass       |
@@ -77,6 +77,12 @@ _Last updated: 2026-11-29 (Phase 6 built, browser-checked and committed)_
 - All Phase 6 nav items live (Stock counts, Reorder, Wastage, Processing / yield, Transfers, Expenses, Day closing); movements link to their documents; Tamil strings added.
 - Tests: `ExpensesTest`, `StockAdjustmentsTest`, `ProcessingTest`, `StockTransfersTest` (incl. two-store RLS), `ReorderTest`, `DayClosingTest`; shared helpers in `tests/Concerns/BuildsShop.php`.
 
+### Phase 7 — Dashboard & reports
+
+- Dashboard (`DashboardController`, `SalesTrendChart.vue`): today vs yesterday, month to date, 14-day chart, payment mix, needs attention, best sellers, per-store table for owners. Figures only for `reports.view`.
+- Report framework in `app/Support/Reports` and 13 reports (see PLAN "Phase 7 scope"), consolidated across stores for owners, Excel export and print / PDF page. Reports nav item and phone tab live; Tamil strings added.
+- Tests: `ReportsTest` (every report opens / exports / prints, figures add up, consolidated vs manager), `DashboardFiguresTest`.
+
 ## Deferred / known gaps
 
 - HSBill's "Item type" grouping on products is not built yet (decide in phase 5 or 7).
@@ -89,9 +95,10 @@ _Last updated: 2026-11-29 (Phase 6 built, browser-checked and committed)_
 - Browser automation (Playwright MCP) did not deliver real key/mouse events this session; the click-through used in-page events. Worth one manual pass with a real keyboard + barcode scanner.
 - Folder renamed from `hsbill-replica` to `kallaa-billing` on 2026-11-29.
 - Phase 6: transfers are received in full (no partial receipt); no recipes / saved processing templates; day closing is per store, not per counter, and has no denomination count; receiving a transfer was tested automatically but not clicked through (needs a login at SK Fresh).
+- Phase 7: the 13 report names are our choice (HSBill's list wasn't in the docs) — owner to confirm; no GSTR-1 JSON / Tally export yet; dashboard figures are not cached; the owner's consolidated view was tested automatically, not clicked through (needs an owner login).
 - `.claude/launch.json` exists but the preview tool did not pick it up; the server is started with `php artisan serve` instead.
 
 ## Next up
 
-1. Owner checks Phases 4, 5 and 6 locally (see "Trying billing" and "Trying cash & stock operations" in [local-dev.md](local-dev.md)).
-2. Fix anything found, then wait for "Start Phase 7" (dashboard & reports).
+1. Owner checks Phases 4–7 locally (see the "Trying …" sections in [local-dev.md](local-dev.md)) and confirms or changes the list of 13 reports.
+2. Fix anything found, then wait for "Start Phase 8" (admin panel).

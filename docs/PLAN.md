@@ -43,7 +43,7 @@ It uses the old HSBill app (https://sivatask.free.nf) as a **functional referenc
 | 4   | Purchases & stock core  | 🔍 Awaiting owner check | See "Phase 4 scope" below                                                                                                                                                                      |
 | 5   | Billing                 | 🔍 Awaiting owner check | Simple / Quick / Expert billing screens, weighing-scale barcodes, split & UPI payments, Receive (customer payments), receipts, thermal print, WhatsApp share                                   |
 | 6   | Cash & stock operations | 🔍 Awaiting owner check | See "Phase 6 scope" below                                                                                                                                                                      |
-| 7   | Dashboard & reports     | Not started             | Dashboard KPIs, the 13 HSBill reports + consolidated multi-store reports, xlsx / PDF export                                                                                                    |
+| 7   | Dashboard & reports     | 🔍 Awaiting owner check | See "Phase 7 scope" below                                                                                                                                                                      |
 | 8   | Admin panel             | Not started             | Platform admin: accounts, stores, licences, device limits, renewals                                                                                                                            |
 | 9   | Offline PWA             | Not started             | Billing screen as offline app (Dexie catalogue, sync queue, `/api/sync` with idempotent UUIDs, conflict review)                                                                                |
 | 10  | GST e-invoice           | Not started             | IRN + QR for B2B invoices through a GSP sandbox, then live                                                                                                                                     |
@@ -84,6 +84,14 @@ Status values: `Not started`, `⏭ Next`, `🚧 In progress`, `🔍 Awaiting own
 - **Transfers** (`SK10/2627/T0001`): send to another store of the account (stock out now), receiving store receives (stock in at the same cost), sender can cancel while in transit.
 - **Reorder**: products at or below min stock with a suggested quantity from recent sales, last supplier and rate; ticked lines become draft purchases per supplier.
 - Not in this phase: partial receipt of a transfer (receive all, then fix with a stock count), recipes / saved processing templates, cash denominations count, cashier-wise (per counter) closing.
+
+### Phase 7 scope (dashboard & reports) — as built
+
+- **Dashboard** (figures for `reports.view`): sales, bills, average bill and gross profit today vs yesterday; month to date; 14-day sales chart; how customers paid today; needs attention (out / low stock, transfers to receive, customer and supplier dues, expected cash); best sellers of 7 days; per-store table for owners with several stores.
+- **13 reports** (`reports.view`): Sales summary, Bill-wise sales, Item-wise sales and profit, Category-wise sales, Collections by payment mode, GST on sales (B2B / B2C by rate), HSN summary, Purchase register, Supplier dues, Customer dues (both with 0–30 / 31–60 / 61–90 / 90+ ageing), Profit and loss, Stock valuation, Wastage and stock loss.
+- **Consolidated**: owners choose this store, any one store, or all stores together, optionally split per store. Managers always get their own store.
+- **Export**: Excel (.xlsx) for every report; a print page for paper or "Save as PDF".
+- Not in this phase: GSTR-1 JSON / Tally export, scheduled e-mail reports, cached dashboard figures, comparison against last year.
 
 ## Verification for every phase
 

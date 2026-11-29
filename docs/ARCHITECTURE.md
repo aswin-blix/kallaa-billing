@@ -70,6 +70,14 @@ Account (a business)  ──<  Store (a shop, login_code e.g. SKS1, invoice_pref
 - Day closing dates are Asia/Kolkata: `sales.sold_at` / `cancelled_at` are converted with `AT TIME ZONE 'Asia/Kolkata'`; payments use their `paid_on` / `received_on` / `spent_on` dates. "Changed since closing" = live expected cash ≠ stored expected cash.
 - Reorder (`ReorderController`): min stock = `coalesce(store_products.min_stock, products.min_stock)`; last purchase via `DISTINCT ON (product_id)` over posted purchases; drafts made with `PurchaseService::saveDraft`.
 
+## Dashboard and reports (Phase 7)
+
+- Each report is a class in `app/Support/Reports/Reports/` extending `Report`: `key()`, `title()`, `group()`, `filters()` (dates / category / by_store), `columns()` (`Column::money()` etc.) and `rows()` (a query builder, numbers rounded in SQL and kept as strings). `ReportRegistry::REPORTS` lists them in page order; the totals row adds up every column marked as a total.
+- `ReportFilters::fromRequest()` reads from / to (max 400 days), store (`current`, `all` or an id — only stores in the login), `by_store` and category. Reports filter with `inStores()`; summaries call `splitByStore()` to group per store.
+- One controller (`ReportController`) serves the screen (`reports/Show.vue`, generic table), Excel (`ExcelExport`, openspout) and the print page (`resources/views/reports/print.blade.php`). Adding a report = one class + one line in the registry + Tamil strings.
+- Raw SQL fragments are `literal-string` (phpstan checks it), so no user input can reach them; values always go in as bindings.
+- `DashboardController` builds the home page figures for the current store; `SalesTrendChart.vue` draws the 14-day bars at the card's real width.
+
 ## Code map
 
 | Area                 | Where                                                                                                                                                                                                                    |

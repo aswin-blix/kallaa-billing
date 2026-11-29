@@ -3,6 +3,16 @@
 > Append-only, newest entry at the top. One entry per working session or phase step: what was done, checks run, problems hit and how they were fixed, what is left.
 > Format: `## YYYY-MM-DD — short title`.
 
+## 2026-11-29 — Phase 7: dashboard & reports built
+
+- Owner sent "Start Phase 7". The docs never named HSBill's 13 reports, so a standard retail set was chosen (decision #35) for the owner to confirm.
+- Commits: reports framework + 13 reports + Excel + print (`5f35630`), dashboard (`d95b7a5`).
+- PDF is the browser's "Save as PDF" from a print page, because DomPDF can't shape Tamil (decision #36).
+- phpstan requires raw SQL to be `literal-string`; report helpers are typed that way so no request value can reach SQL text.
+- Browser check (manager ravi): item-wise sales with totals, GST print page, Excel download (valid .xlsx), dashboard at desktop and 390 px; fixed the phone layout (two KPI cards per row, chart drawn at the card's width with spaced date labels, tooltip kept inside the card).
+- Checks: 147 tests, phpstan 0, pint, types, lint, build pass.
+- Left: owner check of Phases 4–7 and of the report list; consolidated view click-through with an owner login.
+
 ## 2026-11-29 — Phase 6: cash & stock operations built
 
 - Owner sent "Start Phase 6". Built in committed steps: database (`443c970`), expenses (`0b4ea77`), stock counts + wastage (`c60a6eb`), processing / yield (`6696987`), transfers (`252c7e0`), reorder (`9bacf7c`), day closing (`ff84341`).
