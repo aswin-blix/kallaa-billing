@@ -3,6 +3,13 @@
 > Append-only, newest entry at the top. One entry per working session or phase step: what was done, checks run, problems hit and how they were fixed, what is left.
 > Format: `## YYYY-MM-DD — short title`.
 
+## 2026-11-29 — Audit High findings H1–H7 fixed
+
+- Owner asked to fix H1–H7 first. One commit per finding (see the fix log in [AUDIT-2026-11-29.md](AUDIT-2026-11-29.md) §6), each with tests; 7 new PHP tests.
+- H2 and H5 were checked in headless Chrome (playwright-core from the npx cache with the installed Chrome, because the Playwright MCP browser was locked by another session). H4 was measured with a throwaway 20,000-product test (not committed).
+- Checks: tests 169 passed, phpstan 0 errors, pint pass, types/lint pass, build pass. Service worker version is now `kallaa-v3`.
+- Left: Medium/Low items from the audit (M1 licence status on sync, M2 discarded bills re-syncing and M3 outbox user are the closest follow-ups). No JS unit-test runner exists yet.
+
 ## 2026-11-29 — Full-codebase audit (read-only)
 
 - Owner asked for a security / RLS / financial / offline / performance audit. No application code changed. Report: [AUDIT-2026-11-29.md](AUDIT-2026-11-29.md).
