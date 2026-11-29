@@ -200,10 +200,11 @@ class AccountController extends Controller
 
         /** @var User $owner */
         $owner = User::query()->where('account_id', $account->id)->where('role', User::ROLE_OWNER)->findOrFail($user);
-        $owner->forceFill(['password' => $data['password']])->save();
+        // The owner must choose their own password at the next login (EnsureOwnPassword).
+        $owner->forceFill(['password' => $data['password'], 'password_reset_by_admin_at' => now()])->save();
         $this->audit->record('owner.password_reset', "Password reset for owner {$owner->name}", $account->id, null, ['user_id' => $owner->id]);
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('New password set for :name. Share it with them privately.', ['name' => $owner->name])]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('New password set for :name. Share it with them privately; they must choose their own when they log in.', ['name' => $owner->name])]);
 
         return back();
     }

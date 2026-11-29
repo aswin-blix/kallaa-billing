@@ -21,6 +21,7 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  * @property string $name
  * @property string $role owner | manager | cashier
  * @property bool $is_platform_admin
+ * @property Carbon|null $password_reset_by_admin_at
  * @property string|null $email
  * @property string|null $username
  * @property string|null $phone
@@ -65,6 +66,7 @@ class User extends Authenticatable implements PasskeyUser
             'is_platform_admin' => 'boolean',
             'is_active' => 'boolean',
             'last_login_at' => 'datetime',
+            'password_reset_by_admin_at' => 'datetime',
         ];
     }
 

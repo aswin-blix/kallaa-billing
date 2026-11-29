@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\AccountController as AdminAccountController;
 use App\Http\Controllers\Admin\OverviewController as AdminOverviewController;
 use App\Http\Controllers\Admin\StoreController as AdminStoreController;
+use App\Http\Controllers\Auth\OwnPasswordController;
 use App\Http\Controllers\Auth\StoreLoginController;
 use App\Http\Controllers\BillingController;
 use App\Http\Controllers\BillSettingsController;
@@ -48,6 +49,12 @@ Route::middleware('guest')->group(function () {
     Route::post('counter-requests', [StoreLoginController::class, 'requestCounter'])
         ->middleware('throttle:counter-requests')
         ->name('counter-requests.store');
+});
+
+// After Kallaa support set a password: choose your own before anything else (EnsureOwnPassword).
+Route::middleware('auth')->group(function () {
+    Route::get('own-password', [OwnPasswordController::class, 'edit'])->name('own-password.edit');
+    Route::put('own-password', [OwnPasswordController::class, 'update'])->name('own-password.update');
 });
 
 // Platform admin area (accounts, stores, licences). Runs as system; asks for the password again.

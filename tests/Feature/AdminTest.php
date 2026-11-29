@@ -92,6 +92,32 @@ class AdminTest extends TestCase
             ->assertInertia(fn ($page) => $page->has('accounts.data', 1)->where('accounts.data.0.owner.email', 'lakshmi@example.com'));
     }
 
+    public function test_after_an_admin_password_reset_the_owner_must_choose_their_own(): void
+    {
+        $this->asAdmin()->post(route('admin.accounts.store'), $this->newAccount())->assertSessionHasNoErrors();
+        $account = $this->asSystem(fn () => Account::query()->where('name', 'Lakshmi Traders')->firstOrFail());
+        $owner = $this->asSystem(fn () => User::query()->where('account_id', $account->id)->where('role', User::ROLE_OWNER)->firstOrFail());
+
+        $this->asAdmin()->post(route('admin.accounts.owners.password', [$account, $owner->id]), ['password' => 'support-456'])->assertSessionHasNoErrors();
+        $this->assertTrue($this->asSystem(fn () => PlatformAuditLog::query()->where('action', 'owner.password_reset')->exists()));
+
+        // Whoever logs in with that password can do nothing until they choose their own.
+        auth()->logout();
+        $this->post(route('login.store'), ['email' => 'lakshmi@example.com', 'password' => 'support-456']);
+        $this->get(route('dashboard'))->assertRedirect(route('own-password.edit'));
+        $this->get(route('stock.index'))->assertRedirect(route('own-password.edit'));
+        $this->get(route('own-password.edit'))->assertOk()->assertInertia(fn ($page) => $page->component('auth/ChooseOwnPassword')->has('resetOn'));
+
+        $this->put(route('own-password.update'), ['password' => 'mine-789', 'password_confirmation' => 'nope'])->assertSessionHasErrors('password');
+        $this->put(route('own-password.update'), ['password' => 'mine-789', 'password_confirmation' => 'mine-789'])->assertRedirect(route('dashboard'));
+        $this->get(route('dashboard'))->assertOk();
+
+        // The password support chose no longer works.
+        auth()->logout();
+        $this->post(route('login.store'), ['email' => 'lakshmi@example.com', 'password' => 'support-456'])->assertSessionHasErrors();
+        $this->assertNull($this->asSystem(fn () => $owner->fresh()?->password_reset_by_admin_at));
+    }
+
     public function test_codes_and_owner_logins_must_be_unique(): void
     {
         $taken = $this->shop->login_code;

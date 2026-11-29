@@ -636,5 +636,12 @@
     "Bill :number was cancelled after this payment, so the receipt can't be cancelled.": "இந்தப் பணம் வந்த பிறகு பில் :number ரத்து செய்யப்பட்டதால், ரசீதை ரத்து செய்ய முடியாது.",
     ":amount was already received against the opening due, so it can't be lower than that.": "தொடக்க நிலுவைக்கு எதிராக ஏற்கனவே :amount பெறப்பட்டுள்ளது, எனவே அதைவிடக் குறைவாக இருக்க முடியாது.",
     "Made on :date, a day that was already closed: its closing may need another look.": ":date அன்று போடப்பட்டது, அந்த நாள் ஏற்கனவே முடிக்கப்பட்டது: அதன் கணக்கை மீண்டும் பார்க்க வேண்டியிருக்கலாம்.",
-    "This request could not be sent. Check the store code, or ask your manager to look at waiting counter requests.": "இந்தக் கோரிக்கையை அனுப்ப முடியவில்லை. கடைக் குறியீட்டைச் சரிபார்க்கவும், அல்லது காத்திருக்கும் கவுண்டர் கோரிக்கைகளைப் பார்க்க உங்கள் மேலாளரிடம் கேளுங்கள்."
+    "This request could not be sent. Check the store code, or ask your manager to look at waiting counter requests.": "இந்தக் கோரிக்கையை அனுப்ப முடியவில்லை. கடைக் குறியீட்டைச் சரிபார்க்கவும், அல்லது காத்திருக்கும் கவுண்டர் கோரிக்கைகளைப் பார்க்க உங்கள் மேலாளரிடம் கேளுங்கள்.",
+    "Choose your own password": "உங்கள் சொந்தக் கடவுச்சொல்லைத் தேர்ந்தெடுக்கவும்",
+    "Kallaa support set a password for you": "Kallaa ஆதரவு உங்களுக்காக ஒரு கடவுச்சொல்லை அமைத்தது",
+    "Kallaa support reset this password on :date. Choose a new one that only you know before you continue.": "Kallaa ஆதரவு :date அன்று இந்தக் கடவுச்சொல்லை மாற்றியது. தொடர்வதற்கு முன் உங்களுக்கு மட்டும் தெரிந்த புதிய ஒன்றைத் தேர்ந்தெடுக்கவும்.",
+    "Confirm password": "கடவுச்சொல்லை உறுதிப்படுத்தவும்",
+    "Save my password": "என் கடவுச்சொல்லைச் சேமி",
+    "Your new password is saved.": "உங்கள் புதிய கடவுச்சொல் சேமிக்கப்பட்டது.",
+    "Choose your own password first.": "முதலில் உங்கள் சொந்தக் கடவுச்சொல்லைத் தேர்ந்தெடுக்கவும்."
 }

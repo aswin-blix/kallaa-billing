@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\EnsureDeviceKey;
 use App\Http\Middleware\EnsureLicenceActive;
+use App\Http\Middleware\EnsureOwnPassword;
 use App\Http\Middleware\EnsurePlatformAdmin;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
@@ -40,6 +41,7 @@ return Application::configure(basePath: dirname(__DIR__))
             HandleAppearance::class,
             EnsureDeviceKey::class,
             SetTenantContext::class,
+            EnsureOwnPassword::class,
             HandleInertiaRequests::class,
             AddLinkHeadersForPreloadedAssets::class,
         ]);
