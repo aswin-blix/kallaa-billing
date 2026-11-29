@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Support\Numbering\DocumentNumber;
 use App\Support\Stock\StockLedger;
 use App\Support\Tenancy\TenantContext;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -59,12 +60,50 @@ class SaleService
     }
 
     /**
-     * @param  array<string, mixed>  $data
+     * Save a bill made while the counter was offline. The customer has already paid and left,
+     * so what can't be undone is accepted and flagged for a manager (stock below zero, a price
+     * that changed since, credit over the limit, a number already used). What needs a decision
+     * (a price or discount the cashier wasn't allowed to give) throws and becomes a sync failure.
+     *
+     * @param  array<string, mixed>  $data  as create(), plus number (printed on paper) and sold_at
+     * @param  bool  $trusted  a manager accepted it from the review page: skip the price checks
+     * @return array{sale: Sale, duplicate: bool}
      */
-    private function store(string $id, array $data, User $user, Device $counter): Sale
+    public function createOffline(array $data, User $user, Device $counter, bool $trusted = false, ?int $createdBy = null): array
     {
+        $id = (string) $data['id'];
+
+        if ($existing = $this->existing($id)) {
+            return ['sale' => $existing, 'duplicate' => true];
+        }
+
+        $offline = [
+            'number' => (string) ($data['number'] ?? ''),
+            'sold_at' => (string) ($data['sold_at'] ?? ''),
+            'trusted' => $trusted,
+            'created_by' => $createdBy,
+        ];
+
+        try {
+            return ['sale' => DB::transaction(fn (): Sale => $this->store($id, $data, $user, $counter, $offline)), 'duplicate' => false];
+        } catch (UniqueConstraintViolationException $e) {
+            $existing = $this->existing($id);
+
+            return $existing ? ['sale' => $existing, 'duplicate' => true] : throw $e;
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @param  array{number: string, sold_at: string, trusted: bool, created_by: int|null}|null  $offline
+     */
+    private function store(string $id, array $data, User $user, Device $counter, ?array $offline = null): Sale
+    {
+        $issues = [];
+        $trusted = $offline['trusted'] ?? false;
         $store = Store::query()->findOrFail($this->context->requireCurrentStoreId());
-        if ($counter->store_id !== $store->id || $counter->status !== 'approved' || ! $counter->counter_code) {
+        // A manager accepting a held offline bill may do so after its counter was removed.
+        if ($counter->store_id !== $store->id || (! $trusted && $counter->status !== 'approved') || ! $counter->counter_code) {
             throw ValidationException::withMessages(['sale' => __('This browser is not an approved counter of this store.')]);
         }
 
@@ -73,7 +112,16 @@ class SaleService
 
         /** @var list<array<string, mixed>> $input */
         $input = array_values((array) $data['items']);
-        $products = $this->products(array_map(fn (array $l) => (string) $l['product_id'], $input));
+        $ids = array_map(fn (array $l) => (string) $l['product_id'], $input);
+        $products = $this->products($ids);
+        if ($offline !== null && $products->count() < count(array_unique($ids))) {
+            // Switched off since the counter went offline: the item was still sold, so keep the bill.
+            $missing = self::priced($store->id)->whereIn('products.id', array_diff($ids, $products->keys()->all()))->get()->keyBy('id');
+            foreach ($missing as $product) {
+                $issues[] = self::issue('item_inactive', ':product is no longer sold here.', ['product' => $product->name]);
+            }
+            $products = $products->union($missing); // union keeps the id keys (merge re-indexes)
+        }
 
         $lines = [];
         foreach ($input as $i => $line) {
@@ -87,7 +135,14 @@ class SaleService
             $pct = StockLedger::dec((string) ($line['discount_pct'] ?? 0), 2);
             $qty = StockLedger::dec((string) $line['qty'], 3);
 
-            if (! $canChangePrice && (bccomp($rate, $storePrice, 2) !== 0 || bccomp($pct, '0', 2) !== 0)) {
+            if (! $canChangePrice && ! $trusted && bccomp($rate, $storePrice, 2) !== 0) {
+                if ($offline !== null && $this->wasRecentPrice($product, $store->id, $rate)) {
+                    $issues[] = self::issue('price_changed', ':product was billed at :old; the price is now :new.', ['product' => $product->name, 'old' => $rate, 'new' => $storePrice]);
+                } else {
+                    throw ValidationException::withMessages(["items.{$i}.rate" => __('Only a manager can change prices or give discounts.')]);
+                }
+            }
+            if (! $canChangePrice && ! $trusted && bccomp($pct, '0', 2) !== 0) {
                 throw ValidationException::withMessages(["items.{$i}.rate" => __('Only a manager can change prices or give discounts.')]);
             }
 
@@ -106,7 +161,7 @@ class SaleService
             ];
         }
 
-        if (! $canChangePrice && bccomp(StockLedger::dec((string) ($data['bill_discount'] ?? 0), 2), '0', 2) !== 0) {
+        if (! $canChangePrice && ! $trusted && bccomp(StockLedger::dec((string) ($data['bill_discount'] ?? 0), 2), '0', 2) !== 0) {
             throw ValidationException::withMessages(['bill_discount' => __('Only a manager can change prices or give discounts.')]);
         }
 
@@ -137,14 +192,35 @@ class SaleService
             }
             $limit = StockLedger::dec((string) $customer->credit_limit, 2);
             if (bccomp($limit, '0', 2) > 0 && bccomp(bcadd($customer->due_amount, $balance, 2), $limit, 2) > 0) {
-                throw ValidationException::withMessages(['customer_id' => __(':name has a credit limit of :limit and already owes :due.', [
+                $message = __(':name has a credit limit of :limit and already owes :due.', [
                     'name' => $customer->name, 'limit' => $limit, 'due' => $customer->due_amount,
-                ])]);
+                ]);
+                if ($offline === null) {
+                    throw ValidationException::withMessages(['customer_id' => $message]);
+                }
+                $issues[] = ['code' => 'over_credit_limit', 'message' => $message];
             }
         }
 
         $now = now();
-        $number = $this->numbers->next(self::DOC_TYPE, $counter->counter_code, $now);
+        $printed = null;
+        if ($offline === null) {
+            $number = $this->numbers->next(self::DOC_TYPE, $counter->counter_code, $now);
+        } else {
+            // The counter's clock: when the bill was really made (never in the future).
+            $soldAt = $this->offlineTime($offline['sold_at'], $issues);
+            $now = $soldAt;
+            $claim = $this->numbers->claim(self::DOC_TYPE, $counter->counter_code, $soldAt, $offline['number'],
+                fn (string $n) => Sale::query()->where('store_id', $store->id)->where('number', $n)->exists());
+            $number = $claim['number'];
+            if ($claim['renumbered']) {
+                $printed = $offline['number'] !== '' ? $offline['number'] : null;
+                $issues[] = self::issue('renumbered', 'Printed as :printed; saved as :number because that number was already used.', ['printed' => $printed ?? '—', 'number' => $number]);
+            }
+            if ($claim['gap']) {
+                $issues[] = self::issue('number_gap', 'Bill numbers before :number never reached the server.', ['number' => $number]);
+            }
+        }
 
         $sale = new Sale([
             'id' => $id,
@@ -166,7 +242,10 @@ class SaleService
             'tendered_amount' => $tendered,
             'change_returned' => $change,
             'notes' => ($data['notes'] ?? null) ?: null,
-            'created_by' => $user->id,
+            'created_by' => $offline['created_by'] ?? $user->id,
+            'origin' => $offline === null ? Sale::ONLINE : Sale::OFFLINE,
+            'synced_at' => $offline === null ? null : now(),
+            'printed_number' => $printed,
         ]);
         $sale->save();
 
@@ -183,10 +262,15 @@ class SaleService
                     'source_type' => 'sale',
                     'source_id' => $sale->id,
                     'reference' => $number,
-                    'created_by' => $user->id,
+                    'created_by' => $sale->created_by,
                     'moved_at' => $now,
+                    // The goods already left the shop: an offline bill can take stock below zero.
+                    'allow_negative' => $offline !== null || $product->allow_negative_stock,
                 ]);
                 $unitCost = $movement->unit_cost;
+                if ($offline !== null && bccomp($movement->qty_after, '0', 3) < 0 && ! $product->allow_negative_stock) {
+                    $issues[] = self::issue('negative_stock', ':product stock is now :qty.', ['product' => $product->name, 'qty' => rtrim(rtrim($movement->qty_after, '0'), '.')]);
+                }
             } else {
                 $unitCost = StockLedger::dec((string) $product->purchase_price, 4);
             }
@@ -210,11 +294,14 @@ class SaleService
                 ...$payment,
                 'store_id' => $sale->store_id,
                 'paid_on' => $sale->sale_date->toDateString(),
-                'created_by' => $user->id,
+                'created_by' => $sale->created_by,
             ]);
         }
 
-        $sale->forceFill(['cost_amount' => bcround($cost, 2)])->save();
+        $sale->forceFill([
+            'cost_amount' => bcround($cost, 2),
+            'sync_issues' => $issues === [] ? null : $issues,
+        ])->save();
 
         if ($customer && bccomp($balance, '0', 2) > 0) {
             $customer->forceFill(['due_amount' => bcadd($customer->due_amount, $balance, 2)])->save();
@@ -356,20 +443,77 @@ class SaleService
      */
     public static function sellable(string $storeId): Builder
     {
+        return self::priced($storeId)
+            ->where('products.is_active', true)
+            ->where(fn ($q) => $q->whereNull('sp.is_active')->orWhere('sp.is_active', true));
+    }
+
+    /**
+     * Every product of the account with this store's price, MRP and stock, active or not.
+     *
+     * @return Builder<Product>
+     */
+    public static function priced(string $storeId): Builder
+    {
         return Product::query()
             ->with('unit:id,short_name,decimals')
             ->leftJoin('store_products as sp', fn ($j) => $j->on('sp.product_id', '=', 'products.id')->where('sp.store_id', '=', $storeId))
             ->leftJoin('product_stocks as ps', fn ($j) => $j->on('ps.product_id', '=', 'products.id')->where('ps.store_id', '=', $storeId))
-            ->where('products.is_active', true)
-            ->where(fn ($q) => $q->whereNull('sp.is_active')->orWhere('sp.is_active', true))
             ->select('products.*')
             ->selectRaw('coalesce(sp.selling_price, products.selling_price) as store_price')
             ->selectRaw('coalesce(sp.mrp, products.mrp) as store_mrp')
             ->selectRaw('coalesce(ps.qty, 0) as stock_qty');
     }
 
+    /** Was this the selling price at some point in the last 30 days (the counter's catalogue may be old)? */
+    private function wasRecentPrice(Product $product, string $storeId, string $rate): bool
+    {
+        return DB::table('price_changes')
+            ->where('product_id', $product->id)
+            ->where('field', 'selling_price')
+            ->where(fn ($q) => $q->whereNull('store_id')->orWhere('store_id', $storeId))
+            ->where('created_at', '>=', now()->subDays(30))
+            ->where(fn ($q) => $q->where('old_value', $rate)->orWhere('new_value', $rate))
+            ->exists();
+    }
+
+    /**
+     * The time an offline bill was made, from the counter. A clock running ahead is pulled back to now.
+     *
+     * @param  list<array{code: string, message: string}>  $issues
+     */
+    private function offlineTime(string $value, array &$issues): CarbonInterface
+    {
+        try {
+            $time = now()->parse($value)->setTimezone((string) config('app.timezone'));
+        } catch (\Throwable) {
+            $time = now();
+        }
+
+        if ($time->greaterThan(now()->addMinutes(10))) {
+            $issues[] = self::issue('clock_ahead', 'The counter clock was ahead; the bill time was set to when it reached the server.');
+
+            return now();
+        }
+
+        return $time;
+    }
+
     private function existing(string $id): ?Sale
     {
         return Sale::query()->where('store_id', $this->context->requireCurrentStoreId())->whereKey($id)->first();
+    }
+
+    /**
+     * A note on an offline bill for the review page.
+     *
+     * @param  array<string, string>  $replace
+     * @return array{code: string, message: string}
+     */
+    private static function issue(string $code, string $key, array $replace = []): array
+    {
+        $message = __($key, $replace);
+
+        return ['code' => $code, 'message' => is_string($message) ? $message : $key];
     }
 }

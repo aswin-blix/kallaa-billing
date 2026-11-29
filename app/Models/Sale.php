@@ -53,6 +53,12 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $cancelled_at
  * @property string|null $cancel_reason
  * @property Carbon $created_at
+ * @property string $origin online | offline
+ * @property Carbon|null $synced_at
+ * @property string|null $printed_number
+ * @property list<array{code: string, message: string}>|null $sync_issues
+ * @property Carbon|null $reviewed_at
+ * @property int|null $reviewed_by
  * @property-read numeric-string $balance_due
  */
 #[Fillable([
@@ -61,6 +67,7 @@ use Illuminate\Support\Carbon;
     'item_count', 'total_qty', 'gross_amount', 'line_discount', 'bill_discount', 'taxable_amount', 'cgst_amount',
     'sgst_amount', 'igst_amount', 'round_off', 'grand_total', 'paid_amount', 'tendered_amount', 'change_returned',
     'refunded_amount', 'cost_amount', 'notes', 'created_by', 'cancelled_by', 'cancelled_at', 'cancel_reason',
+    'origin', 'synced_at', 'printed_number', 'sync_issues', 'reviewed_at', 'reviewed_by',
 ])]
 class Sale extends Model
 {
@@ -71,6 +78,10 @@ class Sale extends Model
     public const CANCELLED = 'cancelled';
 
     public const MODES = ['simple', 'quick', 'expert'];
+
+    public const ONLINE = 'online';
+
+    public const OFFLINE = 'offline';
 
     protected function casts(): array
     {
@@ -96,6 +107,9 @@ class Sale extends Model
             'refunded_amount' => 'decimal:2',
             'cost_amount' => 'decimal:2',
             'cancelled_at' => 'datetime',
+            'synced_at' => 'datetime',
+            'sync_issues' => 'array',
+            'reviewed_at' => 'datetime',
         ];
     }
 

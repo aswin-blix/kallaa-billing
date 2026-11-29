@@ -11,6 +11,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DayClosingController;
 use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\MasterController;
+use App\Http\Controllers\OfflineBillingController;
 use App\Http\Controllers\ProcessingController;
 use App\Http\Controllers\ProductBulkController;
 use App\Http\Controllers\ProductController;
@@ -24,6 +25,7 @@ use App\Http\Controllers\StaffController;
 use App\Http\Controllers\StockAdjustmentController;
 use App\Http\Controllers\StockController;
 use App\Http\Controllers\StockTransferController;
+use App\Http\Controllers\SyncReviewController;
 use App\Http\Controllers\WorkspaceController;
 use App\Support\Masters\MasterResources;
 use Illuminate\Auth\Middleware\RequirePassword;
@@ -116,12 +118,17 @@ Route::middleware(['auth', 'shop'])->group(function () {
         Route::put('bill-settings', [BillSettingsController::class, 'update'])->name('bill-settings.update');
     });
 
+    // Bills made offline are sent even if the licence ran out since: the sale already happened.
+    // Bills dated after the licence ended are held for review instead.
+    Route::post('billing/sync', [OfflineBillingController::class, 'sync'])->middleware(['can:billing.use', 'throttle:120,1'])->name('billing.sync');
+
     // Store work that needs a live licence (billing, stock, purchases).
     Route::middleware('licence.active')->group(function () {
         Route::middleware('can:billing.use')->group(function () {
             Route::get('billing', [BillingController::class, 'create'])->name('billing.create');
             Route::post('billing', [BillingController::class, 'store'])->name('billing.store');
             Route::get('billing/lookup', [BillingController::class, 'lookup'])->name('billing.lookup');
+            Route::get('billing/catalogue', [OfflineBillingController::class, 'catalogue'])->name('billing.catalogue');
             Route::get('billing/customers', [BillingController::class, 'customers'])->name('billing.customers');
             Route::get('billing/upi-qr', [BillingController::class, 'upiQr'])->name('billing.upi-qr');
 
@@ -150,6 +157,13 @@ Route::middleware(['auth', 'shop'])->group(function () {
             Route::get('reports/{report}', [ReportController::class, 'show'])->where('report', '[a-z0-9-]+')->name('reports.show');
             Route::get('reports/{report}/excel', [ReportController::class, 'excel'])->where('report', '[a-z0-9-]+')->name('reports.excel');
             Route::get('reports/{report}/print', [ReportController::class, 'print'])->where('report', '[a-z0-9-]+')->name('reports.print');
+        });
+
+        Route::middleware('can:billing.review')->group(function () {
+            Route::get('billing/review', [SyncReviewController::class, 'index'])->name('billing.review');
+            Route::post('billing/review/held/{failure}/accept', [SyncReviewController::class, 'accept'])->whereUuid('failure')->name('billing.review.accept');
+            Route::post('billing/review/held/{failure}/discard', [SyncReviewController::class, 'discard'])->whereUuid('failure')->name('billing.review.discard');
+            Route::post('billing/review/bills/{sale}/checked', [SyncReviewController::class, 'checked'])->whereUuid('sale')->name('billing.review.checked');
         });
 
         Route::middleware('can:stock.manage')->group(function () {

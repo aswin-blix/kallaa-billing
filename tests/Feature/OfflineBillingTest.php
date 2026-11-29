@@ -1,0 +1,240 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Http\Middleware\EnsureDeviceKey;
+use App\Models\Device;
+use App\Models\Licence;
+use App\Models\Product;
+use App\Models\Sale;
+use App\Models\SyncFailure;
+use App\Models\User;
+use App\Support\Numbering\FiscalYear;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Testing\TestResponse;
+use Tests\Concerns\BuildsShop;
+use Tests\Concerns\BuildsStores;
+use Tests\Concerns\RefreshDatabase;
+use Tests\TestCase;
+
+class OfflineBillingTest extends TestCase
+{
+    use BuildsShop, BuildsStores, RefreshDatabase;
+
+    private string $deviceKey = '0190f3a2-0000-7000-8000-00000000f555';
+
+    private Device $counter;
+
+    private User $cashier;
+
+    private User $manager;
+
+    private Product $rice;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->makeShop();
+        $this->counter = $this->counter($this->shop, key: $this->deviceKey, code: 'A');
+        $this->cashier = $this->shopUser(User::ROLE_CASHIER);
+        $this->manager = $this->shopUser();
+        $this->rice = $this->stockedProduct(['name' => 'Rice', 'selling_price' => '50', 'gst_rate' => '0'], '10', '30');
+    }
+
+    private function number(int $n): string
+    {
+        return 'SK1A/'.FiscalYear::code(now()).'/'.str_pad((string) $n, 4, '0', STR_PAD_LEFT);
+    }
+
+    /** @param array<string, mixed> $overrides */
+    private function offlineBill(int $number, array $overrides = []): array
+    {
+        return [
+            'id' => (string) Str::uuid7(),
+            'number' => $this->number($number),
+            'sold_at' => now()->subHours(2)->toIso8601String(),
+            'mode' => 'quick',
+            'items' => [['product_id' => $this->rice->id, 'qty' => 2, 'rate' => '50']],
+            'payments' => [['payment_method_id' => $this->methodId('cash'), 'amount' => 100]],
+            'grand_total' => '100.00',
+            ...$overrides,
+        ];
+    }
+
+    /** @param list<array<string, mixed>> $bills */
+    private function sync(array $bills, ?User $user = null): TestResponse
+    {
+        // JSON test requests only send cookies with credentials (browsers send them on same-origin fetches).
+        return $this->actingAs($user ?? $this->cashier)->withCredentials()->withCookie(EnsureDeviceKey::COOKIE, $this->deviceKey)
+            ->postJson(route('billing.sync'), ['sales' => $bills]);
+    }
+
+    private function sellOnline(): TestResponse
+    {
+        return $this->actingAs($this->cashier)->withCookie(EnsureDeviceKey::COOKIE, $this->deviceKey)->post(route('billing.store'), [
+            'id' => (string) Str::uuid7(), 'mode' => 'quick',
+            'items' => [['product_id' => $this->rice->id, 'qty' => 1]],
+            'payments' => [['payment_method_id' => $this->methodId('cash'), 'amount' => 50]],
+        ]);
+    }
+
+    public function test_the_catalogue_has_everything_to_bill_offline(): void
+    {
+        // A browser that isn't a counter gets no number series.
+        $this->actingAs($this->manager)->getJson(route('billing.catalogue'))->assertOk()->assertJsonPath('numbering', null);
+
+        $this->actingAs($this->cashier)->withCredentials()->withCookie(EnsureDeviceKey::COOKIE, $this->deviceKey)->getJson(route('billing.catalogue'))
+            ->assertOk()
+            ->assertJsonPath('numbering.series', 'A')
+            ->assertJsonPath('numbering.prefix', 'SK1')
+            ->assertJsonPath('numbering.next', 1)
+            ->assertJsonPath('numbering.fiscal_year', FiscalYear::code(now()))
+            ->assertJsonPath('products.0.name', 'Rice')
+            ->assertJsonPath('products.0.price', '50.00')
+            ->assertJsonPath('store.scale_prefix', $this->asSystem(fn () => $this->shop->fresh()?->scale_prefix));
+    }
+
+    public function test_offline_bills_keep_their_time_and_number_and_sending_twice_is_harmless(): void
+    {
+        $bill = $this->offlineBill(1);
+        $this->sync([$bill])->assertOk()
+            ->assertJsonPath('results.0.status', 'synced')
+            ->assertJsonPath('results.0.number', $this->number(1))
+            ->assertJsonPath('results.0.issues', []);
+
+        $sale = $this->asSystem(fn () => Sale::query()->findOrFail($bill['id']));
+        $this->assertSame(Sale::OFFLINE, $sale->origin);
+        $this->assertNotNull($sale->synced_at);
+        $this->assertSame(now()->subHours(2)->format('Y-m-d H:i'), $sale->sold_at->timezone(config('app.timezone'))->format('Y-m-d H:i'));
+        $this->assertSame($this->cashier->id, $sale->created_by);
+        $this->assertSame('8.000', $this->stockQty($this->rice));
+
+        $this->sync([$bill])->assertJsonPath('results.0.status', 'duplicate');
+        $this->assertSame('8.000', $this->stockQty($this->rice));
+
+        // Back online, the series carries on.
+        $this->sellOnline()->assertSessionHasNoErrors();
+        $this->assertTrue($this->asSystem(fn () => Sale::query()->where('number', $this->number(2))->exists()));
+    }
+
+    public function test_numbers_already_used_are_replaced_and_gaps_are_flagged(): void
+    {
+        $this->sellOnline()->assertSessionHasNoErrors(); // takes 0001 while the counter still thought 0001 was next
+
+        $this->sync([$clash = $this->offlineBill(1)])->assertJsonPath('results.0.number', $this->number(2))
+            ->assertJsonPath('results.0.printed_number', $this->number(1))
+            ->assertJsonPath('results.0.issues.0.code', 'renumbered');
+
+        $this->sync([$this->offlineBill(5)])->assertJsonPath('results.0.number', $this->number(5))
+            ->assertJsonPath('results.0.issues.0.code', 'number_gap');
+        $this->sellOnline()->assertSessionHasNoErrors();
+        $this->assertTrue($this->asSystem(fn () => Sale::query()->where('number', $this->number(6))->exists()));
+        unset($clash);
+    }
+
+    public function test_what_already_happened_is_accepted_and_flagged(): void
+    {
+        $customer = $this->shopCustomer(['state_code' => '33', 'credit_limit' => '50']);
+        $old = $this->stockedProduct(['name' => 'Old soap', 'selling_price' => '20', 'gst_rate' => '0'], '5', '10');
+        $this->asSystem(fn () => $old->update(['is_active' => false]));
+
+        $this->sync([
+            $this->offlineBill(1, ['items' => [['product_id' => $this->rice->id, 'qty' => 12, 'rate' => '50']], 'payments' => [['payment_method_id' => $this->methodId('cash'), 'amount' => 600]]]),
+            $this->offlineBill(2, ['customer_id' => $customer->id, 'payments' => []]),
+            $this->offlineBill(3, ['items' => [['product_id' => $old->id, 'qty' => 1, 'rate' => '20']], 'payments' => [['payment_method_id' => $this->methodId('cash'), 'amount' => 20]]]),
+            $this->offlineBill(4, ['sold_at' => now()->addDay()->toIso8601String()]),
+        ])->assertOk()
+            ->assertJsonPath('results.0.status', 'synced')
+            ->assertJsonPath('results.0.issues.0.code', 'negative_stock')
+            ->assertJsonPath('results.1.issues.0.code', 'over_credit_limit')
+            ->assertJsonPath('results.2.issues.0.code', 'item_inactive')
+            ->assertJsonPath('results.3.issues.0.code', 'clock_ahead');
+
+        $this->assertSame('-6.000', $this->stockQty($this->rice)); // 10 − 12 − 2 − 2
+        $this->assertSame('100.00', $this->asSystem(fn () => $customer->fresh()?->due_amount));
+    }
+
+    public function test_prices_a_cashier_was_not_allowed_to_give_are_held_for_a_manager(): void
+    {
+        // The price was ₹45 until recently: an offline counter may still have it.
+        $this->asSystem(fn () => DB::table('price_changes')->insert([
+            'id' => (string) Str::uuid7(), 'account_id' => $this->shop->account_id, 'product_id' => $this->rice->id,
+            'field' => 'selling_price', 'old_value' => '45', 'new_value' => '50', 'source' => 'form', 'created_at' => now()->subDay(),
+        ]));
+
+        $this->sync([
+            $this->offlineBill(1, ['items' => [['product_id' => $this->rice->id, 'qty' => 2, 'rate' => '45']], 'payments' => [['payment_method_id' => $this->methodId('cash'), 'amount' => 90]]]),
+            $held = $this->offlineBill(2, ['items' => [['product_id' => $this->rice->id, 'qty' => 2, 'rate' => '5']], 'payments' => [['payment_method_id' => $this->methodId('cash'), 'amount' => 10]], 'grand_total' => '10.00']),
+            $this->offlineBill(3, ['items' => [['product_id' => $this->rice->id, 'qty' => 1, 'rate' => '50', 'discount_pct' => 50]]]),
+        ])->assertOk()
+            ->assertJsonPath('results.0.status', 'synced')
+            ->assertJsonPath('results.0.issues.0.code', 'price_changed')
+            ->assertJsonPath('results.1.status', 'held')
+            ->assertJsonPath('results.2.status', 'held');
+
+        $failure = $this->asSystem(fn () => SyncFailure::query()->findOrFail($held['id']));
+        $this->assertSame($this->number(2), $failure->number);
+        $this->assertSame('10.00', $failure->grand_total);
+        $this->assertSame(SyncFailure::OPEN, $failure->status);
+
+        $this->sync([$held])->assertJsonPath('results.0.status', 'held');
+        $this->assertSame(2, $this->asSystem(fn () => $failure->fresh()?->attempts));
+        $this->assertSame('8.000', $this->stockQty($this->rice), 'Held bills do not move stock.');
+    }
+
+    public function test_a_removed_counter_or_a_bill_after_the_licence_ended_is_held(): void
+    {
+        $this->asSystem(fn () => Licence::query()->where('store_id', $this->shop->id)->update(['expires_on' => now()->subDays(3)->toDateString()]));
+        $this->sync([
+            $before = $this->offlineBill(1, ['sold_at' => now()->subDays(5)->toIso8601String()]),
+            $this->offlineBill(2, ['sold_at' => now()->subHour()->toIso8601String()]),
+        ])->assertOk()
+            ->assertJsonPath('results.0.status', 'synced')
+            ->assertJsonPath('results.1.status', 'held');
+        unset($before);
+
+        $this->asSystem(fn () => $this->counter->update(['status' => 'revoked']));
+        $this->sync([$this->offlineBill(3, ['sold_at' => now()->subDays(4)->toIso8601String()])])->assertJsonPath('results.0.status', 'held');
+    }
+
+    public function test_managers_accept_or_discard_held_bills_and_check_flagged_ones(): void
+    {
+        $this->sync([
+            $held = $this->offlineBill(1, ['items' => [['product_id' => $this->rice->id, 'qty' => 2, 'rate' => '5']], 'payments' => [['payment_method_id' => $this->methodId('cash'), 'amount' => 10]]]),
+            $junk = $this->offlineBill(2, ['items' => [['product_id' => $this->rice->id, 'qty' => 1, 'rate' => '1']], 'payments' => [['payment_method_id' => $this->methodId('cash'), 'amount' => 1]]]),
+            $flagged = $this->offlineBill(3, ['items' => [['product_id' => $this->rice->id, 'qty' => 20, 'rate' => '50']], 'payments' => [['payment_method_id' => $this->methodId('cash'), 'amount' => 1000]]]),
+        ])->assertOk();
+
+        $this->actingAs($this->cashier)->get(route('billing.review'))->assertForbidden();
+        $this->actingAs($this->manager)->get(route('billing.review'))->assertInertia(fn ($page) => $page
+            ->component('billing/Review')->has('failures', 2)->has('flagged', 1)
+            // Bills 1 and 2 were held, so bill 3 also shows the gap before it.
+            ->where('flagged.0.issues.0.code', 'number_gap')->where('flagged.0.issues.1.code', 'negative_stock'));
+
+        $this->actingAs($this->manager)->post(route('billing.review.accept', $held['id']))->assertSessionHasNoErrors();
+        $sale = $this->asSystem(fn () => Sale::query()->findOrFail($held['id']));
+        $this->assertSame($this->number(1), $sale->number);
+        $this->assertSame($this->cashier->id, $sale->created_by, 'The bill stays the cashier\'s.');
+        $this->assertNotNull($sale->reviewed_at);
+        $this->assertSame('10.00', $sale->grand_total);
+        $this->actingAs($this->manager)->post(route('billing.review.accept', $held['id']))->assertSessionHasErrors('failure');
+
+        $this->actingAs($this->manager)->post(route('billing.review.discard', $junk['id']))->assertSessionHasErrors('note');
+        $this->actingAs($this->manager)->post(route('billing.review.discard', $junk['id']), ['note' => 'Test bill'])->assertSessionHasNoErrors();
+        $this->assertSame(SyncFailure::DISCARDED, $this->asSystem(fn () => SyncFailure::query()->find($junk['id'])?->status));
+
+        $this->actingAs($this->manager)->post(route('billing.review.checked', $flagged['id']))->assertRedirect();
+        // Accepted bills are reviewed by the act of accepting; the checked one is done too.
+        $this->actingAs($this->manager)->get(route('billing.review'))->assertInertia(fn ($page) => $page->has('failures', 0)->has('flagged', 0));
+    }
+
+    public function test_other_stores_never_see_held_bills(): void
+    {
+        $this->sync([$held = $this->offlineBill(1, ['items' => [['product_id' => $this->rice->id, 'qty' => 1, 'rate' => '1']]])])->assertOk();
+
+        $other = $this->storeWithLicence(['account_id' => $this->shop->account_id]);
+        $this->actingAs($this->shopUser(User::ROLE_MANAGER, $other))->post(route('billing.review.accept', $held['id']))->assertNotFound();
+        $this->inShop($other, fn () => $this->assertSame(0, DB::table('sync_failures')->count()));
+    }
+}

@@ -50,6 +50,66 @@ SQL,
         return self::format($store->invoice_prefix, $series, $fiscalYear, (int) $row->issued, $mark);
     }
 
+    /**
+     * Use a number an offline counter already printed, when the series allows it.
+     *
+     * The counter owns its series, so its next number normally equals the server's. If the
+     * number is ahead (bills lost on the way) the series jumps past it; if it is behind and
+     * already used by another document, the server gives a new number and says so.
+     *
+     * @param  callable(string): bool  $taken  whether a document already has this number
+     * @return array{number: string, renumbered: bool, gap: bool}
+     */
+    public function claim(string $docType, string $series, DateTimeInterface $date, string $number, callable $taken): array
+    {
+        $store = Store::query()->findOrFail($this->context->requireCurrentStoreId());
+        $fiscalYear = FiscalYear::code($date);
+        $this->guard($docType, $series);
+
+        $pattern = '#^'.preg_quote(strtoupper($store->invoice_prefix).strtoupper($series).'/'.$fiscalYear.'/', '#').'(\d{4,6})$#';
+        if (! preg_match($pattern, strtoupper($number), $m)) {
+            return ['number' => $this->next($docType, $series, $date), 'renumbered' => true, 'gap' => false];
+        }
+        $n = (int) $m[1];
+
+        DB::insert(
+            'INSERT INTO document_sequences (id, account_id, store_id, doc_type, series, fiscal_year, next_number, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, 1, now(), now()) ON CONFLICT (store_id, doc_type, series, fiscal_year) DO NOTHING',
+            [(string) Str::uuid7(), $store->account_id, $store->id, $docType, $series, $fiscalYear],
+        );
+        $next = (int) DB::selectOne(
+            'SELECT next_number FROM document_sequences WHERE store_id = ? AND doc_type = ? AND series = ? AND fiscal_year = ? FOR UPDATE',
+            [$store->id, $docType, $series, $fiscalYear],
+        )->next_number;
+
+        $formatted = self::format($store->invoice_prefix, $series, $fiscalYear, $n);
+
+        if ($n >= $next) {
+            DB::update(
+                'UPDATE document_sequences SET next_number = ?, updated_at = now() WHERE store_id = ? AND doc_type = ? AND series = ? AND fiscal_year = ?',
+                [$n + 1, $store->id, $docType, $series, $fiscalYear],
+            );
+
+            return ['number' => $formatted, 'renumbered' => false, 'gap' => $n > $next];
+        }
+
+        if ($taken($formatted)) {
+            return ['number' => $this->next($docType, $series, $date), 'renumbered' => true, 'gap' => false];
+        }
+
+        return ['number' => $formatted, 'renumbered' => false, 'gap' => false];
+    }
+
+    /** Next number of a series without using it (what an offline counter should print next). */
+    public function peek(string $docType, string $series, DateTimeInterface $date): int
+    {
+        $row = DB::selectOne(
+            'SELECT next_number FROM document_sequences WHERE store_id = ? AND doc_type = ? AND series = ? AND fiscal_year = ?',
+            [$this->context->requireCurrentStoreId(), $docType, $series, FiscalYear::code($date)],
+        );
+
+        return (int) ($row->next_number ?? 1);
+    }
+
     public static function format(string $prefix, string $series, string $fiscalYear, int $number, string $mark = ''): string
     {
         if ($number < 1 || $number > 999_999) {
