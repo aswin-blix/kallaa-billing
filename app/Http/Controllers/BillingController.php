@@ -77,8 +77,8 @@ class BillingController extends Controller
 
         if ($scale = ScaleBarcode::parse($term, $store)) {
             $product = SaleService::sellable($store->id)
-                ->whereNotNull('products.scale_code')
-                ->whereRaw("ltrim(products.scale_code, '0') = ?", [$scale['scale_code']])
+                // scale_key: the code without leading zeros (indexed; see migration 001500).
+                ->where('products.scale_key', $scale['scale_code'])
                 ->first();
 
             if ($product) {

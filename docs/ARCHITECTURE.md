@@ -144,4 +144,5 @@ Account (a business)  ──<  Store (a shop, login_code e.g. SKS1, invoice_pref
 - Wayfinder: regenerate with `php artisan wayfinder:generate --with-form` (the Vite plugin uses form variants; without the flag `vue-tsc` fails on `.form`).
 - A stale `public/hot` file makes pages load from a Vite dev server that isn't running (blank page). Delete it when not running `npm run dev`.
 - A freshly created model doesn't have database column defaults loaded (e.g. `Store::factory()->create()->scale_prefix` is null); call `->fresh()` when you need them.
+- Under RLS, Postgres only uses index conditions made of leakproof functions. `lower()`, `ltrim()` and `LIKE` are not leakproof, so expression or trigram indexes on them are never used by the app (they are by a superuser, which is misleading in EXPLAIN). Match on stored or generated columns with `=` instead (e.g. `products.scale_key`). "Contains" name searches scan one account's rows.
 - phpstan wants raw SQL as literal strings: keep fixed SQL fragments in constants (see `MasterController::SEARCH_SQL`).

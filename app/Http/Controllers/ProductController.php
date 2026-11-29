@@ -248,7 +248,13 @@ class ProductController extends Controller
             'price_includes_tax' => ['boolean'],
             'hsn' => ['nullable', 'regex:/^[0-9]{4,8}$/'],
             'barcode' => ['nullable', 'string', 'max:32', Rule::unique('products', 'barcode')->where('account_id', $accountId)->ignore($product?->id)],
-            'scale_code' => ['nullable', 'regex:/^[0-9]{4,6}$/', Rule::unique('products', 'scale_code')->where('account_id', $accountId)->ignore($product?->id)],
+            // "0123" and "123" are the same code on a scale label, so compare without leading zeros.
+            'scale_code' => ['nullable', 'regex:/^[0-9]{4,6}$/', function (string $attribute, mixed $value, \Closure $fail) use ($product): void {
+                $key = ltrim((string) $value, '0') ?: '0';
+                if (Product::query()->where('scale_key', $key)->when($product, fn ($q) => $q->whereKeyNot($product->id))->exists()) {
+                    $fail(__('Another product already uses this scale code.'));
+                }
+            }],
             'track_stock' => ['boolean'],
             'allow_negative_stock' => ['boolean'],
             'min_stock' => ['nullable', 'numeric', 'min:0', 'max:99999999'],

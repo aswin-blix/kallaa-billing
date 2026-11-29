@@ -67,6 +67,7 @@ class ReceiptService
                 ->where('status', Sale::COMPLETED)
                 ->whereColumn('paid_amount', '<', 'grand_total')
                 ->orderBy('sold_at')
+                ->orderBy('number') // same moment: the earlier number first, whatever plan Postgres picks
                 ->lockForUpdate()
                 ->get();
 

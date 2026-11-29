@@ -170,6 +170,12 @@ class MastersTest extends TestCase
 
         $this->actingAs($manager)->post(route('products.store'), [...$base, 'selling_price' => 50, 'mrp' => 45])->assertSessionHasErrors('mrp');
         $this->actingAs($manager)->post(route('products.store'), [...$base, 'selling_price' => 50, 'barcode' => '8901234567890'])->assertSessionHasErrors('barcode');
+
+        // "0123" on a scale label is the same code as "123".
+        Product::factory()->create(['account_id' => $manager->account_id, 'scale_code' => '1230']);
+        Product::factory()->create(['account_id' => $manager->account_id, 'scale_code' => '0123']);
+        $this->actingAs($manager)->post(route('products.store'), [...$base, 'selling_price' => 50, 'scale_code' => '00123'])->assertSessionHasErrors('scale_code');
+        $this->actingAs($manager)->post(route('products.store'), [...$base, 'selling_price' => 50, 'scale_code' => '04560'])->assertSessionHasNoErrors();
     }
 
     public function test_price_changes_are_recorded(): void
