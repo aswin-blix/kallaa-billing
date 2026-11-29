@@ -32,6 +32,8 @@ class Rls
     /**
      * Table whose rows belong to two stores of one account (store-to-store transfers):
      * visible to the sending store (store_id) and the receiving store (to_store_id).
+     * Only the sending store may insert rows: a restrictive policy is AND-ed with the one above,
+     * so a receiving store cannot invent a transfer "from" another store.
      */
     public static function forTwoStoreTable(string $table): void
     {
@@ -39,11 +41,16 @@ class Rls
             $table,
             'app_bypass() OR (account_id = app_account_id() AND (store_id = ANY (app_store_ids()) OR to_store_id = ANY (app_store_ids())))'
         );
+        DB::statement("DROP POLICY IF EXISTS sender_inserts ON {$table}");
+        DB::statement(
+            "CREATE POLICY sender_inserts ON {$table} AS RESTRICTIVE FOR INSERT WITH CHECK (app_bypass() OR store_id = ANY (app_store_ids()))"
+        );
     }
 
     public static function drop(string $table): void
     {
         DB::statement("DROP POLICY IF EXISTS tenant_isolation ON {$table}");
+        DB::statement("DROP POLICY IF EXISTS sender_inserts ON {$table}");
         DB::statement("ALTER TABLE {$table} NO FORCE ROW LEVEL SECURITY");
         DB::statement("ALTER TABLE {$table} DISABLE ROW LEVEL SECURITY");
     }

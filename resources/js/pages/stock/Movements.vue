@@ -13,6 +13,7 @@ import { show as showProcessing } from '@/routes/processing';
 import { show as showPurchase } from '@/routes/purchases';
 import { index as stockIndex, movements } from '@/routes/stock';
 import { show as showAdjustment } from '@/routes/stock/adjustments';
+import { show as showTransfer } from '@/routes/transfers';
 
 type Row = {
     id: string;
@@ -241,6 +242,15 @@ const showBalance = computed(() => props.product !== null);
                                     m.source_id
                                 "
                                 :href="showProcessing(m.source_id)"
+                                class="text-primary hover:underline"
+                                >{{ m.reference }}</Link
+                            >
+                            <Link
+                                v-else-if="
+                                    m.source_type === 'stock_transfer' &&
+                                    m.source_id
+                                "
+                                :href="showTransfer(m.source_id)"
                                 class="text-primary hover:underline"
                                 >{{ m.reference }}</Link
                             >

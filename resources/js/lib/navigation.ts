@@ -43,6 +43,7 @@ import {
     movements as stockMovements,
 } from '@/routes/stock';
 import { index as adjustmentsIndex } from '@/routes/stock/adjustments';
+import { index as transfersIndex } from '@/routes/transfers';
 
 export type AppNavItem = {
     /** English label; translated with useTrans().t() */
@@ -158,8 +159,8 @@ export const appNavigation: AppNavGroup[] = [
             {
                 title: 'Transfers',
                 icon: ArrowLeftRight,
-                href: null,
-                phase: 6,
+                href: transfersIndex(),
+                permission: 'stock.manage',
                 keywords: 'move between stores',
             },
         ],

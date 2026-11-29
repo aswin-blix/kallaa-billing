@@ -16,6 +16,7 @@ use App\Http\Controllers\SaleController;
 use App\Http\Controllers\StaffController;
 use App\Http\Controllers\StockAdjustmentController;
 use App\Http\Controllers\StockController;
+use App\Http\Controllers\StockTransferController;
 use App\Http\Controllers\WorkspaceController;
 use App\Support\Masters\MasterResources;
 use Illuminate\Support\Facades\Route;
@@ -129,6 +130,13 @@ Route::middleware(['auth'])->group(function () {
             Route::get('processing/create', [ProcessingController::class, 'create'])->name('processing.create');
             Route::post('processing', [ProcessingController::class, 'store'])->name('processing.store');
             Route::get('processing/{processing}', [ProcessingController::class, 'show'])->whereUuid('processing')->name('processing.show');
+
+            Route::get('transfers', [StockTransferController::class, 'index'])->name('transfers.index');
+            Route::get('transfers/create', [StockTransferController::class, 'create'])->name('transfers.create');
+            Route::post('transfers', [StockTransferController::class, 'store'])->name('transfers.store');
+            Route::get('transfers/{transfer}', [StockTransferController::class, 'show'])->whereUuid('transfer')->name('transfers.show');
+            Route::post('transfers/{transfer}/receive', [StockTransferController::class, 'receive'])->whereUuid('transfer')->name('transfers.receive');
+            Route::post('transfers/{transfer}/cancel', [StockTransferController::class, 'cancel'])->whereUuid('transfer')->name('transfers.cancel');
 
             Route::get('purchases', [PurchaseController::class, 'index'])->name('purchases.index');
             Route::get('purchases/create', [PurchaseController::class, 'create'])->name('purchases.create');
