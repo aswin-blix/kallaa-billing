@@ -1,0 +1,1929 @@
+<title>Kallaa Billing Blueprint</title>
+<meta name="claude:viewport-fit-sides" content="cover" />
+<link
+    rel="stylesheet"
+    href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&family=JetBrains+Mono:wght@400;600&display=swap"
+/>
+<style>
+    /* Layout: single reading column (~72ch) with full-width tables; a sticky contents rail on wide screens. */
+    :root {
+        --bg: #fffdf2;
+        --surface: #ffffff;
+        --sunk: #fbf3c4;
+        --fg: #1d2318;
+        --muted: #5f6656;
+        --line: #e7dfb8;
+        --green: #0b5a1a;
+        --green-soft: #e2f2e4;
+        --orange: #d9531e;
+        --orange-soft: #fde6db;
+        --yellow: #fcf37b;
+        --warn: #a15c00;
+        --warn-soft: #fff1d6;
+        --bad: #b3261e;
+        --bad-soft: #fde4e2;
+        --font-display: 'Nunito', 'Segoe UI', system-ui, sans-serif;
+        --font-body: 'Nunito', 'Segoe UI', system-ui, sans-serif;
+        --font-mono: 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace;
+    }
+    @media (prefers-color-scheme: dark) {
+        :root:not([data-theme='light']) {
+            --bg: #14170f;
+            --surface: #1c2016;
+            --sunk: #262a17;
+            --fg: #eef0e4;
+            --muted: #a6ab97;
+            --line: #353a28;
+            --green: #7ed98d;
+            --green-soft: #1f3322;
+            --orange: #ff8a57;
+            --orange-soft: #3a2216;
+            --yellow: #e9de4c;
+            --warn: #f2b45a;
+            --warn-soft: #3a2d12;
+            --bad: #ff8a80;
+            --bad-soft: #3d1c1a;
+            color-scheme: dark;
+        }
+    }
+    :root[data-theme='dark'] {
+        --bg: #14170f;
+        --surface: #1c2016;
+        --sunk: #262a17;
+        --fg: #eef0e4;
+        --muted: #a6ab97;
+        --line: #353a28;
+        --green: #7ed98d;
+        --green-soft: #1f3322;
+        --orange: #ff8a57;
+        --orange-soft: #3a2216;
+        --yellow: #e9de4c;
+        --warn: #f2b45a;
+        --warn-soft: #3a2d12;
+        --bad: #ff8a80;
+        --bad-soft: #3d1c1a;
+        color-scheme: dark;
+    }
+    * {
+        box-sizing: border-box;
+    }
+    body {
+        background: var(--bg);
+        color: var(--fg);
+        font: 16px/1.6 var(--font-body);
+        padding-left: max(16px, env(safe-area-inset-left, 0px));
+        padding-right: max(16px, env(safe-area-inset-right, 0px));
+        padding-block: 0 4rem;
+    }
+    .top {
+        border-top: 6px solid var(--green);
+        margin-inline: calc(-1*max(16px, env(safe-area-inset-left, 0px)));
+    }
+    .wrap {
+        max-width: 1120px;
+        margin: 0 auto;
+        display: grid;
+        grid-template-columns: 220px minmax(0, 1fr);
+        gap: 48px;
+    }
+    @media (max-width: 900px) {
+        .wrap {
+            grid-template-columns: minmax(0, 1fr);
+        }
+        nav.toc {
+            display: none;
+        }
+    }
+    nav.toc {
+        position: sticky;
+        top: max(16px, env(safe-area-inset-top, 0px));
+        align-self: start;
+        padding-top: 40px;
+        font-size: 14px;
+    }
+    nav.toc a {
+        display: block;
+        color: var(--muted);
+        text-decoration: none;
+        padding: 4px 0;
+    }
+    nav.toc a:hover,
+    nav.toc a:focus-visible {
+        color: var(--orange);
+    }
+    main {
+        min-width: 0;
+        padding-top: 32px;
+    }
+    header.hero {
+        display: grid;
+        gap: 12px;
+        padding-bottom: 28px;
+        border-bottom: 1px solid var(--line);
+        margin-bottom: 8px;
+    }
+    .eyebrow {
+        font-size: 12px;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--green);
+        font-weight: 800;
+    }
+    h1 {
+        font: 900 clamp(30px, 5vw, 44px)/1.1 var(--font-display);
+        margin: 0;
+        text-wrap: balance;
+    }
+    h2 {
+        font: 800 26px/1.2 var(--font-display);
+        margin: 56px 0 12px;
+        text-wrap: balance;
+        scroll-margin-top: 16px;
+    }
+    h3 {
+        font: 800 18px/1.3 var(--font-display);
+        margin: 28px 0 8px;
+    }
+    p,
+    li {
+        max-width: 72ch;
+    }
+    p {
+        margin: 0 0 12px;
+    }
+    ul,
+    ol {
+        padding-left: 1.2em;
+        margin: 0 0 12px;
+    }
+    li {
+        margin: 4px 0;
+    }
+    .lede {
+        font-size: 18px;
+        color: var(--muted);
+    }
+    a {
+        color: var(--orange);
+    }
+    code {
+        font: 13px var(--font-mono);
+        background: var(--sunk);
+        padding: 1px 5px;
+        border-radius: 4px;
+    }
+    pre {
+        font: 13px/1.55 var(--font-mono);
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 14px 16px;
+        overflow-x: auto;
+        margin: 0 0 16px;
+    }
+    pre code {
+        background: none;
+        padding: 0;
+    }
+    .verdict {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+        gap: 14px;
+        margin: 20px 0 8px;
+    }
+    .verdict div {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 16px 18px;
+        display: grid;
+        gap: 6px;
+        align-content: start;
+    }
+    .verdict b {
+        font: 800 13px var(--font-display);
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--muted);
+    }
+    .verdict span {
+        font: 800 19px/1.3 var(--font-display);
+    }
+    .verdict small {
+        color: var(--muted);
+        font-size: 14px;
+    }
+    .tbl {
+        overflow-x: auto;
+        margin: 8px 0 18px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: var(--surface);
+    }
+    table {
+        border-collapse: collapse;
+        width: 100%;
+        font-size: 14.5px;
+        min-width: 620px;
+    }
+    th,
+    td {
+        text-align: left;
+        padding: 10px 14px;
+        border-bottom: 1px solid var(--line);
+        vertical-align: top;
+    }
+    th {
+        font-size: 12px;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--muted);
+        background: var(--sunk);
+        font-weight: 800;
+    }
+    tr:last-child td {
+        border-bottom: 0;
+    }
+    td.num {
+        font-variant-numeric: tabular-nums;
+    }
+    .pill {
+        display: inline-block;
+        font-size: 12px;
+        font-weight: 800;
+        border-radius: 999px;
+        padding: 2px 10px;
+        white-space: nowrap;
+    }
+    .yes {
+        background: var(--green-soft);
+        color: var(--green);
+    }
+    .part {
+        background: var(--warn-soft);
+        color: var(--warn);
+    }
+    .no {
+        background: var(--bad-soft);
+        color: var(--bad);
+    }
+    .new {
+        background: var(--orange-soft);
+        color: var(--orange);
+    }
+    .note {
+        border-left: 4px solid var(--orange);
+        background: var(--surface);
+        padding: 12px 16px;
+        border-radius: 0 10px 10px 0;
+        margin: 14px 0;
+    }
+    .cols {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+        gap: 18px;
+    }
+    .cols > div {
+        min-width: 0;
+    }
+    .phase {
+        display: grid;
+        grid-template-columns: 44px minmax(0, 1fr);
+        gap: 14px;
+        padding: 12px 0;
+        border-bottom: 1px solid var(--line);
+    }
+    .phase .n {
+        font: 900 22px var(--font-display);
+        color: var(--green);
+    }
+    .phase h3 {
+        margin: 0 0 4px;
+    }
+    .phase p {
+        margin: 0;
+        color: var(--muted);
+    }
+    pre.mermaid {
+        background: var(--surface);
+        text-align: center;
+    }
+    .src li {
+        font-size: 14px;
+    }
+    :focus-visible {
+        outline: 3px solid var(--orange);
+        outline-offset: 2px;
+    }
+</style>
+
+<div class="top"></div>
+<div class="wrap">
+    <nav class="toc" aria-label="Contents">
+        <a href="#decision">Decision</a>
+        <a href="#feasibility">Feasibility check</a>
+        <a href="#name">Name ideas</a>
+        <a href="#slow">Why it's slow today</a>
+        <a href="#stack">Stack</a>
+        <a href="#mssql">SQL Server or PostgreSQL</a>
+        <a href="#multistore">Multi-store database</a>
+        <a href="#competitors">Competitors</a>
+        <a href="#scope">Feature scope</a>
+        <a href="#offline">Offline billing</a>
+        <a href="#hosting">Hosting</a>
+        <a href="#roadmap">Roadmap</a>
+        <a href="#decide">Your decisions</a>
+        <a href="#sources">Sources</a>
+    </nav>
+
+    <main>
+        <header class="hero">
+            <div class="eyebrow">Solution blueprint · 29 Nov 2026</div>
+            <h1>Kallaa Billing: one database, many stores, faster billing</h1>
+            <p class="lede">
+                A complete, feasibility-checked plan for AIO Invoicing, a
+                multi-store POS and stock system for Indian shops. It uses
+                HSBill as the reference, keeps all of its logic, adds what
+                competing products offer, and fixes the slowness.
+            </p>
+        </header>
+
+        <section id="decision">
+            <h2>Decision</h2>
+            <div class="verdict">
+                <div>
+                    <b>App</b><span>Laravel 13 + Inertia + Vue 3</span
+                    ><small
+                        >Your team already knows Laravel, and Vue handles the
+                        fast billing screens.</small
+                    >
+                </div>
+                <div>
+                    <b>Database</b><span>PostgreSQL</span
+                    ><small
+                        >Decided. Free, has row-level security, and runs on the
+                        Hostinger VPS.</small
+                    >
+                </div>
+                <div>
+                    <b>Multi-store</b
+                    ><span
+                        >Shared DB, <code>account_id</code> +
+                        <code>store_id</code></span
+                    ><small
+                        >Separate login per store. Owners of several stores also
+                        get a combined view.</small
+                    >
+                </div>
+                <div>
+                    <b>Hosting</b><span>Hostinger KVM 1, Mumbai</span
+                    ><small
+                        >Cheapest plan that runs everything: ₹599/month on a
+                        24-month term, renewing at ₹999/month.</small
+                    >
+                </div>
+            </div>
+        </section>
+
+        <section id="feasibility">
+            <h2>Feasibility check</h2>
+            <p>
+                <strong
+                    >Verdict: feasible on Hostinger KVM 1, with the conditions
+                    below built into the plan.</strong
+                >
+                Each line was checked against current documentation or the
+                installed Laravel 13 code.
+            </p>
+            <div class="tbl">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Part of the plan</th>
+                            <th>Result</th>
+                            <th>What it takes</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>Laravel 13 on Hostinger VPS</td>
+                            <td><span class="pill yes">Works</span></td>
+                            <td>
+                                Laravel 13 needs PHP 8.3 or newer. CloudPanel
+                                supports PHP 8.4 and has a ready Laravel site
+                                template.
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>PostgreSQL next to CloudPanel</td>
+                            <td>
+                                <span class="pill part"
+                                    >Works, with a step</span
+                                >
+                            </td>
+                            <td>
+                                CloudPanel's own database screens are built for
+                                MySQL/MariaDB. PostgreSQL 17 is installed
+                                alongside it with apt and managed from the
+                                command line. CloudPanel still handles sites,
+                                PHP, SSL and cron.
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>Fits in 4 GB RAM</td>
+                            <td><span class="pill yes">Works</span></td>
+                            <td>
+                                Postgres, Redis, PHP-FPM and one queue worker
+                                fit with tuned settings. Front-end assets are
+                                built on your computer or in GitHub Actions, not
+                                on the server, so deploys don't run out of
+                                memory.
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>UUIDv7 record IDs</td>
+                            <td><span class="pill yes">Works</span></td>
+                            <td>
+                                Laravel 13's <code>HasUuids</code> already
+                                creates v7 (time-ordered) UUIDs. I confirmed
+                                this in the installed framework code.
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>Row-level security per account and store</td>
+                            <td>
+                                <span class="pill part"
+                                    >Works, with 3 rules</span
+                                >
+                            </td>
+                            <td>
+                                (1) The app logs in as a database user that
+                                doesn't own the tables, because owners skip the
+                                policies. A separate owner user runs migrations.
+                                (2) Every table uses
+                                <code>FORCE ROW LEVEL SECURITY</code>. (3) The
+                                account and store are set per transaction with
+                                <code>set_config(…, true)</code>, including
+                                inside each queue job, so nothing carries over
+                                between requests.
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>Offline billing with Inertia + Vue</td>
+                            <td>
+                                <span class="pill part"
+                                    >Works, by design choice</span
+                                >
+                            </td>
+                            <td>
+                                Inertia pages need the server. So the billing
+                                screen is a self-contained Vue app with its own
+                                JSON API, cached by the service worker. Reports
+                                and settings stay as normal online pages.
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>Counters on iPhone / iPad</td>
+                            <td><span class="pill part">Limited</span></td>
+                            <td>
+                                Safari can clear an installed web app's offline
+                                data after about 7 days without use. Use Android
+                                tablets or Windows PCs with Chrome for counters.
+                                iPhones are fine for owners checking reports.
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>Barcode scanners</td>
+                            <td><span class="pill yes">Works</span></td>
+                            <td>
+                                USB and Bluetooth scanners type like a keyboard.
+                                The billing screen listens for them directly.
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>Weighing-scale barcodes</td>
+                            <td><span class="pill yes">Works</span></td>
+                            <td>
+                                Scale labels (EAN-13 starting with 2) are
+                                decoded in the browser into item, weight or
+                                price. A live scale reading over a cable needs
+                                Chrome on desktop, so treat it as optional.
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>Thermal receipt printing</td>
+                            <td>
+                                <span class="pill part"
+                                    >Works, with a setting</span
+                                >
+                            </td>
+                            <td>
+                                Browsers show a print dialog for every bill.
+                                Counter PCs run Chrome with kiosk printing
+                                switched on, so bills print instantly with no
+                                dialog.
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>WhatsApp bills</td>
+                            <td><span class="pill yes">Works (free)</span></td>
+                            <td>
+                                A "Share on WhatsApp" button opens WhatsApp with
+                                the bill link filled in. Sending automatically
+                                without a tap needs the paid WhatsApp Business
+                                API, so that's left for later.
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>GST e-invoice</td>
+                            <td>
+                                <span class="pill part"
+                                    >Works, needs an account</span
+                                >
+                            </td>
+                            <td>
+                                A GST Suvidha Provider account (sandbox, then
+                                live) is required. GSPs usually charge per IRN
+                                or per plan, so budget for it.
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>Login codes and password reset</td>
+                            <td><span class="pill yes">Works</span></td>
+                            <td>
+                                Email codes through a free-tier email-sending
+                                service. SMS codes cost money per message, so
+                                they stay optional.
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>Device limit</td>
+                            <td><span class="pill yes">Works</span></td>
+                            <td>
+                                A new counter must be approved by the store
+                                manager before it can bill. Clearing browser
+                                data just makes it ask for approval again, so
+                                the limit can't be bypassed.
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <h3>Running cost</h3>
+            <div class="tbl">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Item</th>
+                            <th>Cost</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>Hostinger KVM 1 (24-month term)</td>
+                            <td class="num">
+                                ₹599/month (≈ ₹14,376 upfront), ≈ ₹999/month
+                                after renewal
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>
+                                CloudPanel, SSL (Let's Encrypt), off-site
+                                backups, email codes
+                            </td>
+                            <td class="num">₹0 on free tiers</td>
+                        </tr>
+                        <tr>
+                            <td>Domain name</td>
+                            <td class="num">Yearly fee, depends on the name</td>
+                        </tr>
+                        <tr>
+                            <td>GST e-invoice (GSP)</td>
+                            <td class="num">
+                                Per-IRN or plan fee, only for stores that use it
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section id="name">
+            <h2>Name ideas</h2>
+            <p>
+                "AIO Invoicing" works, but it undersells the product: it does
+                billing, stock, cash and reports, not only invoices. It's also
+                generic, which makes it hard to find online. Here are some
+                options. I ran a quick web search on each and found no billing
+                product using it. A proper trademark search (IP India) and a
+                domain check are still needed.
+            </p>
+            <div class="tbl">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Name</th>
+                            <th>Meaning</th>
+                            <th>Why it works</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>
+                                <strong>Kallaa</strong>
+                                <span class="pill yes">Chosen</span>
+                            </td>
+                            <td>கல்லா, the shop's cash counter or till</td>
+                            <td>
+                                Every Tamil shopkeeper already uses this word
+                                for exactly where the app lives. Short, easy to
+                                say, and works in English too. Example: "Kallaa:
+                                billing, stock and accounts".
+                            </td>
+                        </tr>
+                        <tr>
+                            <td><strong>Thulam</strong></td>
+                            <td>துலாம், a weighing balance</td>
+                            <td>
+                                Points to weighing and loose items, and to fair,
+                                balanced accounts.
+                            </td>
+                        </tr>
+                        <tr>
+                            <td><strong>Nirai</strong></td>
+                            <td>நிறை, weight; also "full"</td>
+                            <td>
+                                Soft and memorable. Hints at a full shop and
+                                accurate weights.
+                            </td>
+                        </tr>
+                        <tr>
+                            <td><strong>Tillwise</strong></td>
+                            <td>English: smart till</td>
+                            <td>For a pan-India or English-first brand.</td>
+                        </tr>
+                        <tr>
+                            <td><strong>AIO Invoicing</strong></td>
+                            <td>All-in-one invoicing</td>
+                            <td>
+                                Clear, but generic and narrower than the
+                                product.
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <p>
+                Already used by other billing apps, so avoid: Vanigam, Kadai
+                Book, Saraku / Sarakku, Kanakku.
+            </p>
+            <h3>Chosen direction: Kallaa, always with a plain descriptor</h3>
+            <p>
+                Not everyone will know the word, so the name never appears
+                alone:
+            </p>
+            <ul>
+                <li>
+                    <strong>Product name:</strong>
+                    <strong>Kallaa Billing</strong>, with the tagline
+                    <em>Billing · Stock · Accounts</em>. The descriptor says
+                    what it does; Kallaa makes it memorable.
+                </li>
+                <li>
+                    <strong>Logo:</strong> "Kallaa" in Latin letters with கல்லா
+                    underneath, so Tamil users recognise it at once and others
+                    read the English.
+                </li>
+                <li>
+                    <strong>Wider reach:</strong> in Hindi and Urdu shop talk,
+                    <em>galla</em> (गल्ला) means the same cash box, so the idea
+                    also lands outside Tamil Nadu.
+                </li>
+                <li>
+                    <strong>Login and home screens</strong> say "Kallaa
+                    Billing", never just "Kallaa".
+                </li>
+            </ul>
+            <div class="tbl">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Domain</th>
+                            <th>Status on 29 Nov 2026</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>kallaa.in</strong></td>
+                            <td>
+                                <span class="pill yes">Available</span> Best fit
+                                for an Indian product.
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>kallaa.co.in</td>
+                            <td><span class="pill yes">Available</span></td>
+                        </tr>
+                        <tr>
+                            <td>
+                                kallaabilling.com, getkallaa.com, usekallaa.com,
+                                kallaapos.com
+                            </td>
+                            <td><span class="pill yes">Available</span></td>
+                        </tr>
+                        <tr>
+                            <td>kallaa.com</td>
+                            <td><span class="pill no">Taken</span></td>
+                        </tr>
+                        <tr>
+                            <td>kallaa.app</td>
+                            <td>
+                                <span class="pill part">Unclear</span> The
+                                registry didn't answer.
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <p>
+                Domains go fast, so register <strong>kallaa.in</strong> (and
+                kallaabilling.com as a backup) soon. Run a trademark search on
+                IP India for "Kallaa" in class 9 (software) and class 42
+                (software services) before printing anything.
+            </p>
+        </section>
+
+        <section id="slow">
+            <h2>Why the current system is slow</h2>
+            <p>
+                sivatask.free.nf runs on free shared hosting. The
+                <code>__test</code> cookie it sets comes from that host's
+                anti-bot check, which makes every new visitor run a JavaScript
+                challenge first. The host also caps CPU, memory and connections
+                for each account. When I studied the site, fetching three pages
+                one after another took over 45 seconds.
+            </p>
+            <p>
+                The framework isn't the bottleneck. Laravel or Next.js on that
+                host would be just as slow. The fix is real hosting plus a few
+                app-level changes: cached master data, background jobs for
+                reports, and indexes that start with <code>account_id</code>.
+            </p>
+        </section>
+
+        <section id="stack">
+            <h2>Recommended stack</h2>
+            <div class="tbl">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Layer</th>
+                            <th>Choice</th>
+                            <th>Why it fits HSBill</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>Backend</td>
+                            <td>Laravel 13 (PHP 8.4+)</td>
+                            <td>
+                                Same framework as today, so your team's existing
+                                code knowledge carries over. Built-in queues,
+                                scheduler, policies and validation.
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>Front end</td>
+                            <td>Inertia.js + Vue 3 + TypeScript</td>
+                            <td>
+                                Laravel routing and auth together with a Vue
+                                screen experience, without a separate API
+                                project. The billing screen becomes a responsive
+                                app.
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>UI kit</td>
+                            <td>Tailwind CSS 4 + shadcn-vue (Reka UI)</td>
+                            <td>
+                                Accessible comboboxes, dialogs, a command
+                                palette and data tables, themed in HSBill's
+                                yellow, green and orange.
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>State / offline</td>
+                            <td>Pinia + Dexie (IndexedDB) + vite-plugin-pwa</td>
+                            <td>
+                                The billing screen keeps working with no
+                                internet and syncs when the connection returns.
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>Database</td>
+                            <td>
+                                PostgreSQL 17
+                                <span class="pill yes">Decided</span>
+                            </td>
+                            <td>
+                                Exact numeric types for money and quantities,
+                                row-level security for store isolation, and fast
+                                report queries. The comparison with SQL Server
+                                is kept below for reference.
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>Cache / queues</td>
+                            <td>Redis + Laravel Horizon</td>
+                            <td>
+                                Cached master data, report exports and the sync
+                                queue all run in the background.
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>Auth</td>
+                            <td>
+                                Laravel session auth + Sanctum device tokens
+                            </td>
+                            <td>
+                                Staff log in with a passcode and admins with a
+                                password. Each registered device gets its own
+                                token, which also enforces the device limit.
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>Exports / print</td>
+                            <td>Laravel Excel, DomPDF, thermal print CSS</td>
+                            <td>
+                                xlsx and PDF reports, A4 invoices and 58/80 mm
+                                receipts.
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>Tests</td>
+                            <td>Pest + Playwright</td>
+                            <td>
+                                Unit tests for stock and money calculations,
+                                plus end-to-end billing flows and cross-store
+                                data-leak tests.
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section id="mssql">
+            <h2>SQL Server or PostgreSQL</h2>
+            <p>
+                You asked whether SQL Server fits.
+                <strong>It does, technically.</strong> Laravel has a built-in
+                SQL Server driver, and Microsoft's PHP drivers 5.13 support PHP
+                8.3 to 8.5 on Linux with ODBC Driver 18. SQL Server also has
+                row-level security, which suits a multi-store database. The real
+                constraints are hosting and cost:
+            </p>
+            <div class="tbl">
+                <table>
+                    <thead>
+                        <tr>
+                            <th></th>
+                            <th>PostgreSQL</th>
+                            <th>SQL Server</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>Licence</td>
+                            <td><span class="pill yes">Free</span></td>
+                            <td>
+                                <span class="pill part">Express is free</span>
+                                but limited to 10 GB per database and a small
+                                amount of memory. Standard and Azure SQL are
+                                paid.
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>Shared hosting (Hostinger etc.)</td>
+                            <td>
+                                <span class="pill yes">Widely offered</span>
+                            </td>
+                            <td>
+                                <span class="pill no">Not supported</span>
+                                Hostinger says the <code>sqlsrv</code> /
+                                <code>pdo_sqlsrv</code> extensions fail on
+                                shared plans and its Linux servers can't run SQL
+                                Server.
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>VPS / cloud</td>
+                            <td><span class="pill yes">Any provider</span></td>
+                            <td>
+                                <span class="pill yes">Works</span> once you
+                                install the ODBC driver and the PHP extensions,
+                                or use Azure SQL in Central India.
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>Row-level security</td>
+                            <td>
+                                <span class="pill yes">Yes</span>
+                                <code>CREATE POLICY</code> with a session
+                                setting
+                            </td>
+                            <td>
+                                <span class="pill yes">Yes</span>
+                                <code>CREATE SECURITY POLICY</code> with
+                                <code>SESSION_CONTEXT</code>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>Laravel community and packages</td>
+                            <td><span class="pill yes">First-class</span></td>
+                            <td>
+                                <span class="pill part">Supported</span> Fewer
+                                examples, and some packages assume MySQL or
+                                Postgres.
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>Choose it when</td>
+                            <td>
+                                You want the lowest cost and the most hosting
+                                choice
+                            </td>
+                            <td>
+                                You already pay for SQL Server or Azure, your
+                                team runs it, or you need Microsoft BI tools
+                                such as Power BI on the same server.
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="note">
+                <strong>Recommendation:</strong> PostgreSQL, unless you already
+                have SQL Server licences or a Microsoft-only IT policy. If you
+                choose SQL Server, everything else in this plan stays the same.
+                Only the row-security setup and the hosting choice change.
+            </div>
+        </section>
+
+        <section id="multistore">
+            <h2>Multi-store database design</h2>
+            <p>
+                Your idea of an account id on every table is the right base.
+                Five additions make it safe and ready for chains of stores:
+            </p>
+
+            <pre class="mermaid">
+flowchart TD
+  P[Platform admin] --> A[Account<br/>the paying business, e.g. SK Group]
+  A --> L[Licence<br/>plan, expiry, max devices]
+  A --> U[Users<br/>roles per store]
+  A --> C[Shared catalogue<br/>products, categories, brands, units,<br/>customers, suppliers]
+  A --> S1[Store: SK Supermarket]
+  A --> S2[Store: SK Fresh, Anna Nagar]
+  S1 --> D1[Counters / devices]
+  S1 --> T1[Sales, purchases, stock,<br/>expenses, day closing]
+  S2 --> T2[Sales, purchases, stock,<br/>expenses, day closing]
+  S1 <-.stock transfer.-> S2
+</pre>
+
+            <h3>1. Two levels: account and store</h3>
+            <ul>
+                <li>
+                    <strong>Account-level tables</strong> carry
+                    <code>account_id</code>: products, categories, brands,
+                    units, customers, suppliers, payment methods and expense
+                    categories. A chain then shares one catalogue and one
+                    customer list.
+                </li>
+                <li>
+                    <strong>Store-level tables</strong> carry
+                    <code>account_id</code> and <code>store_id</code>: sales,
+                    purchases, payments, receipts, expenses, stock movements,
+                    stock balances, day closings and counters.
+                </li>
+                <li>
+                    <strong>Per-store overrides</strong> live in
+                    <code>store_products</code> (store_id, product_id, selling
+                    price, minimum stock, active). This gives central pricing
+                    that one outlet can change, as GoFrugal offers.
+                </li>
+            </ul>
+
+            <h3>2. UUIDv7 primary keys</h3>
+            <p>
+                Every row gets a time-ordered UUID instead of an auto-increment
+                number. An offline counter can create a sale without asking the
+                server for an id, two counters can never collide, and the ids
+                don't reveal how many bills a shop has made. The bill number
+                customers see stays a separate, readable series.
+            </p>
+
+            <h3>3. The database itself blocks cross-store mistakes</h3>
+            <ul>
+                <li>
+                    Every unique rule includes the account, for example
+                    <code>UNIQUE (account_id, code)</code>, so two shops can
+                    both have a product <code>P-001</code>.
+                </li>
+                <li>
+                    Composite foreign keys such as
+                    <code
+                        >(account_id, product_id) → products(account_id,
+                        id)</code
+                    >
+                    mean a sale line can never point at another account's
+                    product.
+                </li>
+                <li>
+                    Every index starts with <code>account_id</code> (or
+                    <code>store_id</code>), so one shop's reports never scan
+                    another shop's rows.
+                </li>
+            </ul>
+
+            <h3>4. Three layers of enforcement</h3>
+            <ol>
+                <li>
+                    <strong>App:</strong> a <code>BelongsToAccount</code> trait
+                    adds a global scope on reads and fills
+                    <code>account_id</code> on writes. Validation rules such as
+                    <code>Rule::unique</code> are scoped too, because they skip
+                    Eloquent.
+                </li>
+                <li>
+                    <strong>Database:</strong> row-level security. At the start
+                    of each request the app sets the current account, and the
+                    database hides every other account's rows, even if a
+                    developer forgets the scope.
+                </li>
+                <li>
+                    <strong>Tests:</strong> an automated suite logs in as
+                    Account A, tries to read and write Account B's data through
+                    every route, and fails the build if anything gets through.
+                </li>
+            </ol>
+
+            <div class="cols">
+                <div>
+                    <h3>PostgreSQL row security</h3>
+                    <pre><code>ALTER TABLE sales ENABLE ROW LEVEL SECURITY;
+CREATE POLICY account_isolation ON sales
+  USING (account_id =
+    current_setting('app.account_id')::uuid);
+
+-- per request, inside the transaction
+SET LOCAL app.account_id = '0192…';</code></pre>
+                </div>
+                <div>
+                    <h3>SQL Server row security</h3>
+                    <pre><code>CREATE FUNCTION sec.fn_account(@account_id uniqueidentifier)
+RETURNS TABLE WITH SCHEMABINDING AS
+RETURN SELECT 1 AS ok WHERE @account_id =
+  CAST(SESSION_CONTEXT(N'account_id') AS uniqueidentifier);
+
+CREATE SECURITY POLICY sec.account_filter
+  ADD FILTER PREDICATE sec.fn_account(account_id) ON dbo.sales,
+  ADD BLOCK  PREDICATE sec.fn_account(account_id) ON dbo.sales
+  WITH (STATE = ON);
+
+EXEC sp_set_session_context N'account_id', @id, @read_only = 1;</code></pre>
+                </div>
+            </div>
+
+            <h3>
+                5. Separate login per store: each store sees only its own data
+            </h3>
+            <p>
+                Every person belongs to exactly one account and has access to a
+                list of stores. After login, the session carries the account and
+                those stores, and every screen, report, export and sync call is
+                limited to them. A store login can never select another store,
+                because other stores don't appear anywhere it can reach.
+            </p>
+            <div class="tbl">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Role</th>
+                            <th>Logs in with</th>
+                            <th>Sees</th>
+                            <th>Can change</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>Cashier</strong></td>
+                            <td>
+                                4-character passcode on a counter registered to
+                                the store
+                            </td>
+                            <td>Own store: billing, own bills, stock lookup</td>
+                            <td>New sales, receipts</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Store manager</strong></td>
+                            <td>
+                                Store code + username + password (or passcode on
+                                the store's counter)
+                            </td>
+                            <td>
+                                Own store only: all transactions, stock, day
+                                closing, reports
+                            </td>
+                            <td>
+                                Purchases, expenses, stock adjustments, day
+                                closing, store prices
+                            </td>
+                        </tr>
+                        <tr>
+                            <td><strong>Owner</strong> (chains only)</td>
+                            <td>
+                                Email or mobile + password, with an OTP option
+                            </td>
+                            <td>
+                                Every store in the account, with a store
+                                switcher and combined reports
+                            </td>
+                            <td>Shared catalogue, users, store settings</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Platform admin</strong> (you)</td>
+                            <td>Separate admin login</td>
+                            <td>
+                                Accounts, stores, licences and devices, not shop
+                                transactions unless support access is turned on
+                            </td>
+                            <td>Licences, device limits, account setup</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <ul>
+                <li>
+                    <strong>Short passcodes stay safe:</strong> a 4-character
+                    passcode only has to be unique within one store. The counter
+                    is registered to its store first, so the passcode is checked
+                    against that store's staff only. Repeated wrong attempts
+                    lock the passcode for a few minutes.
+                </li>
+                <li>
+                    <strong>Independent shops:</strong> if every store is a
+                    separate business, each one is its own account with one
+                    store and nothing is shared. If one owner runs several
+                    stores, they share one account, each store still has its own
+                    logins, and only the owner sees them all together.
+                </li>
+                <li>
+                    <strong>Licence and device limit per store:</strong> each
+                    store has its own expiry date and maximum number of
+                    counters, matching how HSBill works today.
+                </li>
+                <li>
+                    <strong>The database checks the store too:</strong>
+                    store-level tables get a second rule, so even a bug in a
+                    report query can't return another store's rows.
+                </li>
+            </ul>
+            <pre><code>-- PostgreSQL: rows must match the account AND one of the user's stores
+CREATE POLICY store_isolation ON sales
+  USING (account_id = current_setting('app.account_id')::uuid
+     AND store_id = ANY (string_to_array(current_setting('app.store_ids'), ',')::uuid[]));
+
+-- SQL Server: same idea with SESSION_CONTEXT(N'store_ids') checked in the predicate function</code></pre>
+
+            <h3>6. Bill numbers per store and financial year</h3>
+            <p>
+                GST rules require invoice numbers to be consecutive, unique
+                within a financial year, and at most 16 characters. Every
+                counter gets its own series, so numbers look like
+                <code>SK1A/2627/0123</code>: store SK1, counter A, financial
+                year 2026-27, bill 123. A <code>document_sequences</code> row
+                per (store, document type, counter, year) is incremented in one
+                atomic step, so two counters never get the same number, and an
+                offline counter can keep numbering on its own without clashing.
+                The longest possible number (<code>SK1A/2627/999999</code>) is
+                exactly 16 characters. <em>Built and tested in phase 1.</em>
+            </p>
+
+            <h3>Scaling later</h3>
+            <p>
+                Because every row carries <code>account_id</code>, a very large
+                chain can later be moved to its own database without code
+                changes. Shared database for most accounts and a dedicated one
+                for the biggest is the hybrid most SaaS guides recommend.
+            </p>
+        </section>
+
+        <section id="competitors">
+            <h2>What competitors offer</h2>
+            <p>
+                These are the products small and mid-sized Indian shops compare.
+                Most of what is published about them is vendor marketing, so
+                treat this as a feature checklist, not a quality ranking.
+            </p>
+            <div class="tbl">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Feature</th>
+                            <th>HSBill today</th>
+                            <th>Vyapar</th>
+                            <th>GoFrugal</th>
+                            <th>myBillBook</th>
+                            <th>Zoho POS</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>Offline billing and sync</td>
+                            <td><span class="pill part">Partial</span></td>
+                            <td><span class="pill yes">Yes</span></td>
+                            <td><span class="pill yes">Yes</span></td>
+                            <td><span class="pill part">Mobile</span></td>
+                            <td><span class="pill part">Limited</span></td>
+                        </tr>
+                        <tr>
+                            <td>Multi-store, central catalogue</td>
+                            <td><span class="pill no">No</span></td>
+                            <td><span class="pill yes">Yes</span></td>
+                            <td><span class="pill yes">Yes</span></td>
+                            <td><span class="pill part">Basic</span></td>
+                            <td><span class="pill yes">Yes</span></td>
+                        </tr>
+                        <tr>
+                            <td>Stock transfer between stores</td>
+                            <td><span class="pill no">No</span></td>
+                            <td><span class="pill yes">Yes</span></td>
+                            <td><span class="pill yes">Yes</span></td>
+                            <td>—</td>
+                            <td><span class="pill yes">Yes</span></td>
+                        </tr>
+                        <tr>
+                            <td>Weighing scale and loose items</td>
+                            <td><span class="pill part">Decimal qty</span></td>
+                            <td><span class="pill yes">Yes</span></td>
+                            <td><span class="pill yes">Yes</span></td>
+                            <td>—</td>
+                            <td><span class="pill part">—</span></td>
+                        </tr>
+                        <tr>
+                            <td>Batch and expiry tracking</td>
+                            <td><span class="pill no">No</span></td>
+                            <td><span class="pill yes">Yes</span></td>
+                            <td><span class="pill yes">Yes</span></td>
+                            <td><span class="pill yes">Yes</span></td>
+                            <td>—</td>
+                        </tr>
+                        <tr>
+                            <td>GST e-invoice and e-way bill</td>
+                            <td><span class="pill no">No</span></td>
+                            <td><span class="pill yes">Yes</span></td>
+                            <td><span class="pill yes">Yes</span></td>
+                            <td><span class="pill yes">Yes</span></td>
+                            <td><span class="pill yes">Yes</span></td>
+                        </tr>
+                        <tr>
+                            <td>Auto purchase order at reorder level</td>
+                            <td><span class="pill no">No</span></td>
+                            <td><span class="pill yes">Yes</span></td>
+                            <td><span class="pill yes">Yes</span></td>
+                            <td>—</td>
+                            <td>—</td>
+                        </tr>
+                        <tr>
+                            <td>Loyalty and schemes</td>
+                            <td><span class="pill no">No</span></td>
+                            <td><span class="pill part">Basic</span></td>
+                            <td><span class="pill yes">Yes</span></td>
+                            <td>—</td>
+                            <td><span class="pill yes">Yes</span></td>
+                        </tr>
+                        <tr>
+                            <td>Processing / yield (raw to finished)</td>
+                            <td><span class="pill yes">Yes</span></td>
+                            <td>—</td>
+                            <td><span class="pill part">—</span></td>
+                            <td>—</td>
+                            <td>—</td>
+                        </tr>
+                        <tr>
+                            <td>Tamil labels</td>
+                            <td><span class="pill yes">Yes</span></td>
+                            <td><span class="pill part">—</span></td>
+                            <td>—</td>
+                            <td><span class="pill part">—</span></td>
+                            <td>—</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <p>
+                “—” means I didn't find a clear claim either way. HSBill's
+                processing/yield module and Tamil-first screens are genuine
+                advantages. Keep them and close the gaps above.
+            </p>
+        </section>
+
+        <section id="scope">
+            <h2>Feature scope</h2>
+            <div class="cols">
+                <div>
+                    <h3>
+                        <span class="pill yes">Keep</span> All current HSBill
+                        logic
+                    </h3>
+                    <ul>
+                        <li>
+                            Masters: categories with parents, brands, system and
+                            shop units, products with Tamil name, image, tax,
+                            HSN, MRP, two units, highlight flag, negative-stock
+                            switch
+                        </li>
+                        <li>Simple POS, Quick Bill and Expert Billing</li>
+                        <li>
+                            Sales list, Receive on unpaid bills, payments,
+                            receipts
+                        </li>
+                        <li>
+                            Purchases with Draft/Posted and weighted average
+                            cost
+                        </li>
+                        <li>
+                            Expenses and day closing with expected vs counted
+                            cash
+                        </li>
+                        <li>
+                            Stock balance, movements, low stock, opening stock,
+                            adjustments, wastage with reasons, processing/yield,
+                            valuation
+                        </li>
+                        <li>13 reports and the dashboard</li>
+                        <li>Licence expiry and device limit, admin panel</li>
+                    </ul>
+                </div>
+                <div>
+                    <h3>
+                        <span class="pill new">Add</span> To match competitors
+                    </h3>
+                    <ul>
+                        <li>
+                            Multiple stores, store switcher, consolidated
+                            reports
+                        </li>
+                        <li>
+                            Stock transfer between stores (out, in transit,
+                            received)
+                        </li>
+                        <li>
+                            Weighing-scale barcodes (price or weight inside the
+                            barcode) and label printing
+                        </li>
+                        <li>
+                            Batch and expiry with first-expiry-first-out picking
+                            and expiry alerts
+                        </li>
+                        <li>Reorder level with suggested purchase orders</li>
+                        <li>UPI QR on the bill, split payments</li>
+                        <li>
+                            Customer loyalty points and simple schemes (buy X
+                            get Y, % off)
+                        </li>
+                        <li>
+                            Bill via WhatsApp link, GST returns export, Tally
+                            export
+                        </li>
+                        <li>
+                            GST e-invoice (IRN + signed QR) for B2B bills,
+                            switched on per store, through a GSP partner.
+                            Required by law only for businesses whose annual
+                            turnover exceeds ₹5 crore; retail (B2C) bills are
+                            generally outside it.
+                        </li>
+                    </ul>
+                </div>
+                <div>
+                    <h3>
+                        <span class="pill part">Easier</span> Usability fixes
+                    </h3>
+                    <ul>
+                        <li>
+                            One billing screen with Simple, Quick and Expert
+                            modes sharing one cart
+                        </li>
+                        <li>
+                            Keyboard shortcuts (F2 search, F9 pay) and
+                            barcode-first entry
+                        </li>
+                        <li>
+                            Ctrl+K search to reach any page, product or customer
+                        </li>
+                        <li>
+                            Name search instead of the raw Customer ID /
+                            Supplier ID boxes
+                        </li>
+                        <li>
+                            Create a category or unit from inside the product
+                            form
+                        </li>
+                        <li>
+                            A clear device-limit screen instead of a silent
+                            redirect
+                        </li>
+                        <li>
+                            Cancel with reversal instead of Delete on posted
+                            bills
+                        </li>
+                        <li>
+                            English / Tamil switch instead of both languages on
+                            every label
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </section>
+
+        <section id="offline">
+            <h2>Offline billing</h2>
+            <ol>
+                <li>
+                    <strong>Startup:</strong> each counter downloads its store's
+                    catalogue, prices, customers and payment methods into
+                    IndexedDB. After that it fetches only rows changed since its
+                    last sync, using <code>updated_at</code> cursors.
+                </li>
+                <li>
+                    <strong>Billing:</strong> sales are written locally first
+                    with a UUIDv7 id and an offline bill number, then added to a
+                    send queue.
+                </li>
+                <li>
+                    <strong>Sync:</strong> the queue posts to
+                    <code>/api/sync</code> with the device token. The server
+                    accepts each record once, because the id doubles as a
+                    duplicate check. It then posts stock and payments, and
+                    returns the final state.
+                </li>
+                <li>
+                    <strong>Conflicts:</strong> the server is the authority for
+                    stock and prices. If an offline sale used an old price or
+                    drove stock negative, the bill is kept and flagged on the
+                    Pending Sync screen for the manager.
+                </li>
+                <li>
+                    <strong>Limits:</strong> offline login lasts 7 days, the
+                    same as today. Day closing and purchase posting need a
+                    connection.
+                </li>
+            </ol>
+        </section>
+
+        <section id="hosting">
+            <h2>Hosting</h2>
+            <div class="tbl">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Option</th>
+                            <th>What you run</th>
+                            <th>Good for</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>
+                                <strong>Hostinger KVM 1, India (Mumbai)</strong>
+                                <span class="pill yes">Decided</span>
+                            </td>
+                            <td>
+                                1 vCPU, 4 GB RAM, 50 GB NVMe. ₹599/month on a
+                                24-month prepaid term (about ₹14,376 upfront),
+                                renewing at about ₹999/month. One server runs
+                                everything: Ubuntu 24.04 with the free
+                                CloudPanel template, Nginx + PHP-FPM,
+                                PostgreSQL, Redis and one queue worker. No paid
+                                server-management service.
+                            </td>
+                            <td>
+                                Lowest cost that still runs PostgreSQL and
+                                background jobs. Move up to KVM 2 only when the
+                                CPU stays busy at peak hours. Choose India when
+                                ordering, because the location can't be changed
+                                later.
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>Backups (free)</td>
+                            <td>
+                                A nightly <code>pg_dump</code> plus uploaded
+                                images, compressed and copied to a free
+                                object-storage tier (Cloudflare R2 or Backblaze
+                                B2), keeping 14 days
+                            </td>
+                            <td>
+                                Costs nothing at this size, and keeps a copy off
+                                the server.
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>Cheaper, but rejected</td>
+                            <td>Hostinger Web or Cloud hosting</td>
+                            <td>
+                                No PostgreSQL, Redis or background workers.
+                                These are the limits that make today's HSBill
+                                slow.
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>Free, but rejected</td>
+                            <td>Oracle Cloud Always Free</td>
+                            <td>
+                                The free ARM allowance was halved in 2026, and
+                                Oracle can reclaim instances it considers idle.
+                                Too risky for shops' billing data.
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <h3>Keeping one small server fast</h3>
+            <ul>
+                <li>
+                    Billing runs from the browser's local copy of the catalogue,
+                    so a sale doesn't wait on the server. That's the biggest
+                    load saving.
+                </li>
+                <li>
+                    Settings tuned for 4 GB RAM: PostgreSQL about 1 GB shared
+                    buffers, Redis capped at 256 MB, a small pool of PHP
+                    workers, and OPcache turned on.
+                </li>
+                <li>
+                    Heavy reports and exports run as background jobs, and
+                    dashboard figures are cached for a minute.
+                </li>
+                <li>
+                    Static files and images are compressed and cached by the
+                    browser. Cloudflare's free plan can sit in front of the
+                    server as a CDN.
+                </li>
+            </ul>
+            <div class="tbl" hidden>
+                <table>
+                    <tbody></tbody>
+                </table>
+            </div>
+            <p>
+                Performance basics on any host: cache master data per account in
+                Redis, index on <code>(account_id, store_id, date)</code>, build
+                heavy reports in a background job, and keep the billing screen
+                local-first so the counter never waits on the network.
+            </p>
+        </section>
+
+        <section id="roadmap">
+            <h2>Roadmap</h2>
+            <div class="phase">
+                <div class="n">1</div>
+                <div>
+                    <h3>Foundation</h3>
+                    <p>
+                        Laravel 13 + Inertia/Vue setup, database schema with
+                        accounts, stores, UUIDv7 keys and row security, app
+                        shell, English/Tamil, demo data, data-leak test suite.
+                    </p>
+                </div>
+            </div>
+            <div class="phase">
+                <div class="n">2</div>
+                <div>
+                    <h3>Accounts, users and licensing</h3>
+                    <p>
+                        Separate login per store (passcode on registered
+                        counters, manager and owner logins, admin login), roles,
+                        store-level data isolation with tests, device
+                        registration and limits, licence expiry per store.
+                    </p>
+                </div>
+            </div>
+            <div class="phase">
+                <div class="n">3</div>
+                <div>
+                    <h3>Masters</h3>
+                    <p>
+                        Shared catalogue, store overrides, units, bulk upload,
+                        bulk edit, price change.
+                    </p>
+                </div>
+            </div>
+            <div class="phase">
+                <div class="n">4</div>
+                <div>
+                    <h3>Purchases and stock core</h3>
+                    <p>
+                        Stock ledger per store, opening stock, purchases with
+                        average cost, batch/expiry.
+                    </p>
+                </div>
+            </div>
+            <div class="phase">
+                <div class="n">5</div>
+                <div>
+                    <h3>Billing</h3>
+                    <p>
+                        The three-mode billing screen, weighing-scale barcodes,
+                        split and UPI payments, Receive, receipts, thermal
+                        print, WhatsApp share.
+                    </p>
+                </div>
+            </div>
+            <div class="phase">
+                <div class="n">6</div>
+                <div>
+                    <h3>Cash and stock operations</h3>
+                    <p>
+                        Expenses, day closing, adjustments, wastage,
+                        processing/yield, transfers between stores, reorder
+                        suggestions.
+                    </p>
+                </div>
+            </div>
+            <div class="phase">
+                <div class="n">7</div>
+                <div>
+                    <h3>Dashboard and reports</h3>
+                    <p>
+                        The 13 HSBill reports plus consolidated multi-store
+                        versions, with xlsx and PDF export.
+                    </p>
+                </div>
+            </div>
+            <div class="phase">
+                <div class="n">8</div>
+                <div>
+                    <h3>Admin panel</h3>
+                    <p>Accounts, stores, licences, devices, usage overview.</p>
+                </div>
+            </div>
+            <div class="phase">
+                <div class="n">9</div>
+                <div>
+                    <h3>Offline PWA</h3>
+                    <p>
+                        Installable app, local catalogue, send queue, Pending
+                        Sync screen with conflict review.
+                    </p>
+                </div>
+            </div>
+            <div class="phase">
+                <div class="n">10</div>
+                <div>
+                    <h3>GST e-invoice</h3>
+                    <p>
+                        B2B invoice upload to the IRP through a GSP, IRN and
+                        signed QR printed on the bill, cancellation within the
+                        allowed window, tested on the GSP sandbox first.
+                    </p>
+                </div>
+            </div>
+            <div class="phase">
+                <div class="n">11</div>
+                <div>
+                    <h3>Launch</h3>
+                    <p>
+                        Hostinger VPS in Mumbai, backups, monitoring. Stores
+                        start fresh, with no data migration from the current
+                        HSBill. Later: loyalty and Tally export.
+                    </p>
+                </div>
+            </div>
+        </section>
+
+        <section id="decide">
+            <h2>Decisions</h2>
+            <div class="tbl">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Question</th>
+                            <th>Decision</th>
+                            <th>What it means for the build</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>Database</td>
+                            <td><span class="pill yes">PostgreSQL</span></td>
+                            <td>
+                                Row-level security policies on every account and
+                                store table.
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>Store ownership</td>
+                            <td><span class="pill yes">Both</span></td>
+                            <td>
+                                Independent shops are one account with one
+                                store. Owners of several stores get one account,
+                                a store switcher and combined reports. Each
+                                store keeps its own logins.
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>Hosting</td>
+                            <td>
+                                <span class="pill yes">Hostinger KVM 1</span>
+                            </td>
+                            <td>
+                                The cheapest option that works: ₹599/month on a
+                                24-month term (₹999/month on renewal), Mumbai,
+                                free CloudPanel, free off-site backups.
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>Data migration</td>
+                            <td><span class="pill yes">None</span></td>
+                            <td>
+                                Stores start fresh. Bulk product upload
+                                (xlsx/csv) helps them load their catalogue
+                                quickly.
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>GST e-invoice</td>
+                            <td><span class="pill yes">Yes</span></td>
+                            <td>
+                                Built in phase 10 and switched on per store.
+                                You'll need an account with a GST Suvidha
+                                Provider (GSP) for sandbox and live API access.
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section id="sources">
+            <h2>Sources</h2>
+            <ul class="src">
+                <li>
+                    <a
+                        href="https://www.hostinger.com/support/1583659-is-postgresql-supported-at-hostinger/"
+                        >Hostinger: which databases are supported (PostgreSQL on
+                        VPS only)</a
+                    >
+                </li>
+                <li>
+                    <a
+                        href="https://www.hostinger.com/support/1583267-where-are-hostinger-servers-located/"
+                        >Hostinger: server locations</a
+                    >
+                </li>
+                <li>
+                    <a
+                        href="https://tallysolutions.com/gst/e-invoicing-threshold/"
+                        >Tally: e-invoicing threshold</a
+                    >
+                </li>
+                <li>
+                    <a
+                        href="https://www.cloudpanel.io/blog/laravel-server-requirements"
+                        >CloudPanel: Laravel server requirements</a
+                    >
+                    ·
+                    <a href="https://www.cloudpanel.io/docs/v2/changelog/"
+                        >CloudPanel changelog</a
+                    >
+                </li>
+                <li>
+                    <a
+                        href="https://www.postgresql.org/docs/current//ddl-rowsecurity.html"
+                        >PostgreSQL: row security policies</a
+                    >
+                </li>
+                <li>
+                    <a href="https://github.com/laravel/framework/pull/52029"
+                        >Laravel: UUIDv7 for HasUuids</a
+                    >
+                </li>
+                <li>
+                    <a
+                        href="https://zoutons.com/news/hostinger-vps-hosting-price-india-2026"
+                        >Hostinger VPS prices in India, 2026</a
+                    >
+                    ·
+                    <a
+                        href="https://softwarecrafting.in/blog/hostinger-vps-hosting-review"
+                        >KVM 1–8 specs compared</a
+                    >
+                </li>
+                <li>
+                    <a
+                        href="https://www.hostinger.com/support/8794480-how-to-use-the-cloudpanel-vps-template-at-hostinger/"
+                        >Hostinger: CloudPanel VPS template</a
+                    >
+                </li>
+                <li>
+                    <a
+                        href="https://docs.oracle.com/iaas/Content/FreeTier/resourceref.htm"
+                        >Oracle: Always Free resources</a
+                    >
+                    ·
+                    <a href="https://linuxiac.com/?p=214114"
+                        >free Ampere allowance halved</a
+                    >
+                </li>
+                <li>
+                    <a href="https://www.hostinger.com/support/?p=606"
+                        >Hostinger: connecting to Microsoft SQL Server (ODBC)</a
+                    >
+                </li>
+                <li>
+                    <a href="https://github.com/microsoft/msphpsql/releases"
+                        >Microsoft Drivers for PHP for SQL Server: releases</a
+                    >
+                </li>
+                <li>
+                    <a
+                        href="https://techcommunity.microsoft.com/blog/sqlserver/microsoft-drivers-for-php-for-sql-server-5-13-3-pie-support-on-every-platform/4546843"
+                        >Microsoft: PHP drivers 5.13.3</a
+                    >
+                </li>
+                <li>
+                    <a
+                        href="https://learn.microsoft.com/en-au/azure/azure-sql/database/saas-tenancy-elastic-tools-multi-tenant-row-level-security?view=azuresql"
+                        >Microsoft Learn: multi-tenant apps with row-level
+                        security</a
+                    >
+                </li>
+                <li>
+                    <a
+                        href="https://v4.tenancyforlaravel.com/single-database-tenancy"
+                        >Tenancy for Laravel: single-database tenancy</a
+                    >
+                </li>
+                <li>
+                    <a
+                        href="https://dev.to/nasrulhazim/shared-database-multi-tenancy-in-laravel-the-foundation-layer-4oej"
+                        >Shared-database multi-tenancy in Laravel</a
+                    >
+                </li>
+                <li>
+                    <a
+                        href="https://dev.to/young_gao/multi-tenant-architecture-database-per-tenant-vs-shared-schema-1n2e"
+                        >Database per tenant vs shared schema</a
+                    >
+                </li>
+                <li>
+                    <a
+                        href="https://vite-pwa-org.netlify.app/frameworks/laravel"
+                        >Vite PWA: Laravel integration</a
+                    >
+                </li>
+                <li>
+                    <a href="https://vyaparapp.in/pos-software/supermarket"
+                        >Vyapar: supermarket POS</a
+                    >
+                    ·
+                    <a href="https://vyaparapp.in/use-cases/offline-billing"
+                        >offline billing</a
+                    >
+                </li>
+                <li>
+                    <a
+                        href="https://www.gofrugal.com/multi-store-pos/billing-software.html"
+                        >GoFrugal: multi-outlet billing</a
+                    >
+                </li>
+                <li>
+                    <a
+                        href="https://www.zoho.com/en-in/pos/solutions/supermarket-pos"
+                        >Zoho POS: supermarket</a
+                    >
+                </li>
+                <li>
+                    <a
+                        href="https://blog.petpooja.com/finance-compliance/top-retail-pos-software-india/"
+                        >Petpooja: top retail POS software in India</a
+                    >
+                </li>
+                <li>
+                    <a
+                        href="https://elitemindz.co/blog/point-of-sale-software-in-india"
+                        >EliteMindz: POS software in India compared</a
+                    >
+                </li>
+                <li>
+                    <a
+                        href="https://www.logicerp.com/blog/top-10-features-of-the-best-grocery-erp-pos-billing-software-for-retailers/"
+                        >LOGIC ERP: grocery POS features</a
+                    >
+                </li>
+            </ul>
+        </section>
+    </main>
+</div>

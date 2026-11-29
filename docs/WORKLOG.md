@@ -1,0 +1,65 @@
+# Work log
+
+> Append-only, newest entry at the top. One entry per working session or phase step: what was done, checks run, problems hit and how they were fixed, what is left.
+> Format: `## YYYY-MM-DD — short title`.
+
+## 2026-11-29 — Phase 5: billing built
+
+- Ran migration `000800`. Added models `Sale`, `SaleItem`, `SalePayment`, `Receipt`; `SaleCalculator`, `ScaleBarcode`, `UpiQr`, `SaleService`, `ReceiptService`; controllers `BillingController`, `SaleController`, `ReceiptController`, `BillSettingsController`; pages `billing/Pos`, `sales/Index`, `sales/Show`, `receipts/Index`, `store/BillSettings`; receipt Blade view; `lib/sale.ts`. Scale code field on the product form; scale codes on the demo kg items (seeder + local DB).
+- New abilities `billing.change-price`, `billing.cancel`. Navigation: New bill, Bills, Receive payment, Bill settings; mobile tabs New bill / Bills.
+- Fixes along the way: method name clash `BillingController::store()`; wayfinder must be generated `--with-form`; stale `public/hot` blanked pages; phpstan numeric-string fixes; phone layout (bill table overflow, Pay button under the tab bar); "Customer:Walk-in" spacing; cancelled bills showed "Fully paid"; "1 bills"; receipt header wrapping.
+- Browser check (manager ravi, counter A registered): not-a-counter screen, barcode / `3*code` / scale label entry, cash with change (bill SK1A/2627/0001), credit bill for Lakshmi Mess (0002), Receive (receipt SK10/2627/0001), cancel 0001, thermal receipt, Expert mode with discounts, hold, Simple tiles at 390 px. Playwright's key/mouse input didn't reach the page, so actions were driven with in-page events.
+- Checks: 118 tests, phpstan 0, pint, types, lint, build all pass.
+- Left: owner check; returns/exchanges and opening balances later.
+
+## 2026-11-29 — Phase 5 started; folder renamed
+
+- Owner sent "Start Phase 5" (Phase 4 browser click-through still not done; owner chose to move on).
+- Written so far: migration `2026_11_29_000800_create_sales_tables.php` (sales, sale_items, sale_payments, receipts with store RLS; `customers.due_amount`; `products.scale_code`; store bill settings: UPI ID, receipt width/footer, scale label format; `sale_cancel` movement type). Not migrated yet. Nothing else built.
+- Planned design: billing only on an approved counter (bill series = counter code); bill id made in the browser so a double submit can't create two bills; price/discount changes need a new ability; stores without GSTIN issue a bill of supply; cancel reverses stock and customer due; Receive pays off the current store's credit bills oldest first; thermal/A4 receipt as a Blade view; signed public bill link for WhatsApp; UPI QR via bacon/bacon-qr-code (already installed).
+- Project folder renamed `hsbill-replica` → `kallaa-billing` at the owner's request; Claude Code memory copied to the new project path; `public/storage` link recreated.
+
+## 2026-11-29 — Session handover
+
+- Session closed by the owner; work continues in a new chat. No code changes since the Phase 4 entry below.
+- Start the next session by reading `docs/README.md` → `PROGRESS.md` → `PLAN.md`. First task: the Phase 4 browser click-through (PROGRESS.md "Next up").
+- The local server (`php artisan serve`) may have been left running on port 8000; check it before starting another one.
+
+## 2026-11-29 — Phase 4: purchases & stock core
+
+- Added stock ledger, purchases (draft/post/cancel, payments), stock balance, movements and opening stock screens, product lookup, demo `StockSeeder`. See PROGRESS.md for the file list.
+- Fixes along the way: form field `post` clashed with Inertia's `form.post()` (renamed `post_now`); save + post now run in one transaction so a failed post leaves no stray draft; purchases bound to the current store via `Purchase::resolveRouteBinding` and service guards; summary aggregate split from `products.*` select; decimals typed as `numeric-string` for phpstan (bcmath, PHP 8.4 `bcround`).
+- Checks: 100 tests, phpstan 0, pint, types, lint, build all pass. DB re-seeded (`migrate:fresh --seed`), so counters must be registered again.
+- Left: browser click-through of Phase 4 (usage limit reached before it).
+
+## 2026-11-29 — Agent handover docs
+
+- Added `docs/README.md`, `PLAN.md`, `PROGRESS.md`, `WORKLOG.md`, `ARCHITECTURE.md`, `DECISIONS.md`, and root `AGENTS.md` / `CLAUDE.md` so any coding agent can pick the project up.
+- Rule added to `AGENTS.md`: update PROGRESS and WORKLOG at the end of every session, and PLAN / DECISIONS / ARCHITECTURE when those change.
+
+## 2026-11-29 — Phase 4 requested, then paused
+
+- Owner sent "Start Phase 4" and interrupted the run before any code was written. Waiting for their go-ahead.
+
+## 2026-11-29 — Phase 3: masters
+
+- Built masters tables (migration `000600`), system units seed (`000610`), Product / StoreProduct / PriceChange and the other master models, `AccountCodes`, `AccountDefaults`, `PriceHistory`, `ProductImporter`, `MasterResources`.
+- Pages: `masters/Index` (generic), `products/Index`, `Form`, `BulkEdit`, `Import`.
+- Fixes along the way: GST "40" was parsed as "4" (now `number_format` based; 40% slab added); masters page breadcrumbs use `setLayoutProps()`; import test failed because the Vue page did not exist (`ensure_pages_exist`); phpstan raw-SQL warnings fixed with the `SEARCH_SQL` constant.
+- Checks: 85 tests, phpstan 0, pint, types, lint, build all pass. Browser: products list with SK Fresh store price ₹199, product edit with store card, units page, upload page.
+
+## 2026-11-29 — Phase 2: auth, roles, devices, licences
+
+- Store staff and passcode logins, counter registration/approval, staff page, licences, permissions config and Gates.
+- Fixes: route model binding 404s (tenant middleware now runs before `SubstituteBindings`); toasts use `Inertia::flash`; Fortify 2FA lookup needed `TenantAwareTwoFactorLoginRequest`; password reset save ran under RLS and silently did nothing (now `runAsSystem`); email uniqueness across accounts (`UniqueLoginEmail` runs as system); bill numbers capped to 16 chars (prefix ≤ 3 + 1-char counter + FY `2627`).
+- Browser: manager login SKS1/ravi, register counter, wrong passcode message, cashier login, cashier 403 on /staff, owner mobile login.
+
+## 2026-11-29 — Phase 1: foundation
+
+- Local PHP 8.4, PostgreSQL 17, Redis; DB roles and RLS; tenancy context; app shell; theme; i18n; numbering; seeders; isolation tests.
+- Fix: seeding the platform admin needs `forceFill(['is_platform_admin' => true])`.
+
+## 2026-11-29 — Research and planning
+
+- Studied HSBill screens (owner signed in themselves; device limit respected), competitors, stacks and hosting.
+- Decisions: Laravel + Vue + PostgreSQL, shared schema with RLS, independent shops and chains, Hostinger KVM 1, no data migration, GST e-invoice in scope, name "Kallaa Billing". Blueprint written to `docs/hsbill-blueprint.html`.

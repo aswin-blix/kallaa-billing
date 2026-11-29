@@ -1,0 +1,89 @@
+# Progress tracker
+
+> Update this file at the end of every working session and whenever a phase changes status.
+> Keep it short and current: it is the first thing the next agent reads after [README.md](README.md).
+
+_Last updated: 2026-11-29 (Phase 5 billing built and checked in the browser)_
+
+## Where we are
+
+- **Phases 1–5 are built locally.** Phase 5 (billing) passes all automated checks and was clicked through in the browser (desktop + phone width). Waiting for the owner to check Phases 4 and 5.
+- Phase 4's own click-through was never done separately, but billing exercised its stock (stock out, cancel back in).
+- Local server: `php artisan serve` on http://127.0.0.1:8000 (see [local-dev.md](local-dev.md)). This browser profile is registered as counter A of SK Supermarket.
+- Not a git repo, nothing committed, nothing deployed.
+
+## Last check results (end of Phase 5)
+
+| Check                                  | Result     |
+| -------------------------------------- | ---------- |
+| `php artisan test`                     | 118 passed |
+| `vendor/bin/phpstan analyse`           | 0 errors   |
+| `vendor/bin/pint --test`               | pass       |
+| `npm run types:check && npm run check` | pass       |
+| `npm run build`                        | pass       |
+
+## Done, by phase
+
+### Phase 1 — Foundation
+
+- PostgreSQL 17 with two roles: `kallaa_owner` (migrations) and `kallaa_app` (runtime, not owner, so RLS applies). `scripts/db-setup-local.sh` creates both and writes `.env`.
+- RLS on every tenant table (`App\Support\Tenancy\Rls`), fail-closed SQL helpers `app_bypass()`, `app_account_id()`, `app_store_ids()`.
+- `TenantContext` sets the session values per request / job; `BelongsToAccount` / `BelongsToStore` model traits.
+- Accounts, stores, users tenancy columns, licences, devices, document sequences. UUIDv7 keys.
+- Bill numbers `SK1A/2627/0123` via `DocumentNumber` (atomic, per store + counter series + FY).
+- App shell: sidebar with store switcher, mobile tab bar, Ctrl+K palette, EN/த switch, Kallaa theme, logo.
+- Isolation and numbering tests.
+
+### Phase 2 — Auth, roles, devices, licences
+
+- Login page tabs: Counter (passcode), Store staff (store code + username + password), Owner (email or mobile + password).
+- Cashier passcode works only on a counter browser a manager approved; 5 wrong tries → 5-minute lockout.
+- Roles owner / manager / cashier with abilities in `config/permissions.php`; Gates are generated from it.
+- Staff page (add/edit staff, passcodes), Counters page (register this browser, approve, rename, revoke; licence device limit; counter codes A–Z then 1–9, never reused).
+- Licence expiry → `licence.inactive` page via `licence.active` middleware.
+- Public registration and email verification removed (accounts are created by the platform admin later).
+
+### Phase 3 — Masters
+
+- Generic masters screen for categories (with parents), brands, units (own + ready-made system units), customers, suppliers, payment methods, expense categories.
+- Products: shared account catalogue with auto codes (P-0001), image, GST slabs incl. 40%, MRP check, per-store overrides (price, min stock, active) in `store_products`.
+- Price change history (`price_changes`) from edit, bulk edit and import.
+- Bulk edit grid (up to 300 rows) and Excel / CSV import with preview → commit, downloadable template.
+- Default units, payment methods and expense categories are created for each new account.
+- Demo catalogue seeded (`CatalogueSeeder`).
+
+### Phase 4 — Purchases & stock core
+
+- Migration `000700`: `product_stocks` (qty + weighted average cost per store), append-only `stock_movements` (app role has no UPDATE/DELETE), `purchases`, `purchase_items`, `purchase_payments`; all with store RLS.
+- `App\Support\Stock\StockLedger` (only writer of stock; row lock; weighted average; blocks negative stock unless the product allows it).
+- `App\Support\Purchases\PurchaseCalculator` (discount, GST incl./excl., CGST+SGST vs IGST by state, free qty, freight spread, rounding; cost excludes GST only if the store has a GSTIN) mirrored in `resources/js/lib/purchase.ts`.
+- `PurchaseService`: draft → post (number `SK10/2627/0001`, stock in, catalogue purchase price/MRP/sell price updated with price history, optional payment) → cancel (reversing movements; payments stay as supplier credit). Purchases only open in the store they belong to.
+- Pages: Purchases list / form / detail (record payment, cancel), Stock balance (value, low, out), Stock movements, Opening stock. JSON product lookup `/product-lookup`. Nav items live.
+- `StockSeeder`: SK Supermarket opening stock, one posted part-paid purchase, one draft.
+
+### Phase 5 — Billing
+
+- Migration `000800`: `sales`, `sale_items`, `sale_payments`, `receipts` (store RLS), `customers.due_amount`, `products.scale_code`, store bill settings, `sale_cancel` movement type.
+- `SaleCalculator` + `resources/js/lib/sale.ts`, `ScaleBarcode`, `UpiQr`, `SaleService` (create / cancel), `ReceiptService` (Receive).
+- Pages: New bill (`billing/Pos` — Simple / Quick / Expert, hold/resume, split pay, UPI QR, credit), Bills list + detail (cancel, print, A4, WhatsApp), Receive payment, Bill settings. Printable receipt Blade view and signed public bill link `/b/{sale}`.
+- New abilities `billing.change-price`, `billing.cancel` (owner, manager). Nav items and mobile tabs live; Tamil strings added.
+- 18 new tests in `tests/Feature/BillingTest.php` (maths, scale labels, idempotency, counter rule, split/overpay, credit limit, cashier price lock, store price, stock guard, cancel, receive, lookup, print + signed link, store isolation, licence, settings).
+
+## Deferred / known gaps
+
+- HSBill's "Item type" grouping on products is not built yet (decide in phase 5 or 7).
+- 403 pages are Laravel's default, not styled.
+- Laravel Boost interactive install was not run.
+- Phase 3 save / upload flows were covered by tests but not all clicked through in the browser.
+- Phase 4: buying in a secondary unit (box → pcs) and batch-wise stock/expiry alerts are not built (batch + expiry are stored on purchase lines and movements).
+- Phase 4 screens not separately clicked through (billing covered stock out / back in).
+- Phase 5: no sale returns / exchanges yet (only full cancel); customer `opening_balance` is not part of `due_amount`; held bills are per browser only; the Simple-mode tiles show only "Highlight" products unless a category is picked.
+- Phase 5: Tamil strings cover the main billing labels, not every message.
+- Browser automation (Playwright MCP) did not deliver real key/mouse events this session; the click-through used in-page events. Worth one manual pass with a real keyboard + barcode scanner.
+- Folder renamed from `hsbill-replica` to `kallaa-billing` on 2026-11-29.
+- `.claude/launch.json` exists but the preview tool did not pick it up; the server is started with `php artisan serve` instead.
+
+## Next up
+
+1. Owner checks Phases 4 and 5 locally (see "Trying billing" in [local-dev.md](local-dev.md)), ideally with a real barcode scanner and thermal printer.
+2. Fix anything found, then wait for "Start Phase 6" (cash & stock operations).

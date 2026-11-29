@@ -1,0 +1,81 @@
+# Kallaa Billing — project plan
+
+> Living document. Update the **Status** column and phase notes whenever a phase starts, changes scope or finishes.
+> Day-to-day progress goes in [PROGRESS.md](PROGRESS.md); dated history in [WORKLOG.md](WORKLOG.md); the reasons behind choices in [DECISIONS.md](DECISIONS.md).
+
+## What we are building
+
+A multi-store billing, stock and accounts web app for Indian retail shops (grocery, supermarket, fresh produce).
+It uses the old HSBill app (https://sivatask.free.nf) as a **functional reference only**: keep all of its business logic, but redesign every screen to be simpler and friendlier. No data is migrated from HSBill.
+
+- Name: **Kallaa Billing** (brand "Kallaa", logo shows கல்லா). Tagline: "Billing · Stock · Accounts". Started life as "AIO Invoicing". The project folder is `kallaa-billing` (renamed from `hsbill-replica` on 2026-11-29).
+- Customers: independent shops (1 account = 1 store) and multi-store owners (1 account, many stores).
+- Each store has its own logins; staff only ever see their own store's data. Owners can see and switch between all their stores.
+- Languages: English and Tamil.
+- Full research, competitor review, stack rationale and hosting check: `docs/hsbill-blueprint.html` (published as the "Kallaa Billing Blueprint" artifact).
+
+## Ground rules (from the project owner)
+
+1. **Local first.** Build and test every phase on the Mac. Deploy to Hostinger only after the owner confirms the phase locally.
+2. **One phase at a time.** The owner says "Start Phase N"; do not start the next phase unasked.
+3. **Hosting as cheap as possible** — everything must fit on one Hostinger KVM 1 (1 vCPU, 4 GB RAM).
+4. Commit / push only when the owner asks (the folder is not a git repo yet).
+5. Never put real credentials in docs or chat. Local demo logins live only in [local-dev.md](local-dev.md).
+
+## Stack
+
+| Layer    | Choice                                                                                                |
+| -------- | ----------------------------------------------------------------------------------------------------- |
+| Backend  | Laravel 13, PHP 8.4, Fortify auth, Redis (cache, queue, session)                                      |
+| Frontend | Inertia 3 + Vue 3.5 + TypeScript, Tailwind 4, shadcn-vue (reka-ui), Wayfinder routes                  |
+| Database | PostgreSQL 17, shared schema, row-level security (RLS)                                                |
+| Tests    | PHPUnit feature tests (incl. tenant isolation), phpstan, pint, vue-tsc, eslint                        |
+| Later    | Pinia + Dexie + vite-plugin-pwa (offline billing, phase 9), Playwright end-to-end                     |
+| Hosting  | Hostinger KVM 1 Mumbai (₹599/mo on 24 months), CloudPanel, Postgres via apt, nightly pg_dump to R2/B2 |
+
+## Phases
+
+| #   | Phase                   | Status                  | Scope                                                                                                                                                                                          |
+| --- | ----------------------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Foundation              | ✅ Done                 | Postgres + RLS, tenancy (accounts → stores), app shell (sidebar, mobile tabs, Ctrl+K), Kallaa theme, en/ta i18n, numbering, seed data, isolation tests                                         |
+| 2   | Auth, roles, devices    | ✅ Done                 | Owner email/mobile login, manager store-code login, cashier passcode on approved counters, roles & permissions, staff page, counters page, licences                                            |
+| 3   | Masters                 | ✅ Done                 | Products (shared catalogue + per-store price/stock settings), categories, brands, units, customers, suppliers, payment methods, expense categories, bulk edit, Excel/CSV import, price history |
+| 4   | Purchases & stock core  | 🔍 Awaiting owner check | See "Phase 4 scope" below                                                                                                                                                                      |
+| 5   | Billing                 | 🔍 Awaiting owner check | Simple / Quick / Expert billing screens, weighing-scale barcodes, split & UPI payments, Receive (customer payments), receipts, thermal print, WhatsApp share                                   |
+| 6   | Cash & stock operations | Not started             | Expenses, day closing, stock adjustments, wastage, processing / yield, store-to-store transfers, reorder suggestions                                                                           |
+| 7   | Dashboard & reports     | Not started             | Dashboard KPIs, the 13 HSBill reports + consolidated multi-store reports, xlsx / PDF export                                                                                                    |
+| 8   | Admin panel             | Not started             | Platform admin: accounts, stores, licences, device limits, renewals                                                                                                                            |
+| 9   | Offline PWA             | Not started             | Billing screen as offline app (Dexie catalogue, sync queue, `/api/sync` with idempotent UUIDs, conflict review)                                                                                |
+| 10  | GST e-invoice           | Not started             | IRN + QR for B2B invoices through a GSP sandbox, then live                                                                                                                                     |
+| 11  | Launch                  | Not started             | Hostinger KVM 1 setup, CloudPanel, Postgres/Redis tuning for 4 GB, backups, domain kallaa.in — only after the owner confirms                                                                   |
+
+Status values: `Not started`, `⏭ Next`, `🚧 In progress`, `🔍 Awaiting owner check`, `✅ Done`.
+
+### Phase 4 scope (purchases & stock core)
+
+- `stock_movements` ledger (store table, RLS): every stock change is one immutable row (type, qty in base unit, unit cost, reference to source document, batch, expiry, user).
+- `product_stock` cache per store + product: on-hand qty and weighted average cost, updated in the same transaction as the movement.
+- Opening stock entry per store.
+- Purchases: supplier, invoice no/date, lines (product, qty, free qty, rate, discount, GST, batch, expiry), totals with GST split (CGST/SGST vs IGST from supplier state), Draft → Posted. Posting writes stock movements and updates purchase price / average cost. Partial payments and supplier balance.
+- Purchase number from `DocumentNumber` (per store, per FY).
+- Pages: Purchases list + form, Stock balance (filter by category, low stock vs `min_stock`), Stock movements (per product history).
+- Routes go inside the `licence.active` middleware group in `routes/web.php`; permission `stock.manage`.
+- Tests: average cost maths, posting idempotency, cross-store isolation of stock and purchases.
+
+### Phase 5 scope (billing) — as built
+
+- One billing screen with three modes: **Simple** (big tiles of favourite items by category, for touch), **Quick** (scan / search then pay), **Expert** (edit rate, item discount %, bill discount, see GST per line).
+- Barcode scan, `3*code` quantity entry, weighing-scale EAN-13 labels (weight or price).
+- Hold / resume bills on the counter; the open bill survives a page reload.
+- Payment dialog: cash note shortcuts and change, split cash / UPI / card / bank, UPI QR for the amount, part-paid credit for a named customer with credit limit.
+- Bills list (today's sales, credit outstanding, filters), bill detail, cancel with stock and credit reversal, reprint.
+- Receive payment: customers who owe, receipts paying oldest bills first.
+- Receipt: thermal 58/80 mm or A4, tax invoice vs bill of supply, GST summary by rate; WhatsApp share with a signed public bill link.
+- Bill settings page (owner): UPI ID, receipt paper and footer, scale label format; scale code on products.
+- Not in this phase: sale returns / exchange (only full cancel), loyalty points, offline billing (phase 9), customer opening balances in dues.
+
+## Verification for every phase
+
+- `php artisan test` (all green, including isolation tests), phpstan 0 errors, pint, `npm run types:check && npm run check`, `npm run build`.
+- Click through the new screens in the browser pane at desktop and mobile width, logged in as each relevant role.
+- Update [PROGRESS.md](PROGRESS.md) and [WORKLOG.md](WORKLOG.md), then ask the owner to check.

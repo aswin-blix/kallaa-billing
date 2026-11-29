@@ -1,0 +1,110 @@
+# Architecture and conventions
+
+> Update this file when you add a new subsystem, change a convention, or find a gotcha the next agent should know.
+
+## Tenancy model
+
+```
+Account (a business)  ──<  Store (a shop, login_code e.g. SKS1, invoice_prefix e.g. SK1)
+   │                           ├──< Device (counter browser; status pending/approved/revoked; counter_code A..Z,1..9)
+   │                           ├──< DocumentSequence (doc_type + series + fiscal_year → last number)
+   │                           └──< store_products (per-store price, min stock, active)
+   ├──< User (role owner/manager/cashier; store_user pivot = which stores they may use)
+   ├──< Licence (per store: expiry, device limit)
+   └──< Masters (products, categories, brands, units, customers, suppliers, payment methods, expense categories)
+```
+
+- **Account tables** have `account_id`. **Store tables** have `account_id` and `store_id`.
+- Primary keys are UUIDv7 (`HasUuids`). Child tables use composite FKs `(account_id, x_id) → x(account_id, id)` so a row can never point into another account.
+
+### Row-level security (the core safety net)
+
+- Two Postgres roles: `kallaa_owner` owns the schema and runs migrations (`--database=pgsql_owner`); the app runs as `kallaa_app`, which is not the owner and has NOBYPASSRLS.
+- Every tenant table gets `ENABLE` + `FORCE ROW LEVEL SECURITY` and one policy `tenant_isolation`, created by `App\Support\Tenancy\Rls::forAccountTable()` / `forStoreTable()` in the migration.
+- Policies read `app_bypass()`, `app_account_id()`, `app_store_ids()` (migration `000100`). Unset values mean **no rows** (fail closed).
+- `App\Support\Tenancy\TenantContext` sets those values with `set_config(..., false)` on the connection:
+    - `SetTenantContext` middleware sets it from the logged-in user (account, allowed stores, current store from the session) and clears it after the request.
+    - Re-applied on reconnect (`ConnectionEstablished`) and cleared around queue jobs (`AppServiceProvider`).
+    - `runAsSystem(fn)` sets `app.bypass = on` for login lookups, seeding, uniqueness checks across accounts. Use it sparingly and never around user-controlled queries.
+    - `runAs(account, stores, current, fn)` for jobs/commands acting for one tenant.
+- Models also have global scopes (`BelongsToAccount`, `BelongsToStore`) that filter and auto-fill `account_id` / `store_id`. RLS is the backstop if a scope is skipped.
+
+## Auth and roles
+
+- Owners: Fortify `POST /login` with email or mobile (last 10 digits) — `FortifyServiceProvider::authenticateUsing`.
+- Managers: `POST /login/staff` with store code + username + password — `StoreLoginController::staff`, `App\Support\Auth\StoreLogin`.
+- Cashiers: `POST /login/passcode` with a 4-character passcode, only from a browser whose `kallaa_device` cookie belongs to an approved device of that store (`EnsureDeviceKey`, `CounterDevices`). 5 wrong tries → 5-minute lockout.
+- User lookups go through the `tenant-eloquent` provider (`TenantAwareUserProvider`) because RLS hides users before login.
+- Permissions: `config/permissions.php` maps roles → abilities (`billing.use`, `staff.manage`, `staff.manage-managers`, `counters.manage`, `masters.manage`, `stores.view-all`, `stock.manage`, `reports.view`, `settings.store`). Each ability becomes a Gate; routes use `can:<ability>`; the frontend gets `auth.permissions`.
+- Licences: `licence.active` middleware sends expired stores to `/licence-inactive`. Put all store work (billing, stock, purchases) inside that route group.
+
+## Numbering
+
+- Documents: `App\Support\Numbering\DocumentNumber` — atomic upsert on `document_sequences`, per store + doc type + series (counter code) + FY. Format `{prefix}{series}/{FY}/{n}` e.g. `SK1A/2627/0123` (≤16 chars). `FiscalYear` handles April–March.
+- Master codes: `AccountCodes` — `P-0001`, `CAT-001`, `BR-001`, `C-0001`, `S-0001`, skips codes already taken; `peek()` shows the next code in forms. `HasAccountCode` trait fills them.
+
+## Stock and purchases
+
+- All stock changes go through `App\Support\Stock\StockLedger::move()` inside a transaction; it locks the `product_stocks` row, updates qty + weighted average cost and appends a `stock_movements` row. Never write those tables directly; corrections are new movements.
+- Purchase totals: `PurchaseCalculator` (server, authoritative) and `resources/js/lib/purchase.ts` (preview) must stay in sync.
+- Store-scoped documents must bind to the **current** store (see `Purchase::resolveRouteBinding`), since numbers and stock are written for the current store.
+
+## Billing (Phase 5)
+
+- Bills are made only on an **approved counter** of the current store: `BillingController::counterFor()` reads the browser's device cookie (`CounterDevices::forRequest`). The counter code is the bill series (`SK1A/…`). Managers on a registered browser can bill too.
+- `App\Support\Sales\SaleService::create()` — the bill id (UUIDv7) is made in the browser; a repeated submit with the same id returns the existing bill (also on a unique-key race). Stock out through `StockLedger` at average cost (`sale` movements), cost stored on lines for profit.
+- `SaleCalculator` (server, authoritative) and `resources/js/lib/sale.ts` (preview) must stay in sync. Bill discount is spread over lines by net value; stores without GSTIN issue a **bill of supply** (no tax).
+- Prices: `SaleService::sellable($storeId)` joins `store_products` (store price/MRP/active) and `product_stocks`. Without `billing.change-price` the rate must equal the store price and discounts must be 0 (rejected, not silently changed).
+- Payments: change can only come out of cash; cash rows are stored net of change. Unpaid balance needs a customer, respects `credit_limit` (0 = no limit) and adds to `customers.due_amount` (account-wide).
+- Cancel (`billing.cancel`): `sale_cancel` movements at the original cost, customer due reduced by the bill's balance, `refunded_amount` = what had been paid.
+- Receive (`ReceiptService`): pays the current store's open credit bills oldest first as `sale_payments` with `receipt_id`; receipt numbers use series `0`.
+- Weighing-scale EAN-13 labels: `ScaleBarcode` (store settings prefix / item digits / weight-or-price, check digit verified); products match on `ltrim(scale_code, '0')`.
+- Receipt: Blade view `resources/views/receipts/bill.blade.php` (thermal 58/80 mm or A4). Public WhatsApp link `/b/{sale}` is a signed URL with no login; it looks the bill up as system, then renders inside that store's tenant context.
+- Held bills and the bill in progress live in the browser's `localStorage` per store (`kallaa.billing.*`); nothing is saved on the server until Pay.
+
+## Code map
+
+| Area                 | Where                                                                                                                                                                                                                    |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Tenancy              | `app/Support/Tenancy/*`, `app/Models/Concerns/BelongsTo*.php`, `app/Http/Middleware/SetTenantContext.php`                                                                                                                |
+| Auth / counters      | `app/Support/Auth/StoreLogin.php`, `app/Support/Counters/CounterDevices.php`, `app/Http/Controllers/Auth/StoreLoginController.php`, `CounterController`, `StaffController`                                               |
+| Catalogue            | `app/Support/Catalogue/*` (defaults, price history, importer), `ProductController`, `ProductBulkController`                                                                                                              |
+| Simple masters       | `app/Support/Masters/MasterResources.php` (definitions + rules) + `MasterController` + `resources/js/pages/masters/Index.vue`                                                                                            |
+| Shared Inertia props | `app/Http/Middleware/HandleInertiaRequests.php` (`auth`, `tenant`, `locale`, `translations`)                                                                                                                             |
+| Navigation           | `resources/js/lib/navigation.ts` (items, permission filter, "Soon" badges)                                                                                                                                               |
+| Translations         | `lang/ta.json` (English is the key); `useTrans()` in Vue, `__()` in PHP                                                                                                                                                  |
+| Formatting           | `resources/js/lib/format.ts` (₹, dates in Asia/Kolkata)                                                                                                                                                                  |
+| Billing              | `app/Support/Sales/*`, `BillingController`, `SaleController`, `ReceiptController`, `BillSettingsController`, `resources/js/pages/billing/Pos.vue`, `resources/js/lib/sale.ts`, `resources/views/receipts/bill.blade.php` |
+| Seed data            | `database/seeders/DatabaseSeeder.php`, `CatalogueSeeder.php`                                                                                                                                                             |
+| Tests                | `tests/Feature/**`, helpers in `tests/Concerns/` (`RefreshDatabase` migrates as owner, `BuildsStores`), `TestCase::asSystem()`                                                                                           |
+
+## How to add things
+
+**A new tenant table**
+
+1. Migration with `uuid('id')->primary()`, `account_id` (+ `store_id` for store data), composite FKs, `unique(['account_id', 'id'])` if others will reference it.
+2. Call `Rls::forAccountTable('table')` or `Rls::forStoreTable('table')` in `up()`, `Rls::drop()` in `down()`.
+3. Model uses `HasUuids` + `BelongsToAccount` (and `BelongsToStore`).
+4. Add an isolation test: data of account/store A is invisible to B.
+5. Run `php artisan migrate --database=pgsql_owner`.
+
+**A new page**
+
+- Controller returns `Inertia::render('folder/Page', [...])`; the Vue file must exist (tests use `ensure_pages_exist`).
+- Breadcrumbs: `setLayoutProps({ breadcrumbs })` in the page.
+- Toasts: `Inertia::flash('toast', ['type' => 'success', 'message' => __('...')])` (not `session()->with`).
+- Add the nav item in `navigation.ts` with its permission; add Tamil strings to `lang/ta.json`.
+- Use Wayfinder route helpers (`@/routes/...`, `@/actions/...`), regenerated by the Vite plugin.
+
+## Gotchas found so far
+
+- Tenant middleware must run **before** `SubstituteBindings` (set in `bootstrap/app.php` via `prependToPriorityList`), or route model binding 404s.
+- Anything that runs before login (user lookup, 2FA, password reset save, unique email across accounts) needs `runAsSystem` or the tenant-aware provider; otherwise RLS silently returns nothing / updates nothing.
+- Inertia 3: no layout functions with props — use `setLayoutProps()`.
+- Homebrew's default `php` is 8.6; always put `php@8.4` first in PATH.
+- `migrate:fresh --seed` wipes approved counters; register the browser again afterwards.
+- Number parsing of GST strings: normalise with `number_format`, never `rtrim('0')` alone ("40" → "4").
+- Wayfinder: regenerate with `php artisan wayfinder:generate --with-form` (the Vite plugin uses form variants; without the flag `vue-tsc` fails on `.form`).
+- A stale `public/hot` file makes pages load from a Vite dev server that isn't running (blank page). Delete it when not running `npm run dev`.
+- A freshly created model doesn't have database column defaults loaded (e.g. `Store::factory()->create()->scale_prefix` is null); call `->fresh()` when you need them.
+- phpstan wants raw SQL as literal strings: keep fixed SQL fragments in constants (see `MasterController::SEARCH_SQL`).

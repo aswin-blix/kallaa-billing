@@ -1,0 +1,76 @@
+# Kallaa Billing — local development
+
+Everything runs on this Mac first. Nothing is deployed until each phase is confirmed.
+
+## Tools (match the Hostinger server)
+
+- PHP 8.4 — `/opt/homebrew/opt/php@8.4/bin/php` (Homebrew's default `php` is 8.6; put 8.4 first in PATH)
+- PostgreSQL 17 and Redis — `brew services start postgresql@17 redis`
+- Node 22+ for building the front end
+
+```bash
+export PATH="/opt/homebrew/opt/php@8.4/bin:/opt/homebrew/opt/postgresql@17/bin:$PATH"
+```
+
+## First-time setup
+
+```bash
+composer install && npm install
+./scripts/db-setup-local.sh            # creates roles kallaa_owner / kallaa_app and DBs kallaa / kallaa_test, writes .env
+php artisan key:generate
+php artisan migrate:fresh --database=pgsql_owner --seed
+npm run build
+php artisan serve
+```
+
+Migrations must always run as the schema owner: `php artisan migrate --database=pgsql_owner`.
+The app itself connects as `kallaa_app`, which is not the table owner, so PostgreSQL row-level security applies to every query.
+
+## Checks
+
+```bash
+php artisan test                                   # includes cross-account / cross-store isolation tests
+vendor/bin/phpstan analyse --memory-limit=1G
+vendor/bin/pint --test
+npm run types:check && npm run check
+```
+
+## Demo logins (local only — password for all: `password`)
+
+| Who                                     | Login              | Sees                           |
+| --------------------------------------- | ------------------ | ------------------------------ |
+| Platform admin                          | admin@kallaa.test  | Admin area (phase 8)           |
+| SK Group owner (chain, 2 stores)        | owner@sk.test      | Both SK stores, store switcher |
+| Murugan Stores owner (independent shop) | owner@murugan.test | Only Murugan Stores            |
+
+Owners can also log in with their mobile number (SK Group owner: 98400 12345).
+
+Store staff log in from the **Store staff** tab (store code + username + password) or the **Counter** tab (passcode).
+A passcode only works on a browser that a manager has approved as a counter: log in as a manager, open **Counters**, and click **Register this browser**.
+Re-running `migrate:fresh --seed` wipes counters, so register the browser again after a reset.
+
+Demo catalogue: SK Group has 8 grocery products (the 5 seen in HSBill plus 3 more), 2 customers, 2 suppliers; SK Fresh sells Sunland oil at its own price (₹199 vs ₹195).
+Excel upload template: Products → Upload Excel → Download template.
+
+| Store (login code)          | Manager username | Cashier passcode |
+| --------------------------- | ---------------- | ---------------- |
+| SK Supermarket (SKS1)       | ravi             | kumar · K7P4     |
+| SK Fresh, Anna Nagar (SKF2) | meena            | selvi · S3L5     |
+| Murugan Stores (MUR1)       | —                | anbu · A9B2      |
+
+## Trying billing (Phase 5)
+
+1. Log in as manager SKS1 / ravi, open **Counters** → **Register this browser** (billing only works on an approved counter).
+2. **New bill**: scan or type a barcode (Sunland oil `8901234500045`, Arokya milk `8901234500038`), type `3*P-0002` for 3 of an item, or scan a weighing-scale label.
+3. Weighing-scale labels: loose (kg) demo items have scale codes `00001`, `00005`, `00006`, `00007` (P-0001 → 00001). With the default settings a label is `2` + 5-digit item code + 6-digit grams + check digit, e.g. Ponni rice 1.250 kg = `2000070012505`.
+4. **Pay** (F12) → cash / UPI / card, split, or leave part unpaid for a customer's credit. **Receive payment** pays credit bills off, oldest first.
+5. UPI QR needs the store's UPI ID: log in as the owner → **Bill settings**.
+6. Receipts print from the bill (`/sales/{id}/print`, 58/80 mm, `?paper=a4` for A4); the WhatsApp link opens a signed public bill page.
+
+Note: the local DB has 2 test bills and 1 receipt from the 2026-11-29 browser check (one bill cancelled).
+
+## Bill numbers
+
+`{store prefix}{counter}/{financial year}/{number}`, e.g. `SK1A/2627/0123` — store SK1, counter A, FY 2026-27, bill 123.
+Each counter has its own series, so offline counters never clash, and numbers never exceed GST's 16-character limit.
+Back-office documents (purchases, receipts) use series `0`, e.g. purchase `SK10/2627/0001`, receipt `SK10/2627/0001` (separate counters per document type).
