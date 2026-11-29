@@ -43,6 +43,12 @@ class OfflineBillingController extends Controller
 
     public const MAX_CUSTOMERS = 5000;
 
+    /**
+     * Days after the licence ends during which bills made before the end are still saved
+     * (the counter may have been offline when it ran out). After that every bill waits for a manager.
+     */
+    public const LICENCE_GRACE_DAYS = 7;
+
     /** Placeholder in the catalogue JSON where the (pre-encoded) products go. */
     private const PRODUCTS_SLOT = '__kallaa_products__';
 
@@ -165,8 +171,8 @@ class OfflineBillingController extends Controller
                 if (! $counter) {
                     throw ValidationException::withMessages(['sale' => __('This browser is no longer an approved counter.')]);
                 }
-                if ($licence && Carbon::parse($data['sold_at'])->toDateString() > $licence->expires_on->toDateString()) {
-                    throw ValidationException::withMessages(['sale' => __('Billed after the licence ended.')]);
+                if ($problem = $this->licenceProblem($licence, (string) $data['sold_at'])) {
+                    throw ValidationException::withMessages(['sale' => $problem]);
                 }
 
                 ['sale' => $sale, 'duplicate' => $duplicate] = $this->sales->createOffline($data, $user, $counter);
@@ -189,6 +195,28 @@ class OfflineBillingController extends Controller
         }
 
         return response()->json(['results' => $results]);
+    }
+
+    /**
+     * Why this store's licence doesn't allow saving an offline bill now, or null. The bill's own
+     * time comes from the counter, so it is never the only check.
+     */
+    private function licenceProblem(?Licence $licence, string $soldAt): ?string
+    {
+        if ($licence === null) {
+            return __('This store has no licence.');
+        }
+        if ($licence->status !== 'active') {
+            return __('This store\'s licence is paused.');
+        }
+        if (now()->toDateString() > $licence->expires_on->addDays(self::LICENCE_GRACE_DAYS)->toDateString()) {
+            return __('The licence ended more than :days days ago.', ['days' => self::LICENCE_GRACE_DAYS]);
+        }
+        if (Carbon::parse($soldAt)->toDateString() > $licence->expires_on->toDateString()) {
+            return __('Billed after the licence ended.');
+        }
+
+        return null;
     }
 
     /** @return array<string, mixed> */

@@ -619,5 +619,9 @@
     "Opening cash includes :cash from :from to :to, days that were not closed (float left was :float).": "முடிக்கப்படாத நாட்களான :from முதல் :to வரையிலான :cash தொடக்கப் பணத்தில் சேர்க்கப்பட்டுள்ளது (விட்டுச்சென்ற தொகை :float).",
     "Row :row: the code is now used by another product.": "வரிசை :row: இந்தக் குறியீடு இப்போது வேறொரு பொருளுக்குப் பயன்பாட்டில் உள்ளது.",
     "Row :row: the product was deleted after the preview.": "வரிசை :row: முன்னோட்டத்திற்குப் பிறகு அந்தப் பொருள் நீக்கப்பட்டது.",
-    "Imported: :created new, :updated updated, :skipped skipped.": "இறக்குமதி: :created புதியவை, :updated புதுப்பிக்கப்பட்டவை, :skipped தவிர்க்கப்பட்டவை."
+    "Imported: :created new, :updated updated, :skipped skipped.": "இறக்குமதி: :created புதியவை, :updated புதுப்பிக்கப்பட்டவை, :skipped தவிர்க்கப்பட்டவை.",
+    "This store has no licence.": "இந்தக் கடைக்கு உரிமம் இல்லை.",
+    "This store's licence is paused.": "இந்தக் கடையின் உரிமம் நிறுத்தி வைக்கப்பட்டுள்ளது.",
+    "The licence ended more than :days days ago.": "உரிமம் முடிந்து :days நாட்களுக்கு மேல் ஆகிவிட்டது.",
+    "Billed after the licence ended.": "உரிமம் முடிந்த பிறகு போடப்பட்ட பில்."
 }

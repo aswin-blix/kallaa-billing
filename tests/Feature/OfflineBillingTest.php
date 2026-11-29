@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Http\Controllers\OfflineBillingController;
 use App\Http\Middleware\EnsureDeviceKey;
 use App\Models\Device;
 use App\Models\Licence;
@@ -306,6 +307,31 @@ class OfflineBillingTest extends TestCase
 
         $this->asSystem(fn () => $this->counter->update(['status' => 'revoked']));
         $this->sync([$this->offlineBill(3, ['sold_at' => now()->subDays(4)->toIso8601String()])])->assertJsonPath('results.0.status', 'held');
+    }
+
+    public function test_the_licence_itself_is_checked_not_only_the_bill_date(): void
+    {
+        $licence = fn (array $values) => $this->asSystem(fn () => Licence::query()->where('store_id', $this->shop->id)->update($values));
+        $recent = fn (int $n) => $this->offlineBill($n, ['sold_at' => now()->subHours(2)->toIso8601String()]);
+
+        // Paused by the platform admin (expiry still ahead): bills wait for a manager.
+        $licence(['status' => 'suspended']);
+        $this->sync([$recent(1)])->assertJsonPath('results.0.status', 'held');
+
+        // Ended 30 days ago: a bill dated before the end is still held (the date comes from the counter).
+        $licence(['status' => 'active', 'expires_on' => now()->subDays(30)->toDateString()]);
+        $this->sync([$this->offlineBill(2, ['sold_at' => now()->subDays(31)->toIso8601String()])])->assertJsonPath('results.0.status', 'held');
+
+        // Within the grace days it is saved.
+        $licence(['expires_on' => now()->subDays(OfflineBillingController::LICENCE_GRACE_DAYS)->toDateString()]);
+        $this->sync([$this->offlineBill(3, ['sold_at' => now()->subDays(OfflineBillingController::LICENCE_GRACE_DAYS + 1)->toIso8601String()])])
+            ->assertJsonPath('results.0.status', 'synced');
+
+        // No licence at all.
+        $this->asSystem(fn () => Licence::query()->where('store_id', $this->shop->id)->delete());
+        $this->sync([$recent(4)])->assertJsonPath('results.0.status', 'held');
+
+        $this->assertSame(3, $this->asSystem(fn () => SyncFailure::query()->count()));
     }
 
     public function test_managers_accept_or_discard_held_bills_and_check_flagged_ones(): void
