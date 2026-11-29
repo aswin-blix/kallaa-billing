@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Http\Middleware\EnsureDeviceKey;
 use App\Models\DayClosing;
 use App\Models\Product;
+use App\Models\Purchase;
 use App\Models\Sale;
 use App\Models\Supplier;
 use App\Models\User;
@@ -173,6 +174,31 @@ class DayClosingTest extends TestCase
         $this->travelTo($wednesday->addDay());
         $this->actingAs($this->manager)->get(route('day-closing.index'))
             ->assertInertia(fn ($page) => $page->where('preview.opening_cash', '800.00')->where('preview.summary.carried', null));
+    }
+
+    public function test_supplier_payments_cannot_go_into_a_closed_day(): void
+    {
+        $today = now()->toDateString();
+        $supplier = $this->asSystem(fn () => Supplier::query()->create(['account_id' => $this->shop->account_id, 'code' => '', 'name' => 'Balaji', 'state_code' => '33', 'is_active' => true]));
+        $this->actingAs($this->manager)->post(route('purchases.store'), [
+            'supplier_id' => $supplier->id, 'purchase_date' => $today, 'prices_include_tax' => false, 'post_now' => true,
+            'items' => [['product_id' => $this->product->id, 'qty' => 1, 'rate' => 30, 'gst_rate' => '0']],
+        ])->assertSessionHasNoErrors();
+        $purchase = $this->asSystem(fn () => Purchase::query()->sole());
+
+        $this->close($today, '0')->assertSessionHasNoErrors();
+
+        $this->actingAs($this->manager)->post(route('purchases.payments.store', $purchase), [
+            'amount' => 10, 'payment_method_id' => $this->methodId('cash'), 'paid_on' => $today,
+        ])->assertSessionHasErrors('paid_on');
+
+        // Posting a purchase dated on the closed day with money paid is refused too.
+        $this->actingAs($this->manager)->post(route('purchases.store'), [
+            'supplier_id' => $supplier->id, 'purchase_date' => $today, 'prices_include_tax' => false, 'post_now' => true,
+            'paid_now' => 30, 'payment_method_id' => $this->methodId('cash'),
+            'items' => [['product_id' => $this->product->id, 'qty' => 1, 'rate' => 30, 'gst_rate' => '0']],
+        ])->assertSessionHasErrors('paid_now');
+        $this->assertSame(0, $this->asSystem(fn () => DB::table('purchase_payments')->count()));
     }
 
     public function test_cannot_take_out_more_than_counted_or_close_a_future_day(): void

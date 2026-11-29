@@ -634,5 +634,6 @@
     "Switch to the store this receipt belongs to first.": "முதலில் இந்த ரசீது உள்ள கடைக்கு மாறவும்.",
     "This receipt is already cancelled.": "இந்த ரசீது ஏற்கனவே ரத்து செய்யப்பட்டது.",
     "Bill :number was cancelled after this payment, so the receipt can't be cancelled.": "இந்தப் பணம் வந்த பிறகு பில் :number ரத்து செய்யப்பட்டதால், ரசீதை ரத்து செய்ய முடியாது.",
-    ":amount was already received against the opening due, so it can't be lower than that.": "தொடக்க நிலுவைக்கு எதிராக ஏற்கனவே :amount பெறப்பட்டுள்ளது, எனவே அதைவிடக் குறைவாக இருக்க முடியாது."
+    ":amount was already received against the opening due, so it can't be lower than that.": "தொடக்க நிலுவைக்கு எதிராக ஏற்கனவே :amount பெறப்பட்டுள்ளது, எனவே அதைவிடக் குறைவாக இருக்க முடியாது.",
+    "Made on :date, a day that was already closed: its closing may need another look.": ":date அன்று போடப்பட்டது, அந்த நாள் ஏற்கனவே முடிக்கப்பட்டது: அதன் கணக்கை மீண்டும் பார்க்க வேண்டியிருக்கலாம்."
 }

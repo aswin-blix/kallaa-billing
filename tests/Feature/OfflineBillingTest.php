@@ -454,6 +454,17 @@ class OfflineBillingTest extends TestCase
         $this->assertSame($this->manager->id, $this->asSystem(fn () => Sale::query()->findOrFail($odd['id'])->created_by));
     }
 
+    public function test_an_offline_bill_for_a_closed_day_is_flagged(): void
+    {
+        $yesterday = now()->subDay();
+        $this->actingAs($this->manager)->post(route('day-closing.store'), ['closing_date' => $yesterday->toDateString(), 'counted_cash' => '0'])->assertSessionHasNoErrors();
+
+        $this->sync([$this->offlineBill(1, ['sold_at' => $yesterday->setTime(15, 0)->toIso8601String()])])
+            ->assertJsonPath('results.0.status', 'synced')
+            ->assertJsonPath('results.0.issues.0.code', 'closed_day');
+        $this->sync([$this->offlineBill(2)])->assertJsonPath('results.0.issues', []);
+    }
+
     public function test_other_stores_never_see_held_bills(): void
     {
         $this->sync([$held = $this->offlineBill(1, ['items' => [['product_id' => $this->rice->id, 'qty' => 1, 'rate' => '1']]])])->assertOk();

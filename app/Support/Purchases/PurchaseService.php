@@ -9,6 +9,7 @@ use App\Models\PurchasePayment;
 use App\Models\StockMovement;
 use App\Models\Store;
 use App\Models\Supplier;
+use App\Support\Cash\ClosedDays;
 use App\Support\Catalogue\PriceHistory;
 use App\Support\Numbering\DocumentNumber;
 use App\Support\Stock\StockLedger;
@@ -34,6 +35,7 @@ class PurchaseService
         private readonly StockLedger $ledger,
         private readonly DocumentNumber $numbers,
         private readonly PriceHistory $history,
+        private readonly ClosedDays $closedDays,
     ) {}
 
     /**
@@ -155,6 +157,8 @@ class PurchaseService
 
             $amount = StockLedger::dec($payment['amount'] ?? 0, 2);
             if (bccomp($amount, '0', 2) > 0) {
+                // Paid on the purchase date: not into a day whose cash is already closed.
+                $this->closedDays->guard($locked->purchase_date, 'paid_now');
                 $this->addPayment($locked, [...$payment, 'amount' => $amount, 'paid_on' => $locked->purchase_date->toDateString()], $userId);
             }
 
@@ -176,6 +180,9 @@ class PurchaseService
                 throw ValidationException::withMessages(['amount' => __('Payments can only be added to posted purchases.')]);
             }
 
+            $paidOn = (string) ($data['paid_on'] ?? now()->toDateString());
+            $this->closedDays->guard($paidOn, 'paid_on');
+
             $amount = StockLedger::dec($data['amount'], 2);
             if (bccomp($amount, $locked->balance_due, 2) > 0) {
                 throw ValidationException::withMessages(['amount' => __('That is more than the balance due (:due).', ['due' => $locked->balance_due])]);
@@ -186,7 +193,7 @@ class PurchaseService
                 'supplier_id' => $locked->supplier_id,
                 'payment_method_id' => $data['payment_method_id'] ?? null,
                 'amount' => $amount,
-                'paid_on' => $data['paid_on'] ?? now()->toDateString(),
+                'paid_on' => $paidOn,
                 'reference' => $data['reference'] ?? null,
                 'created_by' => $userId,
             ]);
