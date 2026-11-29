@@ -196,8 +196,7 @@ class SaleService
             /** @var Customer $customer */
             $customer = Customer::query()->whereKey((string) $data['customer_id'])->lockForUpdate()->firstOrFail();
         }
-        $isInterstate = $customer !== null && $store->state_code !== null && $customer->state_code !== null
-            && $customer->state_code !== $store->state_code;
+        $isInterstate = self::isInterstate($store->state_code, $customer?->gstin, $customer?->state_code);
 
         try {
             $result = $this->calculator->calculate($lines, $data['bill_discount'] ?? 0, $isTaxInvoice, $isInterstate);
@@ -497,6 +496,19 @@ class SaleService
             ->selectRaw('coalesce(sp.selling_price, products.selling_price) as store_price')
             ->selectRaw('coalesce(sp.mrp, products.mrp) as store_mrp')
             ->selectRaw('coalesce(ps.qty, 0) as stock_qty');
+    }
+
+    /**
+     * IGST instead of CGST + SGST: only for a registered (GSTIN) customer of another state. A walk-in
+     * customer buys at the counter, so the supply is in the store's state whatever address they give.
+     * Mirrored by isInterstate in billing/Pos.vue.
+     */
+    public static function isInterstate(?string $storeState, ?string $customerGstin, ?string $customerState): bool
+    {
+        return $storeState !== null && $storeState !== ''
+            && $customerGstin !== null && $customerGstin !== ''
+            && $customerState !== null && $customerState !== ''
+            && $customerState !== $storeState;
     }
 
     /**

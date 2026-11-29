@@ -259,10 +259,12 @@ watch(held, (h) => localStorage.setItem(heldKey(), JSON.stringify(h)), {
     deep: true,
 });
 
+/** IGST only for a registered (GSTIN) customer of another state, as SaleService::isInterstate(). */
 const isInterstate = computed(
     () =>
         !!props.store.state_code &&
-        !!bill.value.customer?.state_code &&
+        !!bill.value.customer?.gstin &&
+        !!bill.value.customer.state_code &&
         bill.value.customer.state_code !== props.store.state_code,
 );
 

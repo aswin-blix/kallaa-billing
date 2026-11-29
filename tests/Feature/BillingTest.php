@@ -415,4 +415,20 @@ class BillingTest extends TestCase
 
         $this->actingAs($owner)->get(route('billing.upi-qr', ['amount' => 90]))->assertOk()->assertHeader('Content-Type', 'image/svg+xml');
     }
+
+    public function test_igst_only_for_a_registered_customer_of_another_state(): void
+    {
+        $walkIn = $this->customer(['name' => 'Walk-in from Karnataka', 'state_code' => '29', 'gstin' => null]);
+        $business = $this->customer(['name' => 'Bengaluru trader', 'state_code' => '29', 'gstin' => '29ABCDE1234F1Z5']);
+        $product = $this->product(['name' => 'Soap', 'selling_price' => '118', 'gst_rate' => '18', 'price_includes_tax' => true]);
+
+        foreach ([[$walkIn, false], [$business, true]] as [$customer, $igst]) {
+            $payload = $this->bill($product, ['customer_id' => $customer->id, 'items' => [['product_id' => $product->id, 'qty' => 1]], 'payments' => [['payment_method_id' => $this->method('cash'), 'amount' => 118]]]);
+            $this->sell($this->user(), $payload)->assertSessionHasNoErrors();
+            $sale = $this->asSystem(fn () => Sale::query()->findOrFail($payload['id']));
+            $this->assertSame($igst, $sale->is_interstate, $customer->name);
+            $this->assertSame($igst ? '18.00' : '0.00', $sale->igst_amount, $customer->name);
+            $this->assertSame($igst ? '0.00' : '9.00', $sale->cgst_amount, $customer->name);
+        }
+    }
 }
