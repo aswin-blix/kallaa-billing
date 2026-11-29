@@ -17,6 +17,8 @@ use InvalidArgumentException;
  *   - store prefix: 1-3 characters (stores.invoice_prefix)
  *   - series: the counter code for sales (A, B, ...), "0" for back-office documents
  *   - number: at least 4 digits, never more than 6, so the total is at most 16 characters (GST Rule 46)
+ *   - mark (optional): one letter before the number for documents that share the back-office series,
+ *     so they can't be mistaken for each other, e.g. receipts SK10/2627/R0001 vs purchases SK10/2627/0001
  *
  * The increment is a single atomic upsert, so two counters can never receive the same number.
  */
@@ -26,13 +28,13 @@ class DocumentNumber
 
     public function __construct(private readonly TenantContext $context) {}
 
-    public function next(string $docType, string $series = '0', ?DateTimeInterface $date = null): string
+    public function next(string $docType, string $series = '0', ?DateTimeInterface $date = null, string $mark = ''): string
     {
         $store = Store::query()->findOrFail($this->context->requireCurrentStoreId());
         $date ??= CarbonImmutable::now();
         $fiscalYear = FiscalYear::code($date);
 
-        $this->guard($docType, $series);
+        $this->guard($docType, $series, $mark);
 
         $row = DB::selectOne(
             <<<'SQL'
@@ -45,16 +47,16 @@ SQL,
             [(string) Str::uuid7(), $store->account_id, $store->id, $docType, $series, $fiscalYear],
         );
 
-        return self::format($store->invoice_prefix, $series, $fiscalYear, (int) $row->issued);
+        return self::format($store->invoice_prefix, $series, $fiscalYear, (int) $row->issued, $mark);
     }
 
-    public static function format(string $prefix, string $series, string $fiscalYear, int $number): string
+    public static function format(string $prefix, string $series, string $fiscalYear, int $number, string $mark = ''): string
     {
         if ($number < 1 || $number > 999_999) {
             throw new InvalidArgumentException('Document number out of range for this financial year.');
         }
 
-        $value = strtoupper($prefix).strtoupper($series).'/'.$fiscalYear.'/'.str_pad((string) $number, 4, '0', STR_PAD_LEFT);
+        $value = strtoupper($prefix).strtoupper($series).'/'.$fiscalYear.'/'.strtoupper($mark).str_pad((string) $number, 4, '0', STR_PAD_LEFT);
 
         if (strlen($value) > self::MAX_LENGTH) {
             throw new InvalidArgumentException("Document number {$value} is longer than ".self::MAX_LENGTH.' characters.');
@@ -63,7 +65,7 @@ SQL,
         return $value;
     }
 
-    private function guard(string $docType, string $series): void
+    private function guard(string $docType, string $series, string $mark = ''): void
     {
         if (! preg_match('/^[a-z_]{2,20}$/', $docType)) {
             throw new InvalidArgumentException('Invalid document type.');
@@ -71,6 +73,10 @@ SQL,
 
         if (! preg_match('/^[A-Z0-9]$/', $series)) {
             throw new InvalidArgumentException('Series must be one letter or digit.');
+        }
+
+        if (! preg_match('/^[A-Z]?$/', $mark)) {
+            throw new InvalidArgumentException('Mark must be empty or one capital letter.');
         }
     }
 }

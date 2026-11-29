@@ -20,6 +20,9 @@ class ReceiptService
 {
     public const DOC_TYPE = 'receipt';
 
+    /** Receipt numbers carry an R so they never read like a purchase number: SK10/2627/R0001. */
+    public const MARK = 'R';
+
     public function __construct(
         private readonly TenantContext $context,
         private readonly DocumentNumber $numbers,
@@ -73,7 +76,7 @@ class ReceiptService
             $receivedOn = (string) ($data['received_on'] ?? now()->toDateString());
             $receipt = Receipt::query()->create([
                 'store_id' => $storeId,
-                'number' => $this->numbers->next(self::DOC_TYPE, '0', now()),
+                'number' => $this->numbers->next(self::DOC_TYPE, '0', now(), self::MARK),
                 'customer_id' => $customer->id,
                 'payment_method_id' => $method->id,
                 'amount' => $amount,

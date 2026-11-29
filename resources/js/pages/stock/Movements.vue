@@ -75,6 +75,7 @@ const typeLabels: Record<string, string> = {
     purchase_cancel: 'Purchase cancelled',
     purchase_return: 'Return to supplier',
     sale: 'Sale',
+    sale_cancel: 'Bill cancelled',
     sale_return: 'Sale return',
     adjustment: 'Adjustment',
     wastage: 'Wastage',

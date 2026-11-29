@@ -34,6 +34,15 @@ class DocumentNumberTest extends TestCase
         DocumentNumber::format('SK1', 'A', '2627', 1_000_000);
     }
 
+    public function test_a_mark_letter_goes_before_the_number(): void
+    {
+        $this->assertSame('SK10/2627/R0001', DocumentNumber::format('SK1', '0', '2627', 1, 'R'));
+        $this->assertSame(16, strlen(DocumentNumber::format('SK1', '0', '2627', 99_999, 'R')));
+
+        $this->expectException(InvalidArgumentException::class);
+        DocumentNumber::format('SK1', '0', '2627', 100_000, 'R');
+    }
+
     public function test_numbers_are_consecutive_per_store_series_and_year(): void
     {
         $first = Store::factory()->create(['invoice_prefix' => 'SK1']);

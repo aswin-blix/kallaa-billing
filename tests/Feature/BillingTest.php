@@ -330,6 +330,7 @@ class BillingTest extends TestCase
         $this->assertSame('70.00', $this->asSystem(fn () => $customer->fresh()?->due_amount));
         $receipt = $this->asSystem(fn () => Receipt::query()->withCount('allocations')->firstOrFail());
         $this->assertSame(2, $receipt->allocations_count);
+        $this->assertMatchesRegularExpression('#^SK10/\d{4}/R0001$#', $receipt->number);
 
         $this->actingAs($manager)->get(route('receipts.index'))
             ->assertInertia(fn ($page) => $page->component('receipts/Index')->where('dues.0.due', '70.00'));
