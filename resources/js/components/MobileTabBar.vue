@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Link } from '@inertiajs/vue3';
+import { Link, usePage } from '@inertiajs/vue3';
 import type { InertiaLinkProps } from '@inertiajs/vue3';
 import {
     ChartColumn,
@@ -14,12 +14,16 @@ import { useCurrentUrl } from '@/composables/useCurrentUrl';
 import { useTrans } from '@/composables/useTrans';
 import { dashboard } from '@/routes';
 import { create as billingCreate } from '@/routes/billing';
+import { index as reportsIndex } from '@/routes/reports';
 import { index as salesIndex } from '@/routes/sales';
 
 /** Bottom tabs on phones; "More" opens the full menu. */
 const { t } = useTrans();
 const { isCurrentUrl } = useCurrentUrl();
 const { setOpenMobile } = useSidebar();
+const canSeeReports = (
+    usePage().props.auth.permissions as string[] | undefined
+)?.includes('reports.view');
 
 type Tab = {
     title: string;
@@ -31,7 +35,11 @@ const tabs: Tab[] = [
     { title: 'Home', icon: LayoutDashboard, href: dashboard() },
     { title: 'New bill', icon: ShoppingCart, href: billingCreate() },
     { title: 'Bills', icon: ReceiptText, href: salesIndex() },
-    { title: 'Reports', icon: ChartColumn, href: null },
+    {
+        title: 'Reports',
+        icon: ChartColumn,
+        href: canSeeReports ? reportsIndex() : null,
+    },
 ];
 </script>
 

@@ -39,6 +39,7 @@ import { index as productsIndex } from '@/routes/products';
 import { index as purchasesIndex } from '@/routes/purchases';
 import { index as receiptsIndex } from '@/routes/receipts';
 import { index as reorderIndex } from '@/routes/reorder';
+import { index as reportsIndex } from '@/routes/reports';
 import { index as salesIndex } from '@/routes/sales';
 import { index as staffIndex } from '@/routes/staff';
 import {
@@ -207,8 +208,8 @@ export const appNavigation: AppNavGroup[] = [
             {
                 title: 'Reports',
                 icon: ChartColumn,
-                href: null,
-                phase: 7,
+                href: reportsIndex(),
+                permission: 'reports.view',
                 keywords: 'profit loss gst summary',
             },
         ],

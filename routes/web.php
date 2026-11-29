@@ -14,6 +14,7 @@ use App\Http\Controllers\ProductLookupController;
 use App\Http\Controllers\PurchaseController;
 use App\Http\Controllers\ReceiptController;
 use App\Http\Controllers\ReorderController;
+use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SaleController;
 use App\Http\Controllers\StaffController;
 use App\Http\Controllers\StockAdjustmentController;
@@ -119,6 +120,13 @@ Route::middleware(['auth'])->group(function () {
             Route::post('day-closing', [DayClosingController::class, 'store'])->name('day-closing.store');
             Route::get('day-closing/{closing}', [DayClosingController::class, 'show'])->whereUuid('closing')->name('day-closing.show');
             Route::delete('day-closing/{closing}', [DayClosingController::class, 'destroy'])->whereUuid('closing')->name('day-closing.destroy');
+        });
+
+        Route::middleware('can:reports.view')->group(function () {
+            Route::get('reports', [ReportController::class, 'index'])->name('reports.index');
+            Route::get('reports/{report}', [ReportController::class, 'show'])->where('report', '[a-z0-9-]+')->name('reports.show');
+            Route::get('reports/{report}/excel', [ReportController::class, 'excel'])->where('report', '[a-z0-9-]+')->name('reports.excel');
+            Route::get('reports/{report}/print', [ReportController::class, 'print'])->where('report', '[a-z0-9-]+')->name('reports.print');
         });
 
         Route::middleware('can:stock.manage')->group(function () {
