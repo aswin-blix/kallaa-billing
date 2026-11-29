@@ -19,7 +19,7 @@ It uses the old HSBill app (https://sivatask.free.nf) as a **functional referenc
 1. **Local first.** Build and test every phase on the Mac. Deploy to Hostinger only after the owner confirms the phase locally.
 2. **One phase at a time.** The owner says "Start Phase N"; do not start the next phase unasked.
 3. **Hosting as cheap as possible** — everything must fit on one Hostinger KVM 1 (1 vCPU, 4 GB RAM).
-4. Commit / push only when the owner asks (the folder is not a git repo yet).
+4. Commit regularly: small, logical commits on `main` after each working step that passes the checks (owner's standing request, 2026-11-29). No remote yet; push only when the owner asks.
 5. Never put real credentials in docs or chat. Local demo logins live only in [local-dev.md](local-dev.md).
 
 ## Stack

@@ -10,7 +10,7 @@ _Last updated: 2026-11-29 (Phase 5 billing built and checked in the browser)_
 - **Phases 1–5 are built locally.** Phase 5 (billing) passes all automated checks and was clicked through in the browser (desktop + phone width). Waiting for the owner to check Phases 4 and 5.
 - Phase 4's own click-through was never done separately, but billing exercised its stock (stock out, cancel back in).
 - Local server: `php artisan serve` on http://127.0.0.1:8000 (see [local-dev.md](local-dev.md)). This browser profile is registered as counter A of SK Supermarket.
-- Not a git repo, nothing committed, nothing deployed.
+- Git repo on `main` (first commits 2026-11-29, no remote). Commit regularly. Nothing deployed.
 
 ## Last check results (end of Phase 5)
 

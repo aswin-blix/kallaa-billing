@@ -3,6 +3,12 @@
 > Append-only, newest entry at the top. One entry per working session or phase step: what was done, checks run, problems hit and how they were fixed, what is left.
 > Format: `## YYYY-MM-DD — short title`.
 
+## 2026-11-29 — First commits
+
+- Owner asked to commit everything in batches and to commit regularly from now on. The folder already had `git init` (branch `main`, no commits, no remote).
+- Six commits by area: scaffold/config, database, backend, UI, tests, docs. Checked first: `.env` and `.claude/` are ignored; only the documented local demo password is in the seeder.
+- Rule changed in AGENTS.md / PLAN.md: commit regularly; push only when asked. Note: `AGENTS.md` and `CLAUDE.md` are in `.gitignore` (Laravel Boost default), so they are not tracked.
+
 ## 2026-11-29 — Phase 5: billing built
 
 - Ran migration `000800`. Added models `Sale`, `SaleItem`, `SalePayment`, `Receipt`; `SaleCalculator`, `ScaleBarcode`, `UpiQr`, `SaleService`, `ReceiptService`; controllers `BillingController`, `SaleController`, `ReceiptController`, `BillSettingsController`; pages `billing/Pos`, `sales/Index`, `sales/Show`, `receipts/Index`, `store/BillSettings`; receipt Blade view; `lib/sale.ts`. Scale code field on the product form; scale codes on the demo kg items (seeder + local DB).
