@@ -3,6 +3,13 @@
 > Append-only, newest entry at the top. One entry per working session or phase step: what was done, checks run, problems hit and how they were fixed, what is left.
 > Format: `## YYYY-MM-DD — short title`.
 
+## 2026-11-29 — Full-codebase audit (read-only)
+
+- Owner asked for a security / RLS / financial / offline / performance audit. No application code changed. Report: [AUDIT-2026-11-29.md](AUDIT-2026-11-29.md).
+- Checks run: tests 162 passed, phpstan 0 errors, pint pass, types/lint pass, build pass; live DB roles, grants, RLS policies and FKs verified with psql.
+- Result: no cross-tenant (Critical) finding. 7 High (offline number series can be bricked, SW cache + IndexedDB survive logout, day closing skips un-closed days, unbounded catalogue endpoint, POS bricked by bad localStorage, sync 500 on non-validation errors, import race), 19 Medium, 21 Low, docs gaps. Top 10 action plan in the report.
+- Left: owner decides which fixes to make before Phase 10; the audit report's §5 is the suggested order.
+
 ## 2026-11-29 — Session wrap-up
 
 - Phase 9 report sent to the owner. No code changes. Added handoff notes to PROGRESS.md (local data and browser state) for the next session.

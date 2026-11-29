@@ -3,7 +3,7 @@
 > Update this file at the end of every working session and whenever a phase changes status.
 > Keep it short and current: it is the first thing the next agent reads after [README.md](README.md).
 
-_Last updated: 2026-11-29 (Phase 9 built, browser-checked and committed)_
+_Last updated: 2026-11-29 (full audit done, see AUDIT-2026-11-29.md)_
 
 ## Where we are
 
@@ -110,13 +110,14 @@ _Last updated: 2026-11-29 (Phase 9 built, browser-checked and committed)_
 - Phase 6: transfers are received in full (no partial receipt); no recipes / saved processing templates; day closing is per store, not per counter, and has no denomination count; receiving a transfer was tested automatically but not clicked through (needs a login at SK Fresh).
 - Phase 7: the 13 report names are our choice (HSBill's list wasn't in the docs) — owner to confirm; no GSTR-1 JSON / Tally export yet; dashboard figures are not cached;.
 - Phase 8: no licence payments / invoices, no expiry reminders by SMS or e-mail, no "support access", no account deletion, admin 2FA not enforced, admin pages English-only.
-- Phase 9: no offline login (log in before the internet goes), no UPI QR / WhatsApp for offline bills, no offline cancel / receive; the cached billing page holds the last user's name on that device; iPhones/iPads are not recommended as counters.
+- Phase 9: no offline login (log in before the internet goes), no UPI QR / WhatsApp for offline bills, no offline cancel / receive; the cached billing page and IndexedDB survive logout on a shared PC (audit H2/M3); iPhones/iPads are not recommended as counters.
 - `.claude/launch.json` exists but the preview tool did not pick it up; the server is started with `php artisan serve` instead.
 
 ## Next up
 
-1. Owner checks Phases 4–9 locally (see the "Trying …" sections in [local-dev.md](local-dev.md)) and confirms or changes the list of 13 reports.
-2. Fix anything found, then wait for "Start Phase 10" (GST e-invoice).
+1. Owner reads [AUDIT-2026-11-29.md](AUDIT-2026-11-29.md) and picks the fixes from its Top 10 (High items H1–H7 recommended before Phase 10).
+2. Owner checks Phases 4–9 locally (see the "Trying …" sections in [local-dev.md](local-dev.md)) and confirms or changes the list of 13 reports.
+3. Fix anything found, then wait for "Start Phase 10" (GST e-invoice).
 
 ### Handoff notes (end of 2026-11-29 session)
 
