@@ -22,6 +22,7 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
@@ -167,6 +168,9 @@ class OfflineBillingController extends Controller
                 continue;
             }
 
+            // The person who made the bill on the counter (maybe not the login sending it now).
+            [$maker, $makerIssues] = $this->maker($raw, $user);
+
             // Already with a manager, or already decided: never save it a second way.
             if ($answer = $this->alreadyHeld($id)) {
                 $results[] = $answer;
@@ -183,7 +187,9 @@ class OfflineBillingController extends Controller
                     throw ValidationException::withMessages(['sale' => $problem]);
                 }
 
-                ['sale' => $sale, 'duplicate' => $duplicate] = $this->sales->createOffline($data, $user, $counter);
+                ['sale' => $sale, 'duplicate' => $duplicate] = $this->sales->createOffline(
+                    $data, $maker, $counter, syncedBy: $user->id, issues: $makerIssues,
+                );
                 $results[] = [
                     'id' => $id,
                     'status' => $duplicate ? 'duplicate' : 'synced',
@@ -194,15 +200,43 @@ class OfflineBillingController extends Controller
             } catch (ValidationException|InsufficientStock $e) {
                 $message = (string) ($e instanceof ValidationException ? collect($e->errors())->flatten()->first() : $e->getMessage());
                 $idTaken = $e instanceof ValidationException && array_key_exists('id', $e->errors());
-                $results[] = $this->hold($id, $raw, $message, $user, $counter, newId: $idTaken);
+                $results[] = $this->hold($id, $raw, $message, $maker, $counter, newId: $idTaken);
             } catch (Throwable $e) {
                 // One bill must never stop the others: the server keeps it for a manager instead.
                 report($e);
-                $results[] = $this->hold($id, $raw, __('The server could not save this bill. A manager can try it again from the review page.'), $user, $counter);
+                $results[] = $this->hold($id, $raw, __('The server could not save this bill. A manager can try it again from the review page.'), $maker, $counter);
             }
         }
 
         return response()->json(['results' => $results]);
+    }
+
+    /**
+     * Who made this bill: the user the counter says, if they belong to this store (even if switched
+     * off since), otherwise the login sending it, with a note for the manager.
+     *
+     * @param  array<string, mixed>  $raw
+     * @return array{0: User, 1: list<array{code: string, message: string}>}
+     */
+    private function maker(array $raw, User $sender): array
+    {
+        $id = $raw['user_id'] ?? null;
+        if ($id === null || $id === '' || (string) $id === (string) $sender->id) {
+            return [$sender, []];
+        }
+
+        $storeId = $this->context->requireCurrentStoreId();
+        $maker = ctype_digit((string) $id) ? User::query()->whereKey((int) $id)->first() : null;
+        $inStore = $maker !== null && ($maker->isOwner() || DB::table('store_user')->where('user_id', $maker->id)->where('store_id', $storeId)->exists());
+
+        if ($maker !== null && $inStore) {
+            return [$maker, []];
+        }
+
+        return [$sender, [[
+            'code' => 'unknown_cashier',
+            'message' => __('Made by a login that is not part of this store; saved under :name, who sent it.', ['name' => $sender->name]),
+        ]]];
     }
 
     /**
@@ -276,6 +310,7 @@ class OfflineBillingController extends Controller
             'bill_discount' => ['nullable', 'numeric', 'min:0', 'max:9999999'],
             'notes' => ['nullable', 'string', 'max:300'],
             'grand_total' => ['nullable', 'numeric'],
+            'user_id' => ['nullable', 'integer'],
             'items' => ['required', 'array', 'min:1', 'max:'.BillingController::MAX_LINES],
             'items.*.product_id' => ['required', 'uuid'],
             'items.*.qty' => ['required', 'numeric', 'gt:0', 'max:99999'],

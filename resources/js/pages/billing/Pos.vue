@@ -746,6 +746,9 @@ async function saveOffline(): Promise<void> {
             number,
             sold_at: now.toISOString(),
             grand_total: totals.grandTotal,
+            // Who made it: the bill may be sent later under someone else's login.
+            user_id:
+                (page.props.auth.user as { id?: number } | null)?.id ?? null,
             mode: mode.value,
             customer_id: b.customer?.id ?? null,
             customer_name: b.customer ? null : b.customerName || null,

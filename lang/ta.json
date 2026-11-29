@@ -625,5 +625,6 @@
     "The licence ended more than :days days ago.": "உரிமம் முடிந்து :days நாட்களுக்கு மேல் ஆகிவிட்டது.",
     "Billed after the licence ended.": "உரிமம் முடிந்த பிறகு போடப்பட்ட பில்.",
     "A manager discarded this bill, so it was not saved.": "மேலாளர் இந்த பில்லை நிராகரித்ததால் அது சேமிக்கப்படவில்லை.",
-    ":count waiting bills had been discarded by a manager and were not saved.": ":count காத்திருந்த பில்களை மேலாளர் நிராகரித்திருந்ததால் அவை சேமிக்கப்படவில்லை."
+    ":count waiting bills had been discarded by a manager and were not saved.": ":count காத்திருந்த பில்களை மேலாளர் நிராகரித்திருந்ததால் அவை சேமிக்கப்படவில்லை.",
+    "Made by a login that is not part of this store; saved under :name, who sent it.": "இந்தக் கடையைச் சேராத உள்நுழைவால் போடப்பட்டது; அனுப்பிய :name பெயரில் சேமிக்கப்பட்டது."
 }

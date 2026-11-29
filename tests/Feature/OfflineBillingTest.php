@@ -392,6 +392,28 @@ class OfflineBillingTest extends TestCase
         $this->assertSame(2, $this->asSystem(fn () => SyncFailure::query()->findOrFail($open['id'])->attempts));
     }
 
+    public function test_a_bill_keeps_the_person_who_made_it_whoever_sends_it(): void
+    {
+        // Cashier made it offline and logged out; the manager's login sends it later.
+        $this->sync([$bill = $this->offlineBill(1, ['user_id' => $this->cashier->id])], $this->manager)
+            ->assertJsonPath('results.0.status', 'synced')->assertJsonPath('results.0.issues', []);
+        $sale = $this->asSystem(fn () => Sale::query()->findOrFail($bill['id']));
+        $this->assertSame($this->cashier->id, $sale->created_by);
+        $this->assertSame($this->manager->id, $sale->synced_by);
+
+        // The cashier's permissions apply: a price they couldn't give is held, even though the manager could.
+        $this->sync([$cheap = $this->offlineBill(2, ['user_id' => $this->cashier->id, 'items' => [['product_id' => $this->rice->id, 'qty' => 1, 'rate' => '1']], 'payments' => [['payment_method_id' => $this->methodId('cash'), 'amount' => 1]]])], $this->manager)
+            ->assertJsonPath('results.0.status', 'held');
+        $this->assertSame($this->cashier->id, $this->asSystem(fn () => SyncFailure::query()->findOrFail($cheap['id'])->user_id));
+
+        // A user of another store (or account) is not believed: saved under the sender, flagged.
+        $stranger = $this->shopUser(User::ROLE_CASHIER, $this->storeWithLicence(['account_id' => $this->shop->account_id]));
+        $this->sync([$odd = $this->offlineBill(3, ['user_id' => $stranger->id])], $this->manager)
+            ->assertJsonPath('results.0.status', 'synced')
+            ->assertJsonPath('results.0.issues.0.code', 'unknown_cashier');
+        $this->assertSame($this->manager->id, $this->asSystem(fn () => Sale::query()->findOrFail($odd['id'])->created_by));
+    }
+
     public function test_other_stores_never_see_held_bills(): void
     {
         $this->sync([$held = $this->offlineBill(1, ['items' => [['product_id' => $this->rice->id, 'qty' => 1, 'rate' => '1']]])])->assertOk();

@@ -55,6 +55,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon $created_at
  * @property string $origin online | offline
  * @property Carbon|null $synced_at
+ * @property int|null $synced_by
  * @property string|null $printed_number
  * @property list<array{code: string, message: string}>|null $sync_issues
  * @property Carbon|null $reviewed_at
@@ -67,7 +68,7 @@ use Illuminate\Support\Carbon;
     'item_count', 'total_qty', 'gross_amount', 'line_discount', 'bill_discount', 'taxable_amount', 'cgst_amount',
     'sgst_amount', 'igst_amount', 'round_off', 'grand_total', 'paid_amount', 'tendered_amount', 'change_returned',
     'refunded_amount', 'cost_amount', 'notes', 'created_by', 'cancelled_by', 'cancelled_at', 'cancel_reason',
-    'origin', 'synced_at', 'printed_number', 'sync_issues', 'reviewed_at', 'reviewed_by',
+    'origin', 'synced_at', 'synced_by', 'printed_number', 'sync_issues', 'reviewed_at', 'reviewed_by',
 ])]
 class Sale extends Model
 {

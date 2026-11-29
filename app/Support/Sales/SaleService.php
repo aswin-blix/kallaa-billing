@@ -67,10 +67,13 @@ class SaleService
      * (a price or discount the cashier wasn't allowed to give) throws and becomes a sync failure.
      *
      * @param  array<string, mixed>  $data  as create(), plus number (printed on paper) and sold_at
+     * @param  User  $user  who made the bill (their permissions apply)
      * @param  bool  $trusted  a manager accepted it from the review page: skip the price checks
+     * @param  int|null  $syncedBy  the login that sent it, when not the person who made it
+     * @param  list<array{code: string, message: string}>  $issues  notes found before saving
      * @return array{sale: Sale, duplicate: bool}
      */
-    public function createOffline(array $data, User $user, Device $counter, bool $trusted = false, ?int $createdBy = null): array
+    public function createOffline(array $data, User $user, Device $counter, bool $trusted = false, ?int $createdBy = null, ?int $syncedBy = null, array $issues = []): array
     {
         $id = (string) $data['id'];
 
@@ -92,6 +95,8 @@ class SaleService
             'sold_at' => (string) ($data['sold_at'] ?? ''),
             'trusted' => $trusted,
             'created_by' => $createdBy,
+            'synced_by' => $syncedBy,
+            'issues' => $issues,
         ];
 
         // Two tries: a clash on the printed number (another request claimed it at the same moment)
@@ -113,11 +118,11 @@ class SaleService
 
     /**
      * @param  array<string, mixed>  $data
-     * @param  array{number: string, sold_at: string, trusted: bool, created_by: int|null}|null  $offline
+     * @param  array{number: string, sold_at: string, trusted: bool, created_by: int|null, synced_by: int|null, issues: list<array{code: string, message: string}>}|null  $offline
      */
     private function store(string $id, array $data, User $user, Device $counter, ?array $offline = null): Sale
     {
-        $issues = [];
+        $issues = $offline['issues'] ?? [];
         $trusted = $offline['trusted'] ?? false;
         $store = Store::query()->findOrFail($this->context->requireCurrentStoreId());
         // A manager accepting a held offline bill may do so after its counter was removed.
@@ -265,6 +270,7 @@ class SaleService
             'created_by' => $offline['created_by'] ?? $user->id,
             'origin' => $offline === null ? Sale::ONLINE : Sale::OFFLINE,
             'synced_at' => $offline === null ? null : now(),
+            'synced_by' => $offline === null ? null : ($offline['synced_by'] ?? $user->id),
             'printed_number' => $printed,
         ]);
         $sale->save();
