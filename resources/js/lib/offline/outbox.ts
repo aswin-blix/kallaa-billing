@@ -1,5 +1,5 @@
 import type { Numbering } from '@/lib/offline/catalogue';
-import { kvGet, kvSet, outboxDelete, outboxList } from '@/lib/offline/db';
+import { kvGet, kvUpdate, outboxDelete, outboxList } from '@/lib/offline/db';
 
 /**
  * The counter's bill numbers and the queue of bills made offline.
@@ -38,17 +38,18 @@ export async function adoptNumbering(
     waiting: number,
 ): Promise<void> {
     if (!server) return;
-    const local = await getNumbering(storeId);
-    const sameSeries =
-        local &&
-        local.series === server.series &&
-        local.prefix === server.prefix &&
-        local.fiscal_year === server.fiscal_year;
-    const next =
-        sameSeries && waiting > 0
-            ? Math.max(local.next, server.next)
-            : server.next;
-    await kvSet(numberingKey(storeId), { ...server, next });
+    await kvUpdate<Numbering, void>(numberingKey(storeId), (local) => {
+        const sameSeries =
+            local &&
+            local.series === server.series &&
+            local.prefix === server.prefix &&
+            local.fiscal_year === server.fiscal_year;
+        const next =
+            sameSeries && waiting > 0
+                ? Math.max(local.next, server.next)
+                : server.next;
+        return { value: { ...server, next }, result: undefined };
+    });
 }
 
 /** After an online bill: the series continues after its number. */
@@ -56,12 +57,16 @@ export async function noteUsedNumber(
     storeId: string,
     number: string,
 ): Promise<void> {
-    const local = await getNumbering(storeId);
     const match = /\/(\d{4})\/(\d+)$/.exec(number);
-    if (!local || !match || match[1] !== local.fiscal_year) return;
+    if (!match) return;
     const used = Number(match[2]);
-    if (used >= local.next)
-        await kvSet(numberingKey(storeId), { ...local, next: used + 1 });
+    await kvUpdate<Numbering, void>(numberingKey(storeId), (local) => ({
+        value:
+            local && match[1] === local.fiscal_year && used >= local.next
+                ? { ...local, next: used + 1 }
+                : undefined,
+        result: undefined,
+    }));
 }
 
 /** The next number for an offline bill (a new financial year starts again at 1). */
@@ -69,16 +74,19 @@ export async function takeNumber(
     storeId: string,
     at: Date,
 ): Promise<string | null> {
-    const local = await getNumbering(storeId);
-    if (!local) return null;
     const fy = fiscalYearCode(at);
-    const value = local.fiscal_year === fy ? local.next : 1;
-    await kvSet(numberingKey(storeId), {
-        ...local,
-        fiscal_year: fy,
-        next: value + 1,
-    });
-    return formatNumber(local, fy, value);
+    // One transaction: two tabs billing at the same moment get different numbers.
+    return kvUpdate<Numbering, string | null>(
+        numberingKey(storeId),
+        (local) => {
+            if (!local) return { value: undefined, result: null };
+            const value = local.fiscal_year === fy ? local.next : 1;
+            return {
+                value: { ...local, fiscal_year: fy, next: value + 1 },
+                result: formatNumber(local, fy, value),
+            };
+        },
+    );
 }
 
 export type SyncResult = {
@@ -118,12 +126,27 @@ function xsrfToken(): string {
 
 const BATCH = 25;
 
-/** Send waiting bills in the order they were made. Each bill the server has (saved or held) leaves the queue. */
+/**
+ * Send waiting bills in the order they were made. Each bill the server has (saved or held) leaves
+ * the queue. Only one tab sends at a time; another tab asking meanwhile just skips this round.
+ */
 export async function sendOutbox(
     url: string,
     storeId: string,
 ): Promise<SyncSummary> {
-    const summary: SyncSummary = {
+    const locks =
+        typeof navigator !== 'undefined' ? navigator.locks : undefined;
+    if (!locks) return send(url, storeId);
+    const sent = await locks.request(
+        `kallaa-outbox:${storeId}`,
+        { ifAvailable: true },
+        (lock) => (lock ? send(url, storeId) : null),
+    );
+    return sent ?? emptySummary();
+}
+
+function emptySummary(): SyncSummary {
+    return {
         sent: 0,
         held: [],
         discarded: [],
@@ -133,6 +156,10 @@ export async function sendOutbox(
         problem: null,
         failed: 0,
     };
+}
+
+async function send(url: string, storeId: string): Promise<SyncSummary> {
+    const summary = emptySummary();
     const waiting = await outboxList(storeId);
 
     for (let i = 0; i < waiting.length; i += BATCH) {

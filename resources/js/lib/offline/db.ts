@@ -55,6 +55,32 @@ export async function kvSet(key: string, value: unknown): Promise<void> {
     await done((await store('kv', 'readwrite')).put(value, key));
 }
 
+/**
+ * Read and change one kv entry in a single readwrite transaction. IndexedDB runs readwrite
+ * transactions on the same store one after another, even across tabs, so two tabs can never both
+ * read the same value before either writes (e.g. take the same bill number). `change` must not await.
+ */
+export async function kvUpdate<T, R = T | undefined>(
+    key: string,
+    change: (current: T | undefined) => { value: T | undefined; result: R },
+): Promise<R> {
+    const db = await open();
+    return new Promise<R>((resolve, reject) => {
+        const tx = db.transaction('kv', 'readwrite');
+        const kv = tx.objectStore('kv');
+        let result: R;
+        const request = kv.get(key);
+        request.onsuccess = () => {
+            const next = change(request.result as T | undefined);
+            result = next.result;
+            if (next.value !== undefined) kv.put(next.value, key);
+        };
+        tx.oncomplete = () => resolve(result);
+        tx.onerror = () => reject(tx.error);
+        tx.onabort = () => reject(tx.error);
+    });
+}
+
 /** Remove every kv entry whose key starts with this prefix (e.g. "catalogue:"). */
 export async function kvDeletePrefix(prefix: string): Promise<void> {
     const kv = await store('kv', 'readwrite');
