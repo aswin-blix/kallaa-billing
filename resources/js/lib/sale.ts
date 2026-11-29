@@ -1,8 +1,20 @@
 /**
- * Bill maths for the billing screen. Mirrors App\Support\Sales\SaleCalculator;
- * the server recalculates on save, so these numbers are only for display.
+ * Bill maths for the billing screen. Mirrors App\Support\Sales\SaleCalculator step by step;
+ * the server recalculates on save. Checked against the server by tests/fixtures/calculator-parity.json.
  */
-import { round } from '@/lib/purchase';
+import {
+    add,
+    dec,
+    div,
+    max,
+    min,
+    mul,
+    round,
+    sub,
+    sum,
+    toNumber,
+} from '@/lib/decimal';
+import type { Dec } from '@/lib/decimal';
 
 export type SaleLineInput = {
     qty: string | number;
@@ -36,11 +48,10 @@ export type SaleTotals = {
     grandTotal: number;
 };
 
-const num = (v: string | number | undefined | null): number => {
-    const n = typeof v === 'number' ? v : Number(v);
-    return Number.isFinite(n) ? n : 0;
-};
-
+/**
+ * Same steps and rounding as the server (exact decimals, see decimal.ts), so the preview and an
+ * offline receipt match the saved bill to the paisa.
+ */
 export function calculateSale(
     lines: SaleLineInput[],
     options: {
@@ -49,78 +60,84 @@ export function calculateSale(
         isInterstate: boolean;
     },
 ): { lines: SaleLineResult[]; totals: SaleTotals } {
+    const hundred = dec(100, 0);
     const prepared = lines.map((line) => {
-        const gross = round(num(line.qty) * num(line.rate));
-        const discount = round((gross * num(line.discount_pct)) / 100);
+        const qty = dec(line.qty, 3);
+        const gross = round(mul(qty, dec(line.rate, 2)), 2);
+        const discount = round(
+            div(mul(gross, dec(line.discount_pct ?? 0, 2)), hundred),
+            2,
+        );
         return {
+            qty,
             gross,
             discount,
-            net: round(gross - discount),
-            gst: options.isTaxInvoice ? num(line.gst_rate) : 0,
+            net: sub(gross, discount),
+            gst: options.isTaxInvoice ? dec(line.gst_rate ?? 0, 2) : 0n,
             includes: line.price_includes_tax,
         };
     });
-    const sumNet = round(prepared.reduce((a, l) => a + l.net, 0));
-    const billDiscount = Math.min(
-        Math.max(round(num(options.billDiscount)), 0),
-        sumNet,
-    );
+    const sumNet = sum(prepared.map((l) => l.net));
+    // The server refuses a bill discount outside 0 … bill value; the screen just limits it.
+    const billDiscount = min(max(dec(options.billDiscount, 2), 0n), sumNet);
 
-    let allocated = 0;
-    const results: SaleLineResult[] = prepared.map((l, i) => {
-        let share = 0;
-        if (billDiscount > 0 && sumNet > 0) {
+    let allocated = 0n;
+    const exact = prepared.map((l, i) => {
+        let share = 0n;
+        if (billDiscount > 0n && sumNet > 0n) {
             share =
                 i === prepared.length - 1
-                    ? round(billDiscount - allocated)
-                    : round((billDiscount * l.net) / sumNet);
-            allocated = round(allocated + share);
+                    ? sub(billDiscount, allocated)
+                    : round(div(mul(billDiscount, l.net), sumNet), 2);
+            allocated = add(allocated, share);
         }
-        const after = round(l.net - share);
-        let taxable: number;
-        let tax: number;
+        const after = sub(l.net, share);
+        let taxable: Dec;
+        let tax: Dec;
         if (l.includes) {
-            taxable = round((after * 100) / (100 + l.gst));
-            tax = round(after - taxable);
+            taxable = round(div(mul(after, hundred), add(hundred, l.gst)), 2);
+            tax = sub(after, taxable);
         } else {
             taxable = after;
-            tax = round((taxable * l.gst) / 100);
+            tax = round(div(mul(taxable, l.gst), hundred), 2);
         }
         return {
             gross: l.gross,
             discount: l.discount,
-            billDiscountShare: share,
+            share,
             taxable,
             tax,
-            total: round(taxable + tax),
+            total: add(taxable, tax),
         };
     });
 
-    const sum = (key: keyof SaleLineResult) =>
-        round(results.reduce((acc, r) => acc + r[key], 0));
-    const tax = sum('tax');
-    const total = sum('total');
-    const cgst = options.isInterstate ? 0 : round(tax / 2);
+    const total = sum(exact.map((r) => r.total));
+    const tax = sum(exact.map((r) => r.tax));
+    const cgst = options.isInterstate ? 0n : round(div(tax, dec(2, 0)), 2);
     const grandTotal = round(total, 0);
 
     return {
-        lines: results,
+        lines: exact.map((r) => ({
+            gross: toNumber(r.gross),
+            discount: toNumber(r.discount),
+            billDiscountShare: toNumber(r.share),
+            taxable: toNumber(r.taxable),
+            tax: toNumber(r.tax),
+            total: toNumber(r.total),
+        })),
         totals: {
             items: lines.length,
-            qty: round(
-                lines.reduce((a, l) => a + num(l.qty), 0),
-                3,
-            ),
-            gross: sum('gross'),
-            lineDiscount: sum('discount'),
-            billDiscount,
-            taxable: sum('taxable'),
-            cgst,
-            sgst: options.isInterstate ? 0 : round(tax - cgst),
-            igst: options.isInterstate ? tax : 0,
-            tax,
-            roundOff: round(grandTotal - total),
-            grandTotal,
+            qty: toNumber(sum(prepared.map((l) => l.qty))),
+            gross: toNumber(sum(exact.map((r) => r.gross))),
+            lineDiscount: toNumber(sum(exact.map((r) => r.discount))),
+            billDiscount: toNumber(billDiscount),
+            taxable: toNumber(sum(exact.map((r) => r.taxable))),
+            cgst: toNumber(cgst),
+            sgst: toNumber(options.isInterstate ? 0n : sub(tax, cgst)),
+            igst: toNumber(options.isInterstate ? tax : 0n),
+            tax: toNumber(tax),
+            roundOff: toNumber(sub(grandTotal, total)),
+            grandTotal: toNumber(grandTotal),
         },
     };
 }

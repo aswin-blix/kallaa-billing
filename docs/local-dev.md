@@ -33,6 +33,14 @@ php artisan test                                   # includes cross-account / cr
 vendor/bin/phpstan analyse --memory-limit=1G
 vendor/bin/pint --test
 npm run types:check && npm run check
+npm test                                           # browser maths vs server (tests/fixtures/calculator-parity.json)
+npm run build
+```
+
+After a deliberate change to the bill or purchase maths, regenerate the shared fixture from the PHP calculators and re-run both sides:
+
+```bash
+UPDATE_PARITY_FIXTURE=1 php artisan test --filter=CalculatorParity && npm test
 ```
 
 ## Demo logins (local only — password for all: `password`)

@@ -10,7 +10,7 @@ Read [docs/README.md](docs/README.md) first, then [docs/PROGRESS.md](docs/PROGRE
 - Use PHP 8.4: `export PATH="/opt/homebrew/opt/php@8.4/bin:/opt/homebrew/opt/postgresql@17/bin:$PATH"`.
 - Migrations always run as the schema owner: `php artisan migrate --database=pgsql_owner`.
 - Every new tenant table needs RLS (`App\Support\Tenancy\Rls`) and an isolation test. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
-- Before saying work is done, run: `php artisan test`, `vendor/bin/phpstan analyse --memory-limit=1G`, `vendor/bin/pint --test`, `npm run types:check && npm run check`, `npm run build`.
+- Before saying work is done, run: `php artisan test`, `vendor/bin/phpstan analyse --memory-limit=1G`, `vendor/bin/pint --test`, `npm run types:check && npm run check`, `npm test`, `npm run build`.
 - Don't put real credentials in code, docs or chat.
 
 ## Keep the docs updated (required)

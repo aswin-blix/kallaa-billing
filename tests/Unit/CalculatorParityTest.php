@@ -1,0 +1,140 @@
+<?php
+
+namespace Tests\Unit;
+
+use App\Support\Purchases\PurchaseCalculator;
+use App\Support\Sales\SaleCalculator;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * The billing screen and purchase form (resources/js/lib/sale.ts, purchase.ts) must show the same
+ * paise as the server. tests/fixtures/calculator-parity.json holds inputs with the server's answers;
+ * this test checks the PHP side, resources/js/lib/calculators.test.ts checks the browser side.
+ *
+ * After a deliberate change to the maths, regenerate it:  UPDATE_PARITY_FIXTURE=1 php artisan test --filter=CalculatorParity
+ */
+class CalculatorParityTest extends TestCase
+{
+    private const FIXTURE = __DIR__.'/../fixtures/calculator-parity.json';
+
+    public function test_server_calculators_still_give_the_recorded_answers(): void
+    {
+        if (getenv('UPDATE_PARITY_FIXTURE')) {
+            // One case per line: small, and a change shows up as a readable diff.
+            $data = $this->generate();
+            $lines = fn (array $cases) => implode(",\n", array_map(fn ($c) => '    '.json_encode($c, JSON_UNESCAPED_SLASHES), $cases));
+            file_put_contents(self::FIXTURE, "{\n\"sales\": [\n".$lines($data['sales'])."\n],\n\"purchases\": [\n".$lines($data['purchases'])."\n]\n}\n");
+        }
+
+        $fixture = json_decode((string) file_get_contents(self::FIXTURE), true);
+        $this->assertNotEmpty($fixture['sales']);
+
+        foreach ($fixture['sales'] as $i => $case) {
+            $this->assertSame($case['expected'], $this->sale($case['input']), "sale case {$i}");
+        }
+        foreach ($fixture['purchases'] as $i => $case) {
+            $this->assertSame($case['expected'], $this->purchase($case['input']), "purchase case {$i}");
+        }
+    }
+
+    /** @return array<string, mixed> */
+    private function sale(array $input): array
+    {
+        $r = (new SaleCalculator)->calculate($input['lines'], $input['billDiscount'], $input['isTaxInvoice'], $input['isInterstate']);
+
+        return [
+            'lines' => array_map(fn ($l) => [
+                'gross' => $l['gross_amount'], 'discount' => $l['discount_amount'], 'billDiscountShare' => $l['bill_discount_share'],
+                'taxable' => $l['taxable_amount'], 'tax' => $l['tax_amount'], 'total' => $l['line_total'],
+            ], $r['lines']),
+            'totals' => [
+                'qty' => $r['totals']['total_qty'], 'gross' => $r['totals']['gross_amount'], 'lineDiscount' => $r['totals']['line_discount'],
+                'billDiscount' => $r['totals']['bill_discount'], 'taxable' => $r['totals']['taxable_amount'],
+                'cgst' => $r['totals']['cgst_amount'], 'sgst' => $r['totals']['sgst_amount'], 'igst' => $r['totals']['igst_amount'],
+                'roundOff' => $r['totals']['round_off'], 'grandTotal' => $r['totals']['grand_total'],
+            ],
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private function purchase(array $input): array
+    {
+        $r = (new PurchaseCalculator)->calculate($input['lines'], $input['pricesIncludeTax'], $input['isInterstate'], $input['otherCharges'], $input['claimsInputTax']);
+
+        return [
+            'lines' => array_map(fn ($l) => [
+                'gross' => $l['gross_amount'], 'discount' => $l['discount_amount'], 'taxable' => $l['taxable_amount'],
+                'tax' => $l['tax_amount'], 'total' => $l['line_total'], 'unitCost' => $l['unit_cost'],
+            ], $r['lines']),
+            'totals' => [
+                'gross' => $r['totals']['gross_amount'], 'discount' => $r['totals']['discount_amount'], 'taxable' => $r['totals']['taxable_amount'],
+                'cgst' => $r['totals']['cgst_amount'], 'sgst' => $r['totals']['sgst_amount'], 'igst' => $r['totals']['igst_amount'],
+                'other' => $r['totals']['other_charges'], 'roundOff' => $r['totals']['round_off'], 'grandTotal' => $r['totals']['grand_total'],
+            ],
+        ];
+    }
+
+    /** Hand-picked cases from the 2026-11-29 audit plus seeded random bills. */
+    private function generate(): array
+    {
+        mt_srand(20261129);
+        $rates = ['0', '5', '12', '18', '28', '40', '3', '0.25'];
+        $money = fn (int $max, int $places = 2) => number_format(mt_rand(1, $max * 10 ** $places) / 10 ** $places, $places, '.', '');
+
+        $sales = [
+            ['lines' => [['qty' => '1.005', 'rate' => '1.00', 'discount_pct' => '0', 'gst_rate' => '5', 'price_includes_tax' => true]], 'billDiscount' => '0', 'isTaxInvoice' => true, 'isInterstate' => false],
+            ['lines' => [['qty' => '5', 'rate' => '186.77', 'discount_pct' => '0', 'gst_rate' => '18', 'price_includes_tax' => true]], 'billDiscount' => '0', 'isTaxInvoice' => true, 'isInterstate' => false],
+            ['lines' => [
+                ['qty' => '4.254', 'rate' => '7.74', 'discount_pct' => '17.88', 'gst_rate' => '5', 'price_includes_tax' => true],
+                ['qty' => '4.979', 'rate' => '390.47', 'discount_pct' => '0', 'gst_rate' => '40', 'price_includes_tax' => true],
+                ['qty' => '4', 'rate' => '391.30', 'discount_pct' => '0', 'gst_rate' => '12', 'price_includes_tax' => true],
+                ['qty' => '3.050', 'rate' => '40.90', 'discount_pct' => '0', 'gst_rate' => '3', 'price_includes_tax' => false],
+            ], 'billDiscount' => '11.35', 'isTaxInvoice' => true, 'isInterstate' => false],
+            ['lines' => [['qty' => '1.0005', 'rate' => '10.005', 'discount_pct' => '2.505', 'gst_rate' => '18', 'price_includes_tax' => false]], 'billDiscount' => '0', 'isTaxInvoice' => true, 'isInterstate' => true],
+        ];
+        for ($i = 0; $i < 120; $i++) {
+            $lines = [];
+            for ($n = mt_rand(1, 6); $n > 0; $n--) {
+                $lines[] = [
+                    'qty' => mt_rand(0, 2) ? (string) mt_rand(1, 20) : $money(10, 3),
+                    'rate' => $money(500),
+                    'discount_pct' => mt_rand(0, 3) ? '0' : $money(30),
+                    'gst_rate' => $rates[array_rand($rates)],
+                    'price_includes_tax' => (bool) mt_rand(0, 3),
+                ];
+            }
+            $case = ['lines' => $lines, 'billDiscount' => '0', 'isTaxInvoice' => (bool) mt_rand(0, 4), 'isInterstate' => ! mt_rand(0, 4)];
+            if (mt_rand(0, 2) === 0) {
+                $net = (new SaleCalculator)->calculate($lines, '0', false, false)['totals']['taxable_amount'];
+                $case['billDiscount'] = number_format(mt_rand(0, (int) ((float) $net * 100 * 0.3)) / 100, 2, '.', '');
+            }
+            $sales[] = $case;
+        }
+
+        $purchases = [
+            ['lines' => [['qty' => '50', 'free_qty' => '0', 'rate' => '316.4729', 'discount_pct' => '0', 'gst_rate' => '5']], 'pricesIncludeTax' => true, 'isInterstate' => false, 'otherCharges' => '0', 'claimsInputTax' => true],
+            ['lines' => [['qty' => '1', 'free_qty' => '0', 'rate' => '1.005', 'discount_pct' => '0', 'gst_rate' => '0']], 'pricesIncludeTax' => false, 'isInterstate' => false, 'otherCharges' => '0', 'claimsInputTax' => true],
+        ];
+        for ($i = 0; $i < 120; $i++) {
+            $lines = [];
+            for ($n = mt_rand(1, 6); $n > 0; $n--) {
+                $lines[] = [
+                    'qty' => mt_rand(0, 2) ? (string) mt_rand(1, 100) : $money(50, 3),
+                    'free_qty' => mt_rand(0, 4) ? '0' : (string) mt_rand(1, 5),
+                    'rate' => $money(800, 4),
+                    'discount_pct' => mt_rand(0, 3) ? '0' : $money(20),
+                    'gst_rate' => $rates[array_rand($rates)],
+                ];
+            }
+            $purchases[] = [
+                'lines' => $lines, 'pricesIncludeTax' => (bool) mt_rand(0, 1), 'isInterstate' => ! mt_rand(0, 3),
+                'otherCharges' => mt_rand(0, 2) ? '0' : $money(300), 'claimsInputTax' => (bool) mt_rand(0, 3),
+            ];
+        }
+
+        return [
+            'sales' => array_map(fn ($input) => ['input' => $input, 'expected' => $this->sale($input)], $sales),
+            'purchases' => array_map(fn ($input) => ['input' => $input, 'expected' => $this->purchase($input)], $purchases),
+        ];
+    }
+}

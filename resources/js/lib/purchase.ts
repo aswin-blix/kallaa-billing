@@ -1,7 +1,21 @@
 /**
- * Purchase maths for the form preview. Mirrors App\Support\Purchases\PurchaseCalculator;
- * the server recalculates on save, so these numbers are only for display.
+ * Purchase maths for the form preview. Mirrors App\Support\Purchases\PurchaseCalculator step by
+ * step; the server recalculates on save. Checked by tests/fixtures/calculator-parity.json.
  */
+import {
+    add,
+    dec,
+    div,
+    mul,
+    round as decRound,
+    roundNumber,
+    sub,
+    sum,
+    toNumber,
+} from '@/lib/decimal';
+import type { Dec } from '@/lib/decimal';
+
+const round2 = (v: Dec): Dec => decRound(v, 2);
 export type PurchaseLineInput = {
     qty: string | number;
     free_qty?: string | number;
@@ -32,17 +46,10 @@ export type PurchaseTotals = {
     grandTotal: number;
 };
 
-const num = (v: string | number | undefined | null): number => {
-    const n = typeof v === 'number' ? v : Number(v);
-    return Number.isFinite(n) ? n : 0;
-};
+/** Round a number half away from zero, like PHP's bcround (no float surprises: 1.005 → 1.01). */
+export const round = roundNumber;
 
-/** Round half away from zero, like PHP's bcround. */
-export const round = (v: number, places = 2): number => {
-    const f = 10 ** places;
-    return (Math.sign(v) * Math.round(Math.abs(v) * f + Number.EPSILON)) / f;
-};
-
+/** Same steps and rounding as the server (exact decimals, see decimal.ts). */
 export function calculatePurchase(
     lines: PurchaseLineInput[],
     options: {
@@ -52,73 +59,72 @@ export function calculatePurchase(
         claimsInputTax: boolean;
     },
 ): { lines: PurchaseLineResult[]; totals: PurchaseTotals } {
-    const results: PurchaseLineResult[] = lines.map((line) => {
-        const gross = round(num(line.qty) * num(line.rate));
-        const discount = round((gross * num(line.discount_pct)) / 100);
-        const net = round(gross - discount);
-        const gst = num(line.gst_rate);
-        let taxable: number;
-        let tax: number;
-
+    const hundred = dec(100, 0);
+    const exact = lines.map((line) => {
+        const qty = dec(line.qty, 3);
+        const free = dec(line.free_qty ?? 0, 3);
+        const gross = round2(mul(qty, dec(line.rate, 4)));
+        const discount = round2(
+            div(mul(gross, dec(line.discount_pct ?? 0, 2)), hundred),
+        );
+        const net = sub(gross, discount);
+        const gst = dec(line.gst_rate ?? 0, 2);
+        let taxable: Dec;
+        let tax: Dec;
         if (options.pricesIncludeTax) {
-            taxable = round((net * 100) / (100 + gst));
-            tax = round(net - taxable);
+            taxable = round2(div(mul(net, hundred), add(hundred, gst)));
+            tax = sub(net, taxable);
         } else {
             taxable = net;
-            tax = round((taxable * gst) / 100);
+            tax = round2(div(mul(taxable, gst), hundred));
         }
-
-        return {
-            gross,
-            discount,
-            taxable,
-            tax,
-            total: round(taxable + tax),
-            unitCost: 0,
-        };
+        return { qty, free, gross, discount, taxable, tax, unitCost: 0n };
     });
 
-    const sum = (key: keyof PurchaseLineResult) =>
-        round(results.reduce((acc, r) => acc + r[key], 0));
-    const taxableSum = sum('taxable');
-    const taxSum = sum('tax');
-    const other = round(num(options.otherCharges));
+    const taxableSum = sum(exact.map((r) => r.taxable));
+    const taxSum = sum(exact.map((r) => r.tax));
+    const other = dec(options.otherCharges, 2);
 
-    let allocated = 0;
-    results.forEach((r, i) => {
-        let share = 0;
-        if (other !== 0 && taxableSum > 0) {
+    // Other charges are spread by taxable value; the last line takes the rounding remainder.
+    let allocated = 0n;
+    exact.forEach((r, i) => {
+        let share = 0n;
+        if (other !== 0n && taxableSum > 0n) {
             share =
-                i === results.length - 1
-                    ? round(other - allocated)
-                    : round((other * r.taxable) / taxableSum);
-            allocated = round(allocated + share);
+                i === exact.length - 1
+                    ? sub(other, allocated)
+                    : round2(div(mul(other, r.taxable), taxableSum));
+            allocated = add(allocated, share);
         }
-        let landed = r.taxable + share;
-        if (!options.claimsInputTax) landed += r.tax;
-        const units = num(lines[i].qty) + num(lines[i].free_qty);
-        r.unitCost = units > 0 ? round(landed / units, 4) : 0;
+        let landed = add(r.taxable, share);
+        if (!options.claimsInputTax) landed = add(landed, r.tax);
+        r.unitCost = decRound(div(landed, add(r.qty, r.free)), 4);
     });
 
-    const cgst = options.isInterstate ? 0 : round(taxSum / 2);
-    const sgst = options.isInterstate ? 0 : round(taxSum - cgst);
-    const igst = options.isInterstate ? taxSum : 0;
-    const total = round(taxableSum + taxSum + other);
-    const grandTotal = round(total, 0);
+    const cgst = options.isInterstate ? 0n : round2(div(taxSum, dec(2, 0)));
+    const total = add(add(taxableSum, taxSum), other);
+    const grandTotal = decRound(total, 0);
 
     return {
-        lines: results,
+        lines: exact.map((r) => ({
+            gross: toNumber(r.gross),
+            discount: toNumber(r.discount),
+            taxable: toNumber(r.taxable),
+            tax: toNumber(r.tax),
+            total: toNumber(add(r.taxable, r.tax)),
+            unitCost: toNumber(r.unitCost),
+        })),
         totals: {
-            gross: sum('gross'),
-            discount: sum('discount'),
-            taxable: taxableSum,
-            cgst,
-            sgst,
-            igst,
-            tax: taxSum,
-            other,
-            roundOff: round(grandTotal - total),
-            grandTotal,
+            gross: toNumber(sum(exact.map((r) => r.gross))),
+            discount: toNumber(sum(exact.map((r) => r.discount))),
+            taxable: toNumber(taxableSum),
+            cgst: toNumber(cgst),
+            sgst: toNumber(options.isInterstate ? 0n : sub(taxSum, cgst)),
+            igst: toNumber(options.isInterstate ? taxSum : 0n),
+            tax: toNumber(taxSum),
+            other: toNumber(other),
+            roundOff: toNumber(sub(grandTotal, total)),
+            grandTotal: toNumber(grandTotal),
         },
     };
 }
