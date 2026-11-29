@@ -177,17 +177,81 @@ const blankBill = (): Bill => ({
 const cartKey = () => `kallaa.billing.cart.${storeKey.value}`;
 const heldKey = () => `kallaa.billing.held.${storeKey.value}`;
 
-function loadJson<T>(key: string, fallback: T): T {
+/**
+ * Read what this browser saved, checking its shape: an old version, another tab or a damaged value
+ * must never break the billing screen. Anything unusable is dropped and removed.
+ */
+function loadJson<T>(
+    key: string,
+    parse: (value: unknown) => T | null,
+    fallback: T,
+): T {
     try {
         const raw = localStorage.getItem(key);
-        return raw ? (JSON.parse(raw) as T) : fallback;
+        if (!raw) return fallback;
+        const value = parse(JSON.parse(raw));
+        if (value !== null) return value;
     } catch {
-        return fallback;
+        // Not JSON: fall through.
     }
+    try {
+        localStorage.removeItem(key);
+    } catch {
+        // Storage blocked.
+    }
+    return fallback;
 }
 
-const bill = ref<Bill>(loadJson(cartKey(), blankBill()));
-const held = ref<Held[]>(loadJson(heldKey(), []));
+const isObject = (v: unknown): v is Record<string, unknown> =>
+    typeof v === 'object' && v !== null && !Array.isArray(v);
+const text = (v: unknown): string =>
+    typeof v === 'string' ? v : typeof v === 'number' ? String(v) : '';
+
+function parseLine(v: unknown): Line | null {
+    if (!isObject(v) || !isObject(v.item)) return null;
+    const item = v.item;
+    if (typeof item.id !== 'string' || typeof item.name !== 'string')
+        return null;
+    return {
+        key: typeof v.key === 'string' ? v.key : uuidv7(),
+        item: item as unknown as Item,
+        qty: text(v.qty) || '1',
+        rate: text(v.rate),
+        discount_pct: text(v.discount_pct),
+    };
+}
+
+function parseBill(v: unknown): Bill | null {
+    if (!isObject(v) || !Array.isArray(v.lines)) return null;
+    const customer =
+        isObject(v.customer) &&
+        typeof v.customer.id === 'string' &&
+        typeof v.customer.name === 'string'
+            ? (v.customer as unknown as Customer)
+            : null;
+    return {
+        id: typeof v.id === 'string' && v.id !== '' ? v.id : uuidv7(),
+        lines: v.lines.map(parseLine).filter((l): l is Line => l !== null),
+        customer,
+        customerName: text(v.customerName),
+        customerPhone: text(v.customerPhone),
+        billDiscount: text(v.billDiscount),
+        notes: text(v.notes),
+    };
+}
+
+function parseHeld(v: unknown): Held[] | null {
+    if (!Array.isArray(v)) return null;
+    return v.flatMap((h) => {
+        const b = parseBill(h);
+        return b && isObject(h) && typeof h.heldAt === 'string'
+            ? [{ ...b, heldAt: h.heldAt }]
+            : [];
+    });
+}
+
+const bill = ref<Bill>(loadJson(cartKey(), parseBill, blankBill()));
+const held = ref<Held[]>(loadJson(heldKey(), parseHeld, []));
 watch(bill, (b) => localStorage.setItem(cartKey(), JSON.stringify(b)), {
     deep: true,
 });
