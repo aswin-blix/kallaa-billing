@@ -1,0 +1,279 @@
+import type { InertiaLinkProps } from '@inertiajs/vue3';
+import type { LucideIcon } from '@lucide/vue';
+import {
+    ArrowLeftRight,
+    Banknote,
+    Boxes,
+    ChartColumn,
+    ClipboardList,
+    Factory,
+    HandCoins,
+    History,
+    LayoutDashboard,
+    MonitorSmartphone,
+    Moon,
+    Package,
+    Receipt,
+    ReceiptIndianRupee,
+    ReceiptText,
+    Ruler,
+    ShoppingCart,
+    Tag,
+    Tags,
+    Trash2,
+    Truck,
+    UserCog,
+    Users,
+    Wallet,
+} from '@lucide/vue';
+import { dashboard } from '@/routes';
+import { edit as billSettingsEdit } from '@/routes/bill-settings';
+import { create as billingCreate } from '@/routes/billing';
+import { index as countersIndex } from '@/routes/counters';
+import { index as mastersIndex } from '@/routes/masters';
+import { index as productsIndex } from '@/routes/products';
+import { index as purchasesIndex } from '@/routes/purchases';
+import { index as receiptsIndex } from '@/routes/receipts';
+import { index as salesIndex } from '@/routes/sales';
+import { index as staffIndex } from '@/routes/staff';
+import {
+    index as stockIndex,
+    movements as stockMovements,
+} from '@/routes/stock';
+
+export type AppNavItem = {
+    /** English label; translated with useTrans().t() */
+    title: string;
+    icon: LucideIcon;
+    /** Null until the screen is built; shown with a "Soon" badge. */
+    href: NonNullable<InertiaLinkProps['href']> | null;
+    /** Build phase that delivers it (shown in tooltips). */
+    phase?: number;
+    keywords?: string;
+    /** Ability from config/permissions.php; hidden when the user lacks it. */
+    permission?: string;
+};
+
+export type AppNavGroup = {
+    title: string;
+    items: AppNavItem[];
+};
+
+const masters = 'masters.manage';
+
+/** One menu for the sidebar, the mobile "More" sheet and the Ctrl+K search. */
+export const appNavigation: AppNavGroup[] = [
+    {
+        title: 'Overview',
+        items: [
+            {
+                title: 'Dashboard',
+                icon: LayoutDashboard,
+                href: dashboard(),
+                keywords: 'home today',
+            },
+        ],
+    },
+    {
+        title: 'Billing',
+        items: [
+            {
+                title: 'New bill',
+                icon: ShoppingCart,
+                href: billingCreate(),
+                permission: 'billing.use',
+                keywords: 'pos sale invoice counter',
+            },
+            {
+                title: 'Bills',
+                icon: ReceiptText,
+                href: salesIndex(),
+                permission: 'billing.use',
+                keywords: 'sales list invoices reprint cancel',
+            },
+            {
+                title: 'Customers',
+                icon: Users,
+                href: mastersIndex('customers'),
+                permission: masters,
+                keywords: 'credit outstanding party',
+            },
+        ],
+    },
+    {
+        title: 'Stock',
+        items: [
+            {
+                title: 'Products',
+                icon: Package,
+                href: productsIndex(),
+                permission: masters,
+                keywords: 'items catalogue price barcode bulk upload excel',
+            },
+            {
+                title: 'Stock balance',
+                icon: Boxes,
+                href: stockIndex(),
+                permission: 'stock.manage',
+                keywords: 'inventory low stock',
+            },
+            {
+                title: 'Stock movements',
+                icon: History,
+                href: stockMovements(),
+                permission: 'stock.manage',
+                keywords: 'ledger history in out',
+            },
+            {
+                title: 'Purchases',
+                icon: Truck,
+                href: purchasesIndex(),
+                permission: 'stock.manage',
+                keywords: 'buy supplier bill',
+            },
+            {
+                title: 'Wastage',
+                icon: Trash2,
+                href: null,
+                phase: 6,
+                keywords: 'damaged expired spoiled',
+            },
+            {
+                title: 'Processing / yield',
+                icon: Factory,
+                href: null,
+                phase: 6,
+                keywords: 'convert raw material',
+            },
+            {
+                title: 'Transfers',
+                icon: ArrowLeftRight,
+                href: null,
+                phase: 6,
+                keywords: 'move between stores',
+            },
+        ],
+    },
+    {
+        title: 'Cash',
+        items: [
+            {
+                title: 'Receive payment',
+                icon: HandCoins,
+                href: receiptsIndex(),
+                permission: 'billing.use',
+                keywords: 'receive pay money credit due receipt',
+            },
+            {
+                title: 'Expenses',
+                icon: Wallet,
+                href: null,
+                phase: 6,
+                keywords: 'spend cost',
+            },
+            {
+                title: 'Day closing',
+                icon: Moon,
+                href: null,
+                phase: 6,
+                keywords: 'cash drawer count close',
+            },
+        ],
+    },
+    {
+        title: 'Reports',
+        items: [
+            {
+                title: 'Reports',
+                icon: ChartColumn,
+                href: null,
+                phase: 7,
+                keywords: 'profit loss gst summary',
+            },
+        ],
+    },
+    {
+        title: 'Masters',
+        items: [
+            {
+                title: 'Categories',
+                icon: Tags,
+                href: mastersIndex('categories'),
+                permission: masters,
+            },
+            {
+                title: 'Brands',
+                icon: Tag,
+                href: mastersIndex('brands'),
+                permission: masters,
+            },
+            {
+                title: 'Units',
+                icon: Ruler,
+                href: mastersIndex('units'),
+                permission: masters,
+                keywords: 'kg gram litre',
+            },
+            {
+                title: 'Suppliers',
+                icon: ClipboardList,
+                href: mastersIndex('suppliers'),
+                permission: masters,
+                keywords: 'vendor party',
+            },
+            {
+                title: 'Payment methods',
+                icon: Banknote,
+                href: mastersIndex('payment-methods'),
+                permission: masters,
+                keywords: 'upi cash card gpay phonepe',
+            },
+            {
+                title: 'Expense categories',
+                icon: Receipt,
+                href: mastersIndex('expense-categories'),
+                permission: masters,
+                keywords: 'rent electricity salary',
+            },
+        ],
+    },
+    {
+        title: 'Store',
+        items: [
+            {
+                title: 'Staff',
+                icon: UserCog,
+                href: staffIndex(),
+                permission: 'staff.manage',
+                keywords: 'cashier manager passcode login users',
+            },
+            {
+                title: 'Bill settings',
+                icon: ReceiptIndianRupee,
+                href: billSettingsEdit(),
+                permission: 'settings.store',
+                keywords: 'upi qr receipt printer thermal weighing scale',
+            },
+            {
+                title: 'Counters',
+                icon: MonitorSmartphone,
+                href: countersIndex(),
+                permission: 'counters.manage',
+                keywords: 'device tablet browser approve billing desk',
+            },
+        ],
+    },
+];
+
+/** Menu groups with items the user is allowed to see. */
+export function visibleNavigation(permissions: string[]): AppNavGroup[] {
+    return appNavigation
+        .map((group) => ({
+            ...group,
+            items: group.items.filter(
+                (item) =>
+                    !item.permission || permissions.includes(item.permission),
+            ),
+        }))
+        .filter((group) => group.items.length > 0);
+}

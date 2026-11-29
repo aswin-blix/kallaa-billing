@@ -1,0 +1,944 @@
+<script setup lang="ts">
+import { Head, Link, router, setLayoutProps, useForm } from '@inertiajs/vue3';
+import {
+    Camera,
+    History,
+    ImageOff,
+    ImagePlus,
+    Plus,
+    Store,
+    X,
+} from '@lucide/vue';
+import { computed, ref, watch } from 'vue';
+import InputError from '@/components/InputError.vue';
+import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import {
+    Dialog,
+    DialogContent,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { useTrans } from '@/composables/useTrans';
+import { formatMoney } from '@/lib/format';
+import { resizeImage } from '@/lib/image';
+import { store as createMaster } from '@/routes/masters';
+import {
+    index,
+    store as createProduct,
+    storeSettings,
+    update as updateProduct,
+} from '@/routes/products';
+
+type Option = { id: string; name: string };
+type UnitOption = {
+    id: string;
+    name: string;
+    short_name: string;
+    decimals: number;
+};
+type Product = Record<string, unknown> & {
+    id: string;
+    code: string;
+    name: string;
+    image_url: string | null;
+    store_price: string | null;
+    store_min_stock: string | null;
+    mrp: string | null;
+};
+type HistoryEntry = {
+    id: string;
+    field: string;
+    old: string | null;
+    new: string | null;
+    source: string;
+    storeId: string | null;
+    by: string | null;
+    at: string;
+};
+
+const props = defineProps<{
+    product: Product | null;
+    nextCode: string | null;
+    categories: (Option & { parent_id: string | null })[];
+    brands: Option[];
+    units: UnitOption[];
+    gstRates: string[];
+    history?: HistoryEntry[];
+}>();
+
+const { t, locale } = useTrans();
+const isEdit = computed(() => props.product !== null);
+
+watch(
+    () => props.product?.id,
+    () =>
+        setLayoutProps({
+            breadcrumbs: [
+                { title: 'Products', href: index() },
+                {
+                    title: props.product ? props.product.name : 'New product',
+                    href: index(),
+                },
+            ],
+        }),
+    { immediate: true },
+);
+
+const value = (key: string, fallback: unknown = '') => {
+    const v = props.product?.[key];
+    return v === null || v === undefined ? fallback : v;
+};
+const pcsUnit =
+    props.units.find((u) => u.short_name === 'pcs')?.id ??
+    props.units[0]?.id ??
+    '';
+
+const form = useForm({
+    name: String(value('name')),
+    name_ta: String(value('name_ta')),
+    code: isEdit.value ? String(value('code')) : '',
+    category_id: String(value('category_id')),
+    brand_id: String(value('brand_id')),
+    unit_id: String(value('unit_id', pcsUnit)),
+    secondary_unit_id: String(value('secondary_unit_id')),
+    secondary_unit_factor: String(value('secondary_unit_factor')),
+    purchase_price: String(value('purchase_price', '')),
+    selling_price: String(value('selling_price', '')),
+    mrp: String(value('mrp')),
+    gst_rate: String(Number(value('gst_rate', 0))),
+    price_includes_tax: Boolean(value('price_includes_tax', true)),
+    hsn: String(value('hsn')),
+    barcode: String(value('barcode')),
+    scale_code: String(value('scale_code')),
+    track_stock: Boolean(value('track_stock', true)),
+    allow_negative_stock: Boolean(value('allow_negative_stock', false)),
+    min_stock: String(value('min_stock', '0')),
+    is_highlighted: Boolean(value('is_highlighted', false)),
+    description: String(value('description')),
+    is_active: Boolean(value('is_active', true)),
+    image: null as File | null,
+    remove_image: false,
+    add_another: false,
+});
+
+// ---- image ----
+const preview = ref<string | null>(props.product?.image_url ?? null);
+const imageError = ref<string | null>(null);
+
+async function onImage(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+
+    try {
+        imageError.value = null;
+        const resized = await resizeImage(file, 1000, 500 * 1024);
+        form.image = resized;
+        form.remove_image = false;
+        preview.value = URL.createObjectURL(resized);
+    } catch {
+        imageError.value = t(
+            'That file could not be read as a photo. Try a JPG or PNG.',
+        );
+    }
+}
+
+function removeImage(): void {
+    form.image = null;
+    form.remove_image = true;
+    preview.value = null;
+}
+
+// ---- money helpers ----
+const unitLabel = computed(
+    () => props.units.find((u) => u.id === form.unit_id)?.short_name ?? '',
+);
+const margin = computed(() => {
+    const buy = Number(form.purchase_price);
+    const sell = Number(form.selling_price);
+    if (!sell || Number.isNaN(buy) || Number.isNaN(sell)) return null;
+    const gst = Number(form.gst_rate) || 0;
+    const netSell = form.price_includes_tax ? sell / (1 + gst / 100) : sell;
+    const profit = netSell - buy;
+    return {
+        profit,
+        percent: buy > 0 ? (profit / buy) * 100 : null,
+        tax: form.price_includes_tax ? sell - netSell : (sell * gst) / 100,
+    };
+});
+
+function submit(addAnother = false): void {
+    form.add_another = addAnother;
+    form.transform((data) => ({
+        ...Object.fromEntries(
+            Object.entries(data).map(([k, v]) => [k, v === '' ? null : v]),
+        ),
+        price_includes_tax: data.price_includes_tax ? 1 : 0,
+        track_stock: data.track_stock ? 1 : 0,
+        allow_negative_stock: data.allow_negative_stock ? 1 : 0,
+        is_highlighted: data.is_highlighted ? 1 : 0,
+        is_active: data.is_active ? 1 : 0,
+        remove_image: data.remove_image ? 1 : 0,
+        add_another: data.add_another ? 1 : 0,
+    }));
+
+    const url = isEdit.value
+        ? updateProduct(props.product!.id).url
+        : createProduct().url;
+    form.post(url, {
+        forceFormData: true,
+        preserveScroll: true,
+        onSuccess: () => {
+            if (addAnother) {
+                form.reset();
+                preview.value = null;
+            }
+        },
+    });
+}
+
+// ---- quick add category / brand without leaving the form ----
+const quickAdd = ref<'categories' | 'brands' | null>(null);
+const quickForm = useForm({ name: '', is_active: true });
+
+function saveQuick(): void {
+    const kind = quickAdd.value!;
+    const name = quickForm.name.trim();
+    quickForm.post(createMaster(kind).url, {
+        preserveScroll: true,
+        preserveState: true,
+        onSuccess: () => {
+            router.reload({
+                only: ['categories', 'brands'],
+                onSuccess: () => {
+                    const list =
+                        kind === 'categories' ? props.categories : props.brands;
+                    const added = list.find(
+                        (x) => x.name.toLowerCase() === name.toLowerCase(),
+                    );
+                    if (added) {
+                        if (kind === 'categories') form.category_id = added.id;
+                        else form.brand_id = added.id;
+                    }
+                },
+            });
+            quickForm.reset();
+            quickAdd.value = null;
+        },
+    });
+}
+
+// ---- this store's price ----
+const storeForm = useForm({
+    selling_price: props.product?.store_price ?? '',
+    min_stock: props.product?.store_min_stock ?? '',
+});
+
+function saveStore(): void {
+    storeForm
+        .transform((d) => ({
+            selling_price: d.selling_price === '' ? null : d.selling_price,
+            min_stock: d.min_stock === '' ? null : d.min_stock,
+        }))
+        .put(storeSettings(props.product!.id).url, { preserveScroll: true });
+}
+
+const fieldLabel: Record<string, string> = {
+    selling_price: 'Selling price',
+    purchase_price: 'Purchase price',
+    mrp: 'MRP',
+};
+const sourceLabel: Record<string, string> = {
+    form: 'Edited',
+    bulk_edit: 'Bulk edit',
+    import: 'Excel upload',
+};
+
+function when(iso: string): string {
+    return new Intl.DateTimeFormat(locale.value === 'ta' ? 'ta-IN' : 'en-IN', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+        hour: 'numeric',
+        minute: '2-digit',
+    }).format(new Date(iso));
+}
+
+const selectClass =
+    'h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm shadow-xs focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none';
+</script>
+
+<template>
+    <Head :title="isEdit ? product!.name : t('New product')" />
+
+    <form
+        class="mx-auto flex w-full max-w-5xl flex-col gap-6 p-4 md:p-6"
+        @submit.prevent="submit(false)"
+    >
+        <header class="flex flex-wrap items-end justify-between gap-4">
+            <div>
+                <h1 class="text-2xl font-extrabold tracking-tight">
+                    {{ isEdit ? product!.name : t('New product') }}
+                </h1>
+                <p class="text-sm text-muted-foreground">
+                    {{
+                        isEdit
+                            ? t('Code :code · shared by all your stores', {
+                                  code: product!.code,
+                              })
+                            : t(
+                                  'Shared by all your stores. Each store can set its own price later.',
+                              )
+                    }}
+                </p>
+            </div>
+            <div class="flex gap-2">
+                <Button type="button" variant="outline" as-child
+                    ><Link :href="index()">{{ t('Cancel') }}</Link></Button
+                >
+                <Button
+                    v-if="!isEdit"
+                    type="button"
+                    variant="outline"
+                    :disabled="form.processing"
+                    @click="submit(true)"
+                    >{{ t('Save and add another') }}</Button
+                >
+                <Button
+                    type="submit"
+                    :disabled="form.processing"
+                    data-test="save-product"
+                    >{{ t('Save') }}</Button
+                >
+            </div>
+        </header>
+
+        <div class="grid gap-6 lg:grid-cols-[1fr_300px]">
+            <div class="flex flex-col gap-6">
+                <!-- Basic -->
+                <section
+                    class="grid gap-4 rounded-xl border bg-card p-5 shadow-xs sm:grid-cols-2"
+                >
+                    <h2 class="font-bold sm:col-span-2">
+                        {{ t('Basic details') }}
+                    </h2>
+                    <div class="grid gap-1.5 sm:col-span-2">
+                        <Label for="name"
+                            >{{ t('Name') }}
+                            <span class="text-destructive">*</span></Label
+                        >
+                        <Input
+                            id="name"
+                            v-model="form.name"
+                            required
+                            autofocus
+                            :placeholder="t('e.g. PONNI RICE')"
+                        />
+                        <InputError :message="form.errors.name" />
+                    </div>
+                    <div class="grid gap-1.5 sm:col-span-2">
+                        <Label for="name_ta"
+                            >{{ t('Name in Tamil') }}
+                            <span class="text-muted-foreground"
+                                >({{
+                                    t(
+                                        'printed on bills when the bill language is Tamil',
+                                    )
+                                }})</span
+                            ></Label
+                        >
+                        <Input
+                            id="name_ta"
+                            v-model="form.name_ta"
+                            lang="ta"
+                            placeholder="பொன்னி அரிசி"
+                        />
+                        <InputError :message="form.errors.name_ta" />
+                    </div>
+                    <div class="grid gap-1.5">
+                        <div class="flex items-center justify-between">
+                            <Label for="category_id">{{ t('Category') }}</Label>
+                            <button
+                                type="button"
+                                class="flex items-center gap-1 text-xs font-semibold text-primary"
+                                @click="quickAdd = 'categories'"
+                            >
+                                <Plus class="size-3" />{{ t('New') }}
+                            </button>
+                        </div>
+                        <select
+                            id="category_id"
+                            v-model="form.category_id"
+                            :class="selectClass"
+                        >
+                            <option value="">{{ t('None') }}</option>
+                            <option
+                                v-for="c in categories"
+                                :key="c.id"
+                                :value="c.id"
+                            >
+                                {{ c.parent_id ? '— ' : '' }}{{ c.name }}
+                            </option>
+                        </select>
+                        <InputError :message="form.errors.category_id" />
+                    </div>
+                    <div class="grid gap-1.5">
+                        <div class="flex items-center justify-between">
+                            <Label for="brand_id">{{ t('Brand') }}</Label>
+                            <button
+                                type="button"
+                                class="flex items-center gap-1 text-xs font-semibold text-primary"
+                                @click="quickAdd = 'brands'"
+                            >
+                                <Plus class="size-3" />{{ t('New') }}
+                            </button>
+                        </div>
+                        <select
+                            id="brand_id"
+                            v-model="form.brand_id"
+                            :class="selectClass"
+                        >
+                            <option value="">{{ t('None') }}</option>
+                            <option
+                                v-for="b in brands"
+                                :key="b.id"
+                                :value="b.id"
+                            >
+                                {{ b.name }}
+                            </option>
+                        </select>
+                        <InputError :message="form.errors.brand_id" />
+                    </div>
+                    <div class="grid gap-1.5">
+                        <Label for="unit_id"
+                            >{{ t('Sold in') }}
+                            <span class="text-destructive">*</span></Label
+                        >
+                        <select
+                            id="unit_id"
+                            v-model="form.unit_id"
+                            :class="selectClass"
+                            required
+                        >
+                            <option
+                                v-for="u in units"
+                                :key="u.id"
+                                :value="u.id"
+                            >
+                                {{ u.name }} ({{ u.short_name }})
+                            </option>
+                        </select>
+                        <InputError :message="form.errors.unit_id" />
+                    </div>
+                    <div class="grid gap-1.5">
+                        <Label for="code">{{ t('Code') }}</Label>
+                        <Input
+                            id="code"
+                            v-model="form.code"
+                            class="uppercase"
+                            :placeholder="nextCode ?? ''"
+                        />
+                        <p v-if="!isEdit" class="text-xs text-muted-foreground">
+                            {{
+                                t('Leave empty to use :code.', {
+                                    code: nextCode ?? '',
+                                })
+                            }}
+                        </p>
+                        <InputError :message="form.errors.code" />
+                    </div>
+                    <label
+                        class="flex items-start gap-3 rounded-lg border p-3 sm:col-span-2"
+                    >
+                        <Checkbox
+                            id="is_highlighted"
+                            v-model="form.is_highlighted"
+                        />
+                        <span class="grid gap-0.5 text-sm">
+                            <span class="font-semibold">{{
+                                t('Show as a quick-bill tile')
+                            }}</span>
+                            <span class="text-xs text-muted-foreground">{{
+                                t(
+                                    'Fast sellers appear as big buttons on the Simple billing screen.',
+                                )
+                            }}</span>
+                        </span>
+                    </label>
+                </section>
+
+                <!-- Price & tax -->
+                <section
+                    class="grid gap-4 rounded-xl border bg-card p-5 shadow-xs sm:grid-cols-3"
+                >
+                    <h2 class="font-bold sm:col-span-3">
+                        {{ t('Price and tax') }}
+                    </h2>
+                    <div class="grid gap-1.5">
+                        <Label for="purchase_price"
+                            >{{ t('Purchase price') }}
+                            <span class="text-destructive">*</span></Label
+                        >
+                        <Input
+                            id="purchase_price"
+                            v-model="form.purchase_price"
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            inputmode="decimal"
+                            required
+                        />
+                        <InputError :message="form.errors.purchase_price" />
+                    </div>
+                    <div class="grid gap-1.5">
+                        <Label for="selling_price"
+                            >{{ t('Selling price') }}
+                            <span class="text-destructive">*</span></Label
+                        >
+                        <Input
+                            id="selling_price"
+                            v-model="form.selling_price"
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            inputmode="decimal"
+                            required
+                        />
+                        <InputError :message="form.errors.selling_price" />
+                    </div>
+                    <div class="grid gap-1.5">
+                        <Label for="mrp">MRP</Label>
+                        <Input
+                            id="mrp"
+                            v-model="form.mrp"
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            inputmode="decimal"
+                        />
+                        <InputError :message="form.errors.mrp" />
+                    </div>
+                    <div class="grid gap-1.5">
+                        <Label for="gst_rate">{{ t('GST rate') }}</Label>
+                        <select
+                            id="gst_rate"
+                            v-model="form.gst_rate"
+                            :class="selectClass"
+                        >
+                            <option
+                                v-for="rate in gstRates"
+                                :key="rate"
+                                :value="rate"
+                            >
+                                {{ rate }}%
+                            </option>
+                        </select>
+                        <InputError :message="form.errors.gst_rate" />
+                    </div>
+                    <div class="grid gap-1.5">
+                        <Label for="hsn">HSN</Label>
+                        <Input
+                            id="hsn"
+                            v-model="form.hsn"
+                            inputmode="numeric"
+                            maxlength="8"
+                            placeholder="10063020"
+                        />
+                        <InputError :message="form.errors.hsn" />
+                    </div>
+                    <label
+                        class="flex items-center gap-2 self-end pb-2 text-sm"
+                    >
+                        <Checkbox
+                            id="price_includes_tax"
+                            v-model="form.price_includes_tax"
+                        />
+                        {{ t('Price includes GST') }}
+                    </label>
+                    <p
+                        v-if="margin"
+                        class="rounded-lg bg-muted px-3 py-2 text-sm sm:col-span-3"
+                        aria-live="polite"
+                    >
+                        {{
+                            t('Profit per :unit: :profit', {
+                                unit: unitLabel,
+                                profit: formatMoney(margin.profit, locale),
+                            })
+                        }}
+                        <template v-if="margin.percent !== null">
+                            ({{ margin.percent.toFixed(1) }}%)</template
+                        >
+                        ·
+                        {{
+                            t('GST in price: :tax', {
+                                tax: formatMoney(margin.tax, locale),
+                            })
+                        }}
+                        <span
+                            v-if="margin.profit < 0"
+                            class="font-semibold text-destructive"
+                        >
+                            · {{ t('Selling below cost') }}</span
+                        >
+                    </p>
+                </section>
+
+                <!-- Stock -->
+                <section
+                    class="grid gap-4 rounded-xl border bg-card p-5 shadow-xs sm:grid-cols-2"
+                >
+                    <h2 class="font-bold sm:col-span-2">{{ t('Stock') }}</h2>
+                    <fieldset class="grid gap-2 sm:col-span-2 sm:grid-cols-2">
+                        <legend class="sr-only">
+                            {{ t('Stock tracking') }}
+                        </legend>
+                        <label
+                            class="flex cursor-pointer gap-3 rounded-lg border p-3 has-checked:border-primary has-checked:bg-primary/5"
+                        >
+                            <input
+                                v-model="form.track_stock"
+                                type="radio"
+                                name="track_stock"
+                                :value="true"
+                                class="mt-1 accent-primary"
+                            />
+                            <span class="grid gap-0.5 text-sm"
+                                ><span class="font-semibold">{{
+                                    t('Keep stock')
+                                }}</span
+                                ><span class="text-xs text-muted-foreground">{{
+                                    t('Purchases add stock, bills reduce it.')
+                                }}</span></span
+                            >
+                        </label>
+                        <label
+                            class="flex cursor-pointer gap-3 rounded-lg border p-3 has-checked:border-primary has-checked:bg-primary/5"
+                        >
+                            <input
+                                v-model="form.track_stock"
+                                type="radio"
+                                name="track_stock"
+                                :value="false"
+                                class="mt-1 accent-primary"
+                            />
+                            <span class="grid gap-0.5 text-sm"
+                                ><span class="font-semibold">{{
+                                    t("Don't keep stock")
+                                }}</span
+                                ><span class="text-xs text-muted-foreground">{{
+                                    t('For services or items you never count.')
+                                }}</span></span
+                            >
+                        </label>
+                    </fieldset>
+                    <template v-if="form.track_stock">
+                        <div class="grid gap-1.5">
+                            <Label for="min_stock"
+                                >{{ t('Warn me below') }} ({{
+                                    unitLabel
+                                }})</Label
+                            >
+                            <Input
+                                id="min_stock"
+                                v-model="form.min_stock"
+                                type="number"
+                                step="0.001"
+                                min="0"
+                                inputmode="decimal"
+                            />
+                            <InputError :message="form.errors.min_stock" />
+                        </div>
+                        <label
+                            class="flex items-center gap-2 self-end pb-2 text-sm"
+                        >
+                            <Checkbox
+                                id="allow_negative_stock"
+                                v-model="form.allow_negative_stock"
+                            />
+                            {{ t('Allow billing when stock shows zero') }}
+                        </label>
+                    </template>
+                    <div class="grid gap-1.5">
+                        <Label for="secondary_unit_id"
+                            >{{ t('Also bought in') }}
+                            <span class="text-muted-foreground"
+                                >({{ t('optional') }})</span
+                            ></Label
+                        >
+                        <select
+                            id="secondary_unit_id"
+                            v-model="form.secondary_unit_id"
+                            :class="selectClass"
+                        >
+                            <option value="">{{ t('None') }}</option>
+                            <option
+                                v-for="u in units.filter(
+                                    (x) => x.id !== form.unit_id,
+                                )"
+                                :key="u.id"
+                                :value="u.id"
+                            >
+                                {{ u.name }} ({{ u.short_name }})
+                            </option>
+                        </select>
+                        <InputError :message="form.errors.secondary_unit_id" />
+                    </div>
+                    <div v-if="form.secondary_unit_id" class="grid gap-1.5">
+                        <Label for="secondary_unit_factor">{{
+                            t('1 :big = how many :small?', {
+                                big:
+                                    units.find(
+                                        (u) => u.id === form.secondary_unit_id,
+                                    )?.short_name ?? '',
+                                small: unitLabel,
+                            })
+                        }}</Label>
+                        <Input
+                            id="secondary_unit_factor"
+                            v-model="form.secondary_unit_factor"
+                            type="number"
+                            step="0.0001"
+                            min="0"
+                            inputmode="decimal"
+                            placeholder="12"
+                        />
+                        <InputError
+                            :message="form.errors.secondary_unit_factor"
+                        />
+                    </div>
+                </section>
+
+                <!-- More -->
+                <section
+                    class="grid gap-4 rounded-xl border bg-card p-5 shadow-xs sm:grid-cols-2"
+                >
+                    <h2 class="font-bold sm:col-span-2">{{ t('More') }}</h2>
+                    <div class="grid gap-1.5">
+                        <Label for="barcode">{{ t('Barcode') }}</Label>
+                        <Input
+                            id="barcode"
+                            v-model="form.barcode"
+                            inputmode="numeric"
+                            :placeholder="t('Scan or type')"
+                        />
+                        <InputError :message="form.errors.barcode" />
+                    </div>
+                    <div class="grid gap-1.5">
+                        <Label for="scale_code">{{
+                            t('Weighing scale code')
+                        }}</Label>
+                        <Input
+                            id="scale_code"
+                            v-model="form.scale_code"
+                            inputmode="numeric"
+                            maxlength="6"
+                            :placeholder="t('Only for items sold by weight')"
+                        />
+                        <InputError :message="form.errors.scale_code" />
+                    </div>
+                    <label
+                        class="flex items-center gap-2 self-end pb-2 text-sm"
+                    >
+                        <Checkbox id="is_active" v-model="form.is_active" />
+                        {{ t('Active (untick to hide from billing)') }}
+                    </label>
+                    <div class="grid gap-1.5 sm:col-span-2">
+                        <Label for="description">{{ t('Notes') }}</Label>
+                        <textarea
+                            id="description"
+                            v-model="form.description"
+                            rows="2"
+                            class="rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                        />
+                    </div>
+                </section>
+            </div>
+
+            <aside class="flex flex-col gap-6">
+                <section
+                    class="flex flex-col gap-3 rounded-xl border bg-card p-5 shadow-xs"
+                >
+                    <h2 class="font-bold">{{ t('Photo') }}</h2>
+                    <div
+                        class="flex aspect-square items-center justify-center overflow-hidden rounded-lg border bg-muted"
+                    >
+                        <img
+                            v-if="preview"
+                            :src="preview"
+                            :alt="form.name"
+                            class="size-full object-cover"
+                        />
+                        <ImageOff
+                            v-else
+                            class="size-10 text-muted-foreground"
+                        />
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <label
+                            class="flex cursor-pointer items-center justify-center gap-1.5 rounded-md border px-3 py-2 text-sm font-semibold hover:bg-muted"
+                        >
+                            <ImagePlus class="size-4" />{{ t('Choose') }}
+                            <input
+                                type="file"
+                                accept="image/*"
+                                class="sr-only"
+                                @change="onImage"
+                            />
+                        </label>
+                        <label
+                            class="flex cursor-pointer items-center justify-center gap-1.5 rounded-md border px-3 py-2 text-sm font-semibold hover:bg-muted"
+                        >
+                            <Camera class="size-4" />{{ t('Camera') }}
+                            <input
+                                type="file"
+                                accept="image/*"
+                                capture="environment"
+                                class="sr-only"
+                                @change="onImage"
+                            />
+                        </label>
+                    </div>
+                    <Button
+                        v-if="preview"
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        @click="removeImage"
+                        ><X class="size-4" />{{ t('Remove photo') }}</Button
+                    >
+                    <p class="text-xs text-muted-foreground">
+                        {{
+                            t(
+                                'Photos are shrunk on your device to under 500 KB before upload.',
+                            )
+                        }}
+                    </p>
+                    <InputError :message="imageError ?? form.errors.image" />
+                </section>
+
+                <section
+                    v-if="isEdit"
+                    class="flex flex-col gap-3 rounded-xl border border-saffron/40 bg-saffron/5 p-5"
+                >
+                    <h2 class="flex items-center gap-2 font-bold">
+                        <Store class="size-4 text-saffron" />{{
+                            t('Price at this store')
+                        }}
+                    </h2>
+                    <p class="text-xs text-muted-foreground">
+                        {{
+                            t(
+                                'Leave empty to use the price above. Only this store changes.',
+                            )
+                        }}
+                    </p>
+                    <div class="grid gap-1.5">
+                        <Label for="store_price">{{
+                            t('Selling price here')
+                        }}</Label>
+                        <Input
+                            id="store_price"
+                            v-model="storeForm.selling_price"
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            inputmode="decimal"
+                            :placeholder="String(product!.selling_price ?? '')"
+                        />
+                        <InputError :message="storeForm.errors.selling_price" />
+                    </div>
+                    <div class="grid gap-1.5">
+                        <Label for="store_min">{{
+                            t('Warn me below (this store)')
+                        }}</Label>
+                        <Input
+                            id="store_min"
+                            v-model="storeForm.min_stock"
+                            type="number"
+                            step="0.001"
+                            min="0"
+                            inputmode="decimal"
+                            :placeholder="String(product!.min_stock ?? '')"
+                        />
+                    </div>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        :disabled="storeForm.processing"
+                        @click="saveStore"
+                        >{{ t('Save store price') }}</Button
+                    >
+                </section>
+
+                <section
+                    v-if="isEdit && history && history.length"
+                    class="flex flex-col gap-3 rounded-xl border bg-card p-5 shadow-xs"
+                >
+                    <h2 class="flex items-center gap-2 font-bold">
+                        <History class="size-4" />{{ t('Price history') }}
+                    </h2>
+                    <ol class="flex flex-col gap-2 text-sm">
+                        <li
+                            v-for="h in history"
+                            :key="h.id"
+                            class="border-l-2 pl-3"
+                            :class="
+                                h.storeId ? 'border-saffron' : 'border-primary'
+                            "
+                        >
+                            <span class="font-semibold">{{
+                                t(fieldLabel[h.field] ?? h.field)
+                            }}</span>
+                            {{ formatMoney(h.old, locale) }} →
+                            <span class="font-semibold">{{
+                                formatMoney(h.new, locale)
+                            }}</span>
+                            <span class="block text-xs text-muted-foreground"
+                                >{{ when(h.at) }} ·
+                                {{ t(sourceLabel[h.source] ?? h.source)
+                                }}<template v-if="h.by"> · {{ h.by }}</template
+                                ><template v-if="h.storeId">
+                                    · {{ t('this store') }}</template
+                                ></span
+                            >
+                        </li>
+                    </ol>
+                </section>
+            </aside>
+        </div>
+    </form>
+
+    <Dialog :open="!!quickAdd" @update:open="(v) => !v && (quickAdd = null)">
+        <DialogContent class="sm:max-w-sm">
+            <DialogHeader>
+                <DialogTitle>{{
+                    quickAdd === 'categories'
+                        ? t('New category')
+                        : t('New brand')
+                }}</DialogTitle>
+            </DialogHeader>
+            <form class="flex flex-col gap-3" @submit.prevent="saveQuick">
+                <Label for="quick-name" class="sr-only">{{ t('Name') }}</Label>
+                <Input
+                    id="quick-name"
+                    v-model="quickForm.name"
+                    required
+                    autofocus
+                    :placeholder="t('Name')"
+                />
+                <InputError :message="quickForm.errors.name" />
+                <DialogFooter>
+                    <Button type="submit" :disabled="quickForm.processing">{{
+                        t('Add')
+                    }}</Button>
+                </DialogFooter>
+            </form>
+        </DialogContent>
+    </Dialog>
+</template>
