@@ -12,6 +12,7 @@ use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ProductLookupController;
 use App\Http\Controllers\PurchaseController;
 use App\Http\Controllers\ReceiptController;
+use App\Http\Controllers\ReorderController;
 use App\Http\Controllers\SaleController;
 use App\Http\Controllers\StaffController;
 use App\Http\Controllers\StockAdjustmentController;
@@ -130,6 +131,9 @@ Route::middleware(['auth'])->group(function () {
             Route::get('processing/create', [ProcessingController::class, 'create'])->name('processing.create');
             Route::post('processing', [ProcessingController::class, 'store'])->name('processing.store');
             Route::get('processing/{processing}', [ProcessingController::class, 'show'])->whereUuid('processing')->name('processing.show');
+
+            Route::get('reorder', [ReorderController::class, 'index'])->name('reorder.index');
+            Route::post('reorder/drafts', [ReorderController::class, 'drafts'])->name('reorder.drafts');
 
             Route::get('transfers', [StockTransferController::class, 'index'])->name('transfers.index');
             Route::get('transfers/create', [StockTransferController::class, 'create'])->name('transfers.create');

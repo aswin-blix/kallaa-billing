@@ -36,6 +36,7 @@ import { index as processingIndex } from '@/routes/processing';
 import { index as productsIndex } from '@/routes/products';
 import { index as purchasesIndex } from '@/routes/purchases';
 import { index as receiptsIndex } from '@/routes/receipts';
+import { index as reorderIndex } from '@/routes/reorder';
 import { index as salesIndex } from '@/routes/sales';
 import { index as staffIndex } from '@/routes/staff';
 import {
@@ -141,6 +142,13 @@ export const appNavigation: AppNavGroup[] = [
                 href: adjustmentsIndex({ query: { kind: 'count' } }),
                 permission: 'stock.manage',
                 keywords: 'physical count audit shelf adjust correct',
+            },
+            {
+                title: 'Reorder',
+                icon: ShoppingCart,
+                href: reorderIndex(),
+                permission: 'stock.manage',
+                keywords: 'low stock buy order suggestion supplier',
             },
             {
                 title: 'Wastage',
