@@ -10,6 +10,7 @@
 return [
     'owner' => [
         'billing.use',
+        'cash.manage',
         'billing.change-price',
         'billing.cancel',
         'staff.manage',
@@ -24,6 +25,7 @@ return [
 
     'manager' => [
         'billing.use',
+        'cash.manage',
         'billing.change-price',
         'billing.cancel',
         'staff.manage',

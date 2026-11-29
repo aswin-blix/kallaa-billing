@@ -29,6 +29,18 @@ class Rls
         );
     }
 
+    /**
+     * Table whose rows belong to two stores of one account (store-to-store transfers):
+     * visible to the sending store (store_id) and the receiving store (to_store_id).
+     */
+    public static function forTwoStoreTable(string $table): void
+    {
+        self::apply(
+            $table,
+            'app_bypass() OR (account_id = app_account_id() AND (store_id = ANY (app_store_ids()) OR to_store_id = ANY (app_store_ids())))'
+        );
+    }
+
     public static function drop(string $table): void
     {
         DB::statement("DROP POLICY IF EXISTS tenant_isolation ON {$table}");
