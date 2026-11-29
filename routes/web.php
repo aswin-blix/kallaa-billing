@@ -4,6 +4,7 @@ use App\Http\Controllers\Auth\StoreLoginController;
 use App\Http\Controllers\BillingController;
 use App\Http\Controllers\BillSettingsController;
 use App\Http\Controllers\CounterController;
+use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DayClosingController;
 use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\MasterController;
@@ -44,7 +45,7 @@ Route::middleware('guest')->group(function () {
 });
 
 Route::middleware(['auth'])->group(function () {
-    Route::inertia('dashboard', 'Dashboard')->name('dashboard');
+    Route::get('dashboard', DashboardController::class)->name('dashboard');
     Route::inertia('licence-inactive', 'LicenceInactive')->name('licence.inactive');
 
     Route::post('stores/{store}/switch', [WorkspaceController::class, 'switchStore'])
