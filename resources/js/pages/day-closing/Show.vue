@@ -186,6 +186,23 @@ const tone = (v: string) =>
             </dl>
         </section>
 
+        <p
+            v-if="closing.summary?.carried"
+            class="rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200"
+        >
+            {{
+                t(
+                    'Opening cash includes :cash from :from to :to, days that were not closed (float left was :float).',
+                    {
+                        cash: money(closing.summary.carried.cash),
+                        from: formatDate(closing.summary.carried.from, locale),
+                        to: formatDate(closing.summary.carried.to, locale),
+                        float: money(closing.summary.carried.float),
+                    },
+                )
+            }}
+        </p>
+
         <section
             v-if="closing.summary"
             class="rounded-xl border bg-card p-4 text-sm shadow-xs"

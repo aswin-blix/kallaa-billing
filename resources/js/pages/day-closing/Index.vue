@@ -140,6 +140,29 @@ const tone = (v: number | string | null) =>
                     {{ t('Cash in the drawer') }} ·
                     {{ formatDate(date, locale) }}
                 </h2>
+                <p
+                    v-if="preview.summary.carried"
+                    class="border-b bg-amber-50 px-4 py-2.5 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200"
+                    data-test="carried-days"
+                >
+                    {{
+                        t(
+                            'Opening cash includes :cash from :from to :to, days that were not closed (float left was :float).',
+                            {
+                                cash: money(preview.summary.carried.cash),
+                                from: formatDate(
+                                    preview.summary.carried.from,
+                                    locale,
+                                ),
+                                to: formatDate(
+                                    preview.summary.carried.to,
+                                    locale,
+                                ),
+                                float: money(preview.summary.carried.float),
+                            },
+                        )
+                    }}
+                </p>
                 <dl class="divide-y text-sm">
                     <div
                         v-for="line in cashLines"

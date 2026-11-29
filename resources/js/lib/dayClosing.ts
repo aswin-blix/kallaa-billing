@@ -27,6 +27,8 @@ export type DaySummary = {
     sales_by_kind: Record<string, string>;
     credit_given: string;
     received_by_kind: Record<string, string>;
+    /** Days nobody closed before this one: their cash is part of the opening cash. */
+    carried?: { from: string; to: string; float: string; cash: string } | null;
 };
 
 /** Payment kinds (translation keys). */

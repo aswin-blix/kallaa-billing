@@ -615,5 +615,6 @@
     "Some waiting bills couldn't be sent because of a server problem. They will be tried again.": "சர்வர் பிரச்சினையால் சில காத்திருக்கும் பில்களை அனுப்ப முடியவில்லை. அவை மீண்டும் அனுப்பப்படும்.",
     "The server could not save this bill. A manager can try it again from the review page.": "சர்வரால் இந்த பில்லைச் சேமிக்க முடியவில்லை. மேலாளர் சரிபார்ப்புப் பக்கத்திலிருந்து மீண்டும் முயற்சிக்கலாம்.",
     "The server could not save this bill. It will be sent again.": "சர்வரால் இந்த பில்லைச் சேமிக்க முடியவில்லை. அது மீண்டும் அனுப்பப்படும்.",
-    "This bill's id is already used by another bill. A manager can accept it to save it under a new id.": "இந்த பில்லின் அடையாளம் வேறொரு பில்லில் ஏற்கனவே உள்ளது. மேலாளர் ஏற்றுக்கொண்டால் புதிய அடையாளத்துடன் சேமிக்கப்படும்."
+    "This bill's id is already used by another bill. A manager can accept it to save it under a new id.": "இந்த பில்லின் அடையாளம் வேறொரு பில்லில் ஏற்கனவே உள்ளது. மேலாளர் ஏற்றுக்கொண்டால் புதிய அடையாளத்துடன் சேமிக்கப்படும்.",
+    "Opening cash includes :cash from :from to :to, days that were not closed (float left was :float).": "முடிக்கப்படாத நாட்களான :from முதல் :to வரையிலான :cash தொடக்கப் பணத்தில் சேர்க்கப்பட்டுள்ளது (விட்டுச்சென்ற தொகை :float)."
 }

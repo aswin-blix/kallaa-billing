@@ -133,6 +133,44 @@ class DayClosingTest extends TestCase
         $this->assertSame('0.00', $this->asSystem(fn () => DayClosing::query()->whereDate('closing_date', $today)->value('difference')));
     }
 
+    public function test_cash_of_days_nobody_closed_is_carried_into_the_next_closing(): void
+    {
+        $monday = now()->subDays(2)->startOfDay()->addHours(12);
+        $tuesday = $monday->addDay();
+        $wednesday = $tuesday->addDay();
+
+        $this->travelTo($monday);
+        $this->close($monday->toDateString(), '500')->assertSessionHasNoErrors();
+
+        // Tuesday: ₹200 cash taken and nobody closes the day.
+        $this->travelTo($tuesday);
+        $this->sell([['cash', 100]])->assertSessionHasNoErrors();
+        $this->sell([['cash', 100]])->assertSessionHasNoErrors();
+
+        // Wednesday: ₹100 cash. Expected = 500 float + 200 from Tuesday + 100.
+        $this->travelTo($wednesday);
+        $this->sell([['cash', 100]])->assertSessionHasNoErrors();
+        $this->actingAs($this->manager)->get(route('day-closing.index'))
+            ->assertInertia(fn ($page) => $page
+                ->where('preview.opening_cash', '700.00')
+                ->where('preview.cash_sales', '100.00')
+                ->where('preview.expected_cash', '800.00')
+                ->where('preview.summary.carried.from', $tuesday->toDateString())
+                ->where('preview.summary.carried.to', $tuesday->toDateString())
+                ->where('preview.summary.carried.cash', '200.00')
+                ->where('preview.summary.carried.float', '500.00'));
+
+        $this->close($wednesday->toDateString(), '800')->assertSessionHasNoErrors();
+        $closing = $this->asSystem(fn () => DayClosing::query()->whereDate('closing_date', $wednesday->toDateString())->firstOrFail());
+        $this->assertSame('0.00', $closing->difference);
+        $this->assertSame('700.00', $closing->opening_cash);
+
+        // Consecutive days carry nothing extra.
+        $this->travelTo($wednesday->addDay());
+        $this->actingAs($this->manager)->get(route('day-closing.index'))
+            ->assertInertia(fn ($page) => $page->where('preview.opening_cash', '800.00')->where('preview.summary.carried', null));
+    }
+
     public function test_cannot_take_out_more_than_counted_or_close_a_future_day(): void
     {
         $this->close(now()->toDateString(), '100', '150')->assertSessionHasErrors('handed_over');

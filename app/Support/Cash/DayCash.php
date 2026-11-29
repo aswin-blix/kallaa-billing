@@ -5,6 +5,7 @@ namespace App\Support\Cash;
 use App\Models\DayClosing;
 use App\Support\Stock\StockLedger;
 use App\Support\Tenancy\TenantContext;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -12,6 +13,7 @@ use Illuminate\Support\Facades\DB;
  * The cash that should be in one store's drawer at the end of a day (Asia/Kolkata dates):
  *
  *   opening float (left by the previous closing)
+ *   + net cash of any days nobody closed since then (still in the drawer)
  *   + cash taken on bills that day            (sale payments, change already taken out)
  *   + cash received against credit that day   (Receive)
  *   − cash given back for bills cancelled that day
@@ -38,48 +40,75 @@ class DayCash
     {
         $storeId = $this->context->requireCurrentStoreId();
 
-        $opening = DayClosing::query()
+        $previous = DayClosing::query()
             ->where('store_id', $storeId)
             ->where('closing_date', '<', $date)
             ->latest('closing_date')
-            ->value('closing_float');
+            ->first(['closing_date', 'closing_float']);
 
-        $cashSales = $this->sum(DB::table('sale_payments')
-            ->where('store_id', $storeId)->whereNull('receipt_id')->where('kind', 'cash')->where('paid_on', $date));
+        $day = $this->cashBetween($storeId, $date, $date);
 
-        $cashReceived = $this->sum(DB::table('receipts')
-            ->join('payment_methods as pm', 'pm.id', '=', 'receipts.payment_method_id')
-            ->where('receipts.store_id', $storeId)->where('pm.kind', 'cash')->where('receipts.received_on', $date), 'receipts.amount');
+        // Days nobody closed since the last closing: their cash is still in the drawer.
+        $float = StockLedger::dec($previous?->closing_float, 2);
+        $carried = null;
+        if ($previous !== null) {
+            $from = $previous->closing_date->addDay()->toDateString();
+            $to = CarbonImmutable::parse($date)->subDay()->toDateString();
+            if ($from <= $to) {
+                $carried = ['from' => $from, 'to' => $to, 'float' => $float, 'cash' => $this->cashBetween($storeId, $from, $to)['net']];
+            }
+        }
 
-        // Cash paid on bills cancelled that day (at billing or later through Receive) goes back out.
-        $cashRefunds = $this->sum(DB::table('sale_payments as sp')
-            ->join('sales as s', 's.id', '=', 'sp.sale_id')
-            ->where('s.store_id', $storeId)->where('s.status', 'cancelled')->where('sp.kind', 'cash')
-            ->whereRaw(sprintf(self::LOCAL_DATE, 's.cancelled_at').' = ?', [$date]), 'sp.amount');
-
-        $cashExpenses = $this->sum(DB::table('expenses')
-            ->join('payment_methods as pm', 'pm.id', '=', 'expenses.payment_method_id')
-            ->where('expenses.store_id', $storeId)->where('pm.kind', 'cash')->whereNull('expenses.cancelled_at')
-            ->where('expenses.spent_on', $date), 'expenses.amount');
-
-        $cashSuppliers = $this->sum(DB::table('purchase_payments')
-            ->join('payment_methods as pm', 'pm.id', '=', 'purchase_payments.payment_method_id')
-            ->where('purchase_payments.store_id', $storeId)->where('pm.kind', 'cash')
-            ->where('purchase_payments.paid_on', $date), 'purchase_payments.amount');
-
-        $openingCash = StockLedger::dec($opening, 2);
-        $expected = bcsub(bcsub(bcsub(bcadd(bcadd($openingCash, $cashSales, 2), $cashReceived, 2), $cashRefunds, 2), $cashExpenses, 2), $cashSuppliers, 2);
+        $openingCash = $carried === null ? $float : bcadd($float, $carried['cash'], 2);
+        $expected = bcadd($openingCash, $day['net'], 2);
 
         return [
             'opening_cash' => $openingCash,
-            'cash_sales' => $cashSales,
-            'cash_received' => $cashReceived,
-            'cash_refunds' => $cashRefunds,
-            'cash_expenses' => $cashExpenses,
-            'cash_supplier_payments' => $cashSuppliers,
+            'cash_sales' => $day['sales'],
+            'cash_received' => $day['received'],
+            'cash_refunds' => $day['refunds'],
+            'cash_expenses' => $day['expenses'],
+            'cash_supplier_payments' => $day['suppliers'],
             'expected_cash' => $expected,
-            'summary' => $this->summary($storeId, $date),
+            'summary' => [...$this->summary($storeId, $date), 'carried' => $carried],
         ];
+    }
+
+    /**
+     * Cash in and out of the drawer over a range of days (inclusive).
+     *
+     * @return array{sales: numeric-string, received: numeric-string, refunds: numeric-string, expenses: numeric-string, suppliers: numeric-string, net: numeric-string}
+     */
+    private function cashBetween(string $storeId, string $from, string $to): array
+    {
+        $range = [$from, $to];
+
+        $sales = $this->sum(DB::table('sale_payments')
+            ->where('store_id', $storeId)->whereNull('receipt_id')->where('kind', 'cash')->whereBetween('paid_on', $range));
+
+        $received = $this->sum(DB::table('receipts')
+            ->join('payment_methods as pm', 'pm.id', '=', 'receipts.payment_method_id')
+            ->where('receipts.store_id', $storeId)->where('pm.kind', 'cash')->whereBetween('receipts.received_on', $range), 'receipts.amount');
+
+        // Cash paid on bills cancelled in the range (at billing or later through Receive) goes back out.
+        $refunds = $this->sum(DB::table('sale_payments as sp')
+            ->join('sales as s', 's.id', '=', 'sp.sale_id')
+            ->where('s.store_id', $storeId)->where('s.status', 'cancelled')->where('sp.kind', 'cash')
+            ->whereRaw(sprintf(self::LOCAL_DATE, 's.cancelled_at').' between ? and ?', $range), 'sp.amount');
+
+        $expenses = $this->sum(DB::table('expenses')
+            ->join('payment_methods as pm', 'pm.id', '=', 'expenses.payment_method_id')
+            ->where('expenses.store_id', $storeId)->where('pm.kind', 'cash')->whereNull('expenses.cancelled_at')
+            ->whereBetween('expenses.spent_on', $range), 'expenses.amount');
+
+        $suppliers = $this->sum(DB::table('purchase_payments')
+            ->join('payment_methods as pm', 'pm.id', '=', 'purchase_payments.payment_method_id')
+            ->where('purchase_payments.store_id', $storeId)->where('pm.kind', 'cash')
+            ->whereBetween('purchase_payments.paid_on', $range), 'purchase_payments.amount');
+
+        $net = bcsub(bcsub(bcsub(bcadd($sales, $received, 2), $refunds, 2), $expenses, 2), $suppliers, 2);
+
+        return compact('sales', 'received', 'refunds', 'expenses', 'suppliers', 'net');
     }
 
     /** @return array<string, mixed> */
