@@ -3,20 +3,20 @@
 > Update this file at the end of every working session and whenever a phase changes status.
 > Keep it short and current: it is the first thing the next agent reads after [README.md](README.md).
 
-_Last updated: 2026-11-29 (Phase 8 built, browser-checked and committed)_
+_Last updated: 2026-11-29 (Phase 9 built, browser-checked and committed)_
 
 ## Where we are
 
-- **Phases 1–8 are built locally.** Phase 8 (admin panel) passes all automated checks and was clicked through in the browser. Waiting for the owner to check Phases 4–8.
+- **Phases 1–9 are built locally.** Phase 9 (offline billing) passes all automated checks and was tested in the browser with the network switched off. Waiting for the owner to check Phases 4–9.
 - Phase 4 was clicked through too (purchases list, post draft with payment, record payment, cancel, stock balance, movements, opening stock).
 - Local server: `php artisan serve` on http://127.0.0.1:8000 (see [local-dev.md](local-dev.md)). This browser profile is registered as counter A of SK Supermarket.
 - Git repo on `main` (first commits 2026-11-29, no remote). Commit regularly. Nothing deployed.
 
-## Last check results (end of Phase 8)
+## Last check results (end of Phase 9)
 
 | Check                                  | Result     |
 | -------------------------------------- | ---------- |
-| `php artisan test`                     | 154 passed |
+| `php artisan test`                     | 162 passed |
 | `vendor/bin/phpstan analyse`           | 0 errors   |
 | `vendor/bin/pint --test`               | pass       |
 | `npm run types:check && npm run check` | pass       |
@@ -89,6 +89,13 @@ _Last updated: 2026-11-29 (Phase 8 built, browser-checked and committed)_
 - Admin area `/admin`: overview, accounts (create in one step, edit, suspend, owner password, add store), store page (details, renew, licence settings, counters, history). Middleware `platform.admin` (runs as system) and `shop` (keeps the admin out of shop pages); suspended accounts are logged out.
 - Tests: `AdminTest` (access, setup + owner login, unique codes, renewals and counter limit, licence suspension, account suspension, prefix lock, device revoke, audit log hidden from shops and append-only).
 
+### Phase 9 — Offline billing
+
+- Migration `001100`: offline fields on `sales` (`origin`, `synced_at`, `printed_number`, `sync_issues`, `reviewed_*`) and `sync_failures` (store RLS). New ability `billing.review` (owner, manager).
+- `GET billing/catalogue`, `POST billing/sync`, `SaleService::createOffline()`, `DocumentNumber::claim()/peek()`; review page **Offline bills to check**.
+- Device side: IndexedDB catalogue + queue + number series, browser receipt, `useOfflineBilling`, POS status chip and notices; service worker `public/sw.js` and `manifest.webmanifest`.
+- Tests: `OfflineBillingTest` (catalogue, time + number kept, duplicates, renumber / gap, accepted-and-flagged cases, held cases, removed counter / licence, review accept / discard / checked, store isolation).
+
 ## Deferred / known gaps
 
 - HSBill's "Item type" grouping on products is not built yet (decide in phase 5 or 7).
@@ -103,9 +110,10 @@ _Last updated: 2026-11-29 (Phase 8 built, browser-checked and committed)_
 - Phase 6: transfers are received in full (no partial receipt); no recipes / saved processing templates; day closing is per store, not per counter, and has no denomination count; receiving a transfer was tested automatically but not clicked through (needs a login at SK Fresh).
 - Phase 7: the 13 report names are our choice (HSBill's list wasn't in the docs) — owner to confirm; no GSTR-1 JSON / Tally export yet; dashboard figures are not cached;.
 - Phase 8: no licence payments / invoices, no expiry reminders by SMS or e-mail, no "support access", no account deletion, admin 2FA not enforced, admin pages English-only.
+- Phase 9: no offline login (log in before the internet goes), no UPI QR / WhatsApp for offline bills, no offline cancel / receive; the cached billing page holds the last user's name on that device; iPhones/iPads are not recommended as counters.
 - `.claude/launch.json` exists but the preview tool did not pick it up; the server is started with `php artisan serve` instead.
 
 ## Next up
 
-1. Owner checks Phases 4–8 locally (see the "Trying …" sections in [local-dev.md](local-dev.md)) and confirms or changes the list of 13 reports.
-2. Fix anything found, then wait for "Start Phase 9" (offline PWA).
+1. Owner checks Phases 4–9 locally (see the "Trying …" sections in [local-dev.md](local-dev.md)) and confirms or changes the list of 13 reports.
+2. Fix anything found, then wait for "Start Phase 10" (GST e-invoice).

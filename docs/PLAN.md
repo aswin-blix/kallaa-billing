@@ -45,7 +45,7 @@ It uses the old HSBill app (https://sivatask.free.nf) as a **functional referenc
 | 6   | Cash & stock operations | 🔍 Awaiting owner check | See "Phase 6 scope" below                                                                                                                                                                      |
 | 7   | Dashboard & reports     | 🔍 Awaiting owner check | See "Phase 7 scope" below                                                                                                                                                                      |
 | 8   | Admin panel             | 🔍 Awaiting owner check | See "Phase 8 scope" below                                                                                                                                                                      |
-| 9   | Offline PWA             | Not started             | Billing screen as offline app (Dexie catalogue, sync queue, `/api/sync` with idempotent UUIDs, conflict review)                                                                                |
+| 9   | Offline PWA             | 🔍 Awaiting owner check | See "Phase 9 scope" below                                                                                                                                                                      |
 | 10  | GST e-invoice           | Not started             | IRN + QR for B2B invoices through a GSP sandbox, then live                                                                                                                                     |
 | 11  | Launch                  | Not started             | Hostinger KVM 1 setup, CloudPanel, Postgres/Redis tuning for 4 GB, backups, domain kallaa.in — only after the owner confirms                                                                   |
 
@@ -101,6 +101,15 @@ Status values: `Not started`, `⏭ Next`, `🚧 In progress`, `🔍 Awaiting own
 - **Store page**: edit details (bill prefix locked once bills are numbered), renew the licence (from the expiry date, or today if expired), plan / counters allowed / expiry / suspend, remove counters, history.
 - **Audit log** of every admin action, append-only and invisible to shops.
 - Not in this phase: payments / invoices for licences, e-mail or SMS reminders before expiry, "support access" to look inside a shop, deleting accounts, admin 2FA enforcement, Tamil for the admin pages.
+
+### Phase 9 scope (offline billing) — as built
+
+- The **billing screen keeps working without internet** on an approved counter that has opened it online once: item search (incl. barcodes and weighing-scale labels), customers, payments, credit, printing.
+- Offline bills get the **counter's own next number** (e.g. SK1A/2627/0004) and print a receipt in the browser; they wait in the counter's queue and are **sent by themselves** when the connection is back (every 20 s and on reconnect), in order.
+- The server **keeps what already happened** and flags it for a manager (stock below zero, a price that changed since, credit over the limit, a switched-off item, a clock running ahead, a number already used → new number, numbers missing before). It **holds back** only what needs a decision (a price or discount the cashier wasn't allowed to give, a removed counter, a bill after the licence ended).
+- **Offline bills to check** page (owner / manager): accept or discard held bills, mark flagged bills as checked.
+- Installable app (manifest) with a service worker: the billing page and its files are cached; other pages show an offline notice.
+- Not in this phase: logging in while offline (a cashier must be logged in before the internet goes), UPI QR on offline receipts, offline cancel / receive / purchases, WhatsApp share of offline bills, iPhone/iPad as counters (Safari may clear offline data).
 
 ## Verification for every phase
 

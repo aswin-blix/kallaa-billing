@@ -3,6 +3,14 @@
 > Append-only, newest entry at the top. One entry per working session or phase step: what was done, checks run, problems hit and how they were fixed, what is left.
 > Format: `## YYYY-MM-DD — short title`.
 
+## 2026-11-29 — Phase 9: offline billing built
+
+- Owner sent "Start Phase 9". Commits: server side (`020321d`), device side + service worker + review page (`bf2b7f5`).
+- Design: counters number offline bills from their own series; the server accepts-and-flags what already happened and holds only what needs a manager (decisions #47–53).
+- Bugs found by tests: Eloquent `Collection::merge()` re-indexes (used `union()`); `now()` is immutable here (`CarbonInterface`); JSON test requests need `withCredentials()` to send cookies.
+- Browser check (ravi, counter A): service worker active, billing page + 44 files cached; network off → reload still opens billing, two offline bills (oil by barcode, rice by scale label) numbered 0004 / 0005 with browser receipts; network on → both sent automatically; next online bill 0006. Held + flagged bills via the sync endpoint, review: accept shows the reason, discard with note, mark checked. Fixed: GST half rounding on the browser receipt (paise), "1 items", chip shows "Sending…".
+- Checks: 162 tests, phpstan 0, pint, types, lint, build pass.
+
 ## 2026-11-29 — Phase 8: admin panel built
 
 - Owner sent "Start Phase 8". Built the admin area, the audit log (migration `001000`), account suspension at login, and kept the platform admin out of shop pages. Commit `6dd43ed`.

@@ -96,6 +96,16 @@ Local test data from the 2026-11-29 check: wastage A0001 (curd −2), stock coun
 
 Local test data from the 2026-11-29 check: account Lakshmi Traders (store LT1, owner lakshmi@example.com).
 
+## Trying offline billing (Phase 9)
+
+1. Build the app (`npm run build`; the dev server doesn't run the service worker) and open **New bill** on a registered counter (e.g. ravi on this browser) while online. The chip next to the counter letter says **Online**.
+2. Turn the network off (browser DevTools → Network → Offline, or unplug). Reload: the billing page still opens and the chip says **Offline**.
+3. Scan / search and **Pay**: the bill gets the counter's next number, prints from the browser and shows "Saved on this counter". The chip counts bills waiting.
+4. Turn the network on: within ~20 seconds the bills are sent (chip back to **Online**) and appear under **Bills**.
+5. Managers: **Offline bills to check** lists bills the server held back (accept / discard) and saved bills with something to check.
+
+Local test data from the 2026-11-29 check: offline bills SK1A/2627/0004–0005, online 0006, a flagged test bill 0008 (cancelled) and a discarded held bill.
+
 ## Bill numbers
 
 `{store prefix}{counter}/{financial year}/{number}`, e.g. `SK1A/2627/0123` — store SK1, counter A, FY 2026-27, bill 123.

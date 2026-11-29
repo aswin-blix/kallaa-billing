@@ -85,6 +85,13 @@ Account (a business)  ──<  Store (a shop, login_code e.g. SKS1, invoice_pref
 - Services: `App\Support\Admin\AccountProvisioner` (account + first store + licence + owner + `AccountDefaults`), `LicenceManager` (renew / expiry / counters / plan / status), `Audit` (writes `platform_audit_logs`), `StoreRules` (validation, prefix lock).
 - Pages: `admin/Overview`, `admin/accounts/{Index,Create,Show}`, `admin/stores/Show`; the sidebar, Ctrl+K and phone tabs show `adminNavigation` for the platform admin.
 
+## Offline billing (Phase 9)
+
+- Device side (`resources/js/lib/offline/`): `db.ts` (IndexedDB `kallaa-billing`: `kv` for catalogue / numbering, `outbox` for waiting bills), `catalogue.ts` (download `GET billing/catalogue`, local search incl. scale labels — mirrors `ScaleBarcode`), `outbox.ts` (number series: adopt from the server unless bills are waiting, take next, note online numbers; `sendOutbox` posts batches of 25 to `POST billing/sync`), `receipt.ts` (browser receipt), `serviceWorker.ts` (register + ask the worker to keep the billing page). State lives in `useOfflineBilling`; `billing/Pos.vue` uses the queue when offline / unreachable / bills waiting, and on an Inertia `onNetworkError`.
+- Service worker `public/sw.js` (only in the built app): `/billing` network-first with a cached copy, `/build/*` and icons cache-first, other navigations get an offline notice; catalogue / sync / Inertia requests are never cached. Bump `VERSION` when its rules change.
+- Server: `OfflineBillingController` (catalogue, sync), `SaleService::createOffline()` (same id twice returns the bill; counter time with a future clamp; `DocumentNumber::claim()` for the printed number; issues collected in `sales.sync_issues`), `SyncReviewController` + `billing/Review.vue` (`billing.review`). `sync_failures` holds bills that need a decision (store RLS).
+- Testing offline in a browser needs the built app (`npm run build`), not the Vite dev server.
+
 ## Code map
 
 | Area                 | Where                                                                                                                                                                                                                    |
