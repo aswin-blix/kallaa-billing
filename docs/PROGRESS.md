@@ -3,7 +3,7 @@
 > Update this file at the end of every working session and whenever a phase changes status.
 > Keep it short and current: it is the first thing the next agent reads after [README.md](README.md).
 
-_Last updated: 2026-11-30 (audit H1–H7 and M1–M19 fixed)_
+_Last updated: 2026-11-30 (every audit finding fixed: H1–H7, M1–M19, L1–L21, docs, test gaps)_
 
 ## Where we are
 
@@ -12,12 +12,12 @@ _Last updated: 2026-11-30 (audit H1–H7 and M1–M19 fixed)_
 - Local server: `php artisan serve` on http://127.0.0.1:8000 (see [local-dev.md](local-dev.md)). This browser profile is registered as counter A of SK Supermarket.
 - Git repo on `main` (first commits 2026-11-29, no remote). Commit regularly. Nothing deployed.
 
-## Last check results (after audit M19 fix)
+## Last check results (after the last audit fix, 63d320e)
 
 | Check                                  | Result     |
 | -------------------------------------- | ---------- |
-| `php artisan test`                     | 188 passed |
-| `npm test` (Vitest)                    | 256 passed |
+| `php artisan test`                     | 218 passed |
+| `npm test` (Vitest)                    | 260 passed |
 | `vendor/bin/phpstan analyse`           | 0 errors   |
 | `vendor/bin/pint --test`               | pass       |
 | `npm run types:check && npm run check` | pass       |
@@ -115,9 +115,15 @@ _Last updated: 2026-11-30 (audit H1–H7 and M1–M19 fixed)_
 
 ## Next up
 
-1. Audit High and Medium findings are fixed (see [AUDIT-2026-11-29.md](AUDIT-2026-11-29.md) §6); Low items L1–L21 are next. Owner to confirm the M8 rule (a GST-registered buyer from another state collecting at the counter is billed CGST+SGST).
+1. Every audit finding is fixed (see [AUDIT-2026-11-29.md](AUDIT-2026-11-29.md) §6). Owner to confirm: the M8 rule (a GST-registered buyer from another state collecting at the counter is billed CGST+SGST) and L1 (a passcode login can only bill, even for a manager or owner).
 2. Owner checks Phases 4–9 locally (see the "Trying …" sections in [local-dev.md](local-dev.md)) and confirms or changes the list of 13 reports.
 3. Fix anything found, then wait for "Start Phase 10" (GST e-invoice).
+
+### Handoff notes (2026-11-30)
+
+- New migrations ran locally as owner: `2026_11_30_000100` (17-character marked numbers), `000200` (unpaid-document indexes), `000300` (no DELETE on money documents for `kallaa_app`; draft-only purchase deletes).
+- Counter sessions now remember the counter's approval time (L4), so the browser that was logged in on counter A before this session has to log in again once.
+- Worker is `kallaa-v4`; a counter keeps its saved billing page through the update (L13).
 
 ### Handoff notes (end of 2026-11-29 session)
 

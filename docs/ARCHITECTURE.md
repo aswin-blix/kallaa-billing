@@ -33,7 +33,9 @@ Account (a business)  ──<  Store (a shop, login_code e.g. SKS1, invoice_pref
 
 - Owners: Fortify `POST /login` with email or mobile (last 10 digits) — `FortifyServiceProvider::authenticateUsing`.
 - Managers: `POST /login/staff` with store code + username + password — `StoreLoginController::staff`, `App\Support\Auth\StoreLogin`.
-- Cashiers: `POST /login/passcode` with a 4-character passcode, only from a browser whose `kallaa_device` cookie belongs to an approved device of that store (`EnsureDeviceKey`, `CounterDevices`). 5 wrong tries → 5-minute lockout.
+- Cashiers: `POST /login/passcode` with a 4-character passcode, only from a browser whose `kallaa_device` cookie belongs to an approved device of that store (`EnsureDeviceKey`, `CounterDevices`). 5 wrong tries on a counter, or 20 across a store, lock it for 5 minutes.
+- A passcode session (`SetTenantContext::SESSION_COUNTER`) is limited for that request: `User::limitToCounter()` keeps only cashier abilities and only the counter's store, whatever the role. It ends when the request's device cookie isn't the counter's, or when the counter was removed and approved again (`SESSION_COUNTER_APPROVED_AT`).
+- Staff login always runs one hash check (a fixed dummy hash when the store or username doesn't exist).
 - User lookups go through the `tenant-eloquent` provider (`TenantAwareUserProvider`) because RLS hides users before login.
 - Permissions: `config/permissions.php` maps roles → abilities (`billing.use`, `staff.manage`, `staff.manage-managers`, `counters.manage`, `masters.manage`, `stock.manage`, `reports.view`, `settings.store`). Each ability becomes a Gate; routes use `can:<ability>`; the frontend gets `auth.permissions`.
 - An admin-set password (`users.password_reset_by_admin_at`) sends the user to `own-password.edit` until they choose their own (`EnsureOwnPassword`, web group after `SetTenantContext`). There is no self-service account deletion.
@@ -42,7 +44,8 @@ Account (a business)  ──<  Store (a shop, login_code e.g. SKS1, invoice_pref
 
 ## Numbering
 
-- Documents: `App\Support\Numbering\DocumentNumber` — atomic upsert on `document_sequences`, per store + doc type + series (counter code) + FY. Format `{prefix}{series}/{FY}/{n}` e.g. `SK1A/2627/0123` (≤16 chars). `FiscalYear` handles April–March.
+- Business dates are IST: `App\Support\BusinessTime::ZONE` (PHP, plus `SQL_LOCAL_DATE`) and `BUSINESS_TIME_ZONE` in `resources/js/lib/format.ts`. `FiscalYear::code()` and the browser's `fiscalYearCode()` convert to IST first. Documents are numbered in the FY of their own date (sold_at, purchase_date, received_on, spent_on…).
+- Documents: `App\Support\Numbering\DocumentNumber` — atomic upsert on `document_sequences`, per store + doc type + series (counter code) + FY. Format `{prefix}{series}/{FY}/{n}` e.g. `SK1A/2627/0123` (≤16 chars for invoices; documents with a mark letter may use 17). `FiscalYear` handles April–March.
 - Master codes: `AccountCodes` — `P-0001`, `CAT-001`, `BR-001`, `C-0001`, `S-0001`, skips codes already taken; `peek()` shows the next code in forms. `HasAccountCode` trait fills them.
 
 ## Stock and purchases
@@ -52,7 +55,7 @@ Account (a business)  ──<  Store (a shop, login_code e.g. SKS1, invoice_pref
 - Purchase totals: `PurchaseCalculator` (server, authoritative) and `resources/js/lib/purchase.ts` (preview) must stay in sync.
 - Money maths: server uses bcmath (scale 8, truncating `mul`/`div`, `bcround` half away from zero); the browser mirrors it with BigInt in `resources/js/lib/decimal.ts`. Spreading a discount or charge over lines is `App\Support\Money\Spread` / `spread()` (shares rounded, leftover paise to the biggest lines, never past zero). `tests/fixtures/calculator-parity.json` is checked by both PHPUnit and Vitest; regenerate with `UPDATE_PARITY_FIXTURE=1 php artisan test --filter=CalculatorParity` when the rules change on purpose.
 - Supplier payments on a closed day are refused (`ClosedDays`).
-- Store-scoped documents must bind to the **current** store (see `Purchase::resolveRouteBinding`), since numbers and stock are written for the current store.
+- Store-scoped documents must bind to the **current** store (see `Purchase::resolveRouteBinding`; also Sale, Receipt, DayClosing, Device and the stock documents), since numbers and stock are written for the current store.
 
 ## Billing (Phase 5)
 
@@ -95,6 +98,8 @@ Account (a business)  ──<  Store (a shop, login_code e.g. SKS1, invoice_pref
 
 - Device side (`resources/js/lib/offline/`): `db.ts` (IndexedDB `kallaa-billing`: `kv` for catalogue / numbering, `outbox` for waiting bills), `catalogue.ts` (download `GET billing/catalogue`, local search incl. scale labels — mirrors `ScaleBarcode`), `outbox.ts` (number series: adopt from the server unless bills are waiting, take next, note online numbers; `sendOutbox` posts batches of 25 to `POST billing/sync`), `receipt.ts` (browser receipt), `serviceWorker.ts` (register + ask the worker to keep the billing page). State lives in `useOfflineBilling`; `billing/Pos.vue` uses the queue when offline / unreachable / bills waiting, and on an Inertia `onNetworkError`.
 - Service worker `public/sw.js` (only in the built app): `/billing` network-first with a cached copy, `/build/*` and icons cache-first, other navigations get an offline notice; catalogue / sync / Inertia requests are never cached. Bump `VERSION` when its rules change.
+- Cache names are `kallaa-pages` and `kallaa-assets` whatever `VERSION` is; a new worker adopts older caches. Once a fresh billing page is saved, build files missing from `/build/manifest.json` are pruned. `resources/js/lib/offline/sw.test.ts` runs sw.js against a fake CacheStorage.
+- Sync answers carry `index` (place in the batch); the counter drops queue entries by index, so even a bill with a broken id leaves.
 - Logout, the login page and a 401/419 on sync call `forgetOfflineData()` (`serviceWorker.ts`): the cached billing page and `catalogue:*` entries (customers) are deleted; the outbox and number series stay.
 - Catalogue is built from `SaleService::sellableRows()` (plain rows, encoded one by one) and sent with an ETag; a current copy gets 304. The counter stores its own `downloadedAt`.
 - Sync never fails a whole batch: any exception for one bill holds it for review (an id used elsewhere is held under a new id with `original_id` in the payload); if even that fails the bill is answered `error` and stays queued. The counter backs off up to 5 minutes and shows a notice.
@@ -105,6 +110,18 @@ Account (a business)  ──<  Store (a shop, login_code e.g. SKS1, invoice_pref
 - `DocumentNumber::claim()` renumbers a printed number more than `MAX_GAP` (500) ahead; `next()` gives a validation error once a series passes `MAX_NUMBER`.
 - Server: `OfflineBillingController` (catalogue, sync), `SaleService::createOffline()` (same id twice returns the bill; counter time with a future clamp; `DocumentNumber::claim()` for the printed number; issues collected in `sales.sync_issues`), `SyncReviewController` + `billing/Review.vue` (`billing.review`). `sync_failures` holds bills that need a decision (store RLS).
 - Testing offline in a browser needs the built app (`npm run build`), not the Vite dev server.
+
+## Database grants
+
+- `kallaa_app` has no DELETE on sales, sale_items, receipts, purchase_payments, stock_movements, expenses, the stock documents and price_changes, and no writes on `migrations` (migration `2026_11_30_000300`). Restrictive policies allow deleting only draft purchases (and their lines) and sale payments that came from a receipt. `ALTER DEFAULT PRIVILEGES` still grants DELETE on new tables: decide for each new document table.
+- `TenantContext::apply()` throws on a non-PostgreSQL connection: without RLS there is no tenant isolation.
+
+## Shared props and exports
+
+- Shared Inertia props carry no store login codes (the billing page is cached on counters); the dashboard sends `storeLoginCode` to `staff.manage` users.
+- `translations` is an Inertia once-prop keyed `translations-{locale}-{mtime}-{size}`: sent on a full load or when the key changes, not on every visit.
+- `ExcelExport` writes all text as `StringCell` (never `Cell::fromValue` for strings, which turns "=…" into a formula). The product import refuses text starting with = + - @.
+- Payment methods that are switched off are refused for new bills, receipts, expenses and supplier payments; offline bills made with them are still accepted.
 
 ## Code map
 

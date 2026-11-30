@@ -3,6 +3,18 @@
 > Append-only, newest entry at the top. One entry per working session or phase step: what was done, checks run, problems hit and how they were fixed, what is left.
 > Format: `## YYYY-MM-DD — short title`.
 
+## 2026-11-30 — Audit L1–L21, docs and test gaps fixed
+
+- Continued down the audit list after M19. One commit per finding (d68286e..e01207e), then docs (641f80d) and gap tests (63d320e). Each fix has a test that fails on the old code, or a browser check where layout was the issue.
+- Security: a passcode session gets cashier abilities and its counter's store only (L1), plus a store-wide passcode limit. Bill links expire after 90 days and hide phone/staff (L2). Staff login always runs a hash check (L3). Counter sessions are bound to the device cookie and the approval time (L4). Store login codes are no longer in shared props (L14). The app refuses non-PostgreSQL connections (L17). `kallaa_app` can't DELETE money documents; restrictive RLS policies allow only draft purchases and receipt allocations (L18).
+- Found while fixing L19: openspout's `Cell::fromValue` turns any string starting with "=" into a live formula, so a product name could run in an exported report. All export text is now written as string cells, and formula-like import cells are refused.
+- Money / numbers: `BusinessTime::ZONE` and `BUSINESS_TIME_ZONE` make the FY and business dates IST everywhere (L6). Marked documents may use 17 characters (L7). Receipts and expenses are numbered by their own date (L20). `dec()` rounds floats once (L9). Stock screens validate `decimal:0,3` (L8). Inactive payment methods are refused for new money (L11).
+- Offline: sync results echo the batch index (L12). The worker keeps the saved page across versions and prunes old build files (L13, `sw.test.ts` runs sw.js against a fake CacheStorage).
+- Performance: review lists capped at 100 with totals; dashboard dues use partial indexes, checked to be used under RLS (L15). Translations are an Inertia once-prop (L16): in-app visits went from ~75 KB to 5–6 KB in Chrome.
+- Docs: new [SIZING.md](SIZING.md); `stores.view-all` removed. False positive: SalesTrendChart's table is screen-reader only (L21).
+- Checks: tests 218 passed, phpstan 0 errors, pint pass, types/lint pass, Vitest 260 passed, build pass.
+- Left: owner to confirm M8 and L1 behaviour, then check Phases 4–9.
+
 ## 2026-11-30 — Audit M4–M19 fixed
 
 - Owner said "continue" after M1–M3. One commit per finding, each with a test that fails on the old code (fix log in [AUDIT-2026-11-29.md](AUDIT-2026-11-29.md) §6).
