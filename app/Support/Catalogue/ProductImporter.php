@@ -245,6 +245,15 @@ class ProductImporter
             $errors[] = __('Name is longer than 120 characters.');
         }
 
+        // Text that a spreadsheet would run as a formula (=, +, -, @ first) is refused rather than stored.
+        foreach (['code', 'name', 'name_ta', 'category', 'brand', 'barcode', 'hsn'] as $field) {
+            if (preg_match('/^[=+\-@\t\r]/', $get($field))) {
+                $errors[] = __(':field starts with :char, which spreadsheets treat as a formula. Remove it.', [
+                    'field' => Str::headline($field), 'char' => mb_substr($get($field), 0, 1),
+                ]);
+            }
+        }
+
         $unitText = mb_strtolower($get('unit'));
         $unit = $units->first(fn (Unit $u) => mb_strtolower($u->code) === $unitText || mb_strtolower($u->short_name) === $unitText || mb_strtolower($u->name) === $unitText);
         if (! $unit) {

@@ -3,6 +3,7 @@
 namespace App\Support\Reports;
 
 use OpenSpout\Common\Entity\Cell;
+use OpenSpout\Common\Entity\Cell\StringCell;
 use OpenSpout\Common\Entity\Row;
 use OpenSpout\Common\Entity\Style\Style;
 use OpenSpout\Writer\XLSX\Writer;
@@ -27,10 +28,11 @@ class ExcelExport
 
         $bold = new Style(fontBold: true);
         foreach ($heading as $i => $line) {
-            $writer->addRow(Row::fromValuesWithStyle([$line], $i === 0 ? new Style(fontBold: true, fontSize: 14) : new Style));
+            $writer->addRow(new Row([self::text($line, $i === 0 ? new Style(fontBold: true, fontSize: 14) : new Style)]));
         }
         $writer->addRow(Row::fromValues([]));
-        $writer->addRow(Row::fromValuesWithStyle($labels, $bold->withBackgroundColor('EFEBE0')));
+        $labelStyle = $bold->withBackgroundColor('EFEBE0');
+        $writer->addRow(new Row(array_map(fn (string $label) => self::text($label, $labelStyle), $labels)));
 
         foreach ($rows as $row) {
             $writer->addRow(new Row(array_map(fn (Column $c) => $this->cell($c, $row[$c->key] ?? null), $columns)));
@@ -63,6 +65,15 @@ class ExcelExport
             return Cell::fromValue((float) $value, $format ? $style->withFormat($format) : $style);
         }
 
-        return Cell::fromValue($value === null ? '' : (string) $value, $style ?? new Style);
+        return self::text($value === null ? '' : (string) $value, $style ?? new Style);
+    }
+
+    /**
+     * Text is always written as text. Cell::fromValue() turns a string starting with "=" into a live
+     * formula, so a product or customer named "=HYPERLINK(...)" would run in the owner's Excel.
+     */
+    private static function text(string $value, Style $style): Cell
+    {
+        return $value === '' ? Cell::fromValue('', $style) : new StringCell($value, $style);
     }
 }

@@ -274,6 +274,27 @@ class MastersTest extends TestCase
         });
     }
 
+    public function test_import_refuses_text_that_a_spreadsheet_would_run_as_a_formula(): void
+    {
+        $manager = $this->managerWithDefaults();
+        $csv = "code,name,category,unit,selling_price,gst_rate\n"
+            .",\"=HYPERLINK(\"\"http://evil.test\"\")\",Oils,PCS,10,5\n"
+            .",@SUM(A1),Oils,PCS,10,5\n"
+            .",GOOD OIL,-Oils,PCS,10,5\n"
+            .",PLAIN OIL,Oils,PCS,10,5\n";
+        $response = $this->actingAs($manager)->post(route('products.import-preview'), [
+            'file' => UploadedFile::fake()->createWithContent('products.csv', $csv),
+        ]);
+        parse_str((string) parse_url((string) $response->headers->get('Location'), PHP_URL_QUERY), $query);
+
+        $this->actingAs($manager)->get(route('products.import', ['token' => $query['token']]))
+            ->assertInertia(fn ($page) => $page
+                ->where('preview.summary.error', 3)
+                ->where('preview.summary.create', 1)
+                ->where('rows.data.0.errors.0', 'Name starts with =, which spreadsheets treat as a formula. Remove it.')
+                ->where('rows.data.2.errors.0', 'Category starts with -, which spreadsheets treat as a formula. Remove it.'));
+    }
+
     public function test_a_big_import_preview_is_sent_a_page_at_a_time(): void
     {
         $manager = $this->managerWithDefaults();

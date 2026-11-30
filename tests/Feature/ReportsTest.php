@@ -18,6 +18,7 @@ use Tests\Concerns\BuildsShop;
 use Tests\Concerns\BuildsStores;
 use Tests\Concerns\RefreshDatabase;
 use Tests\TestCase;
+use ZipArchive;
 
 class ReportsTest extends TestCase
 {
@@ -84,6 +85,21 @@ class ReportsTest extends TestCase
 
         $this->report('no-such-report')->assertNotFound();
         $this->actingAs($this->shopUser(User::ROLE_CASHIER))->get(route('reports.index'))->assertForbidden();
+    }
+
+    public function test_a_name_that_looks_like_a_formula_is_exported_as_plain_text(): void
+    {
+        $sneaky = $this->stockedProduct(['name' => '=HYPERLINK("http://evil.test","Rice")', 'selling_price' => '10', 'gst_rate' => '0'], '10', '5');
+        $this->sell([[$sneaky, 1]], [['cash', 10]])->assertSessionHasNoErrors();
+
+        $response = $this->actingAs($this->manager)->get(route('reports.excel', ['report' => 'item-sales']))->assertOk();
+        $zip = new ZipArchive;
+        $zip->open($response->baseResponse->getFile()->getPathname());
+        $sheet = (string) $zip->getFromName('xl/worksheets/sheet1.xml');
+        $zip->close();
+
+        $this->assertStringContainsString('HYPERLINK', $sheet);
+        $this->assertStringNotContainsString('<f>', $sheet, 'no cell may be a formula');
     }
 
     public function test_sales_reports_add_up(): void
