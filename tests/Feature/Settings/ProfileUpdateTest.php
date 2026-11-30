@@ -104,39 +104,15 @@ class ProfileUpdateTest extends TestCase
         $this->assertNotNull($this->asSystem(fn () => $user->refresh())->email_verified_at);
     }
 
-    public function test_user_can_delete_their_account()
+    public function test_nobody_can_delete_their_own_login()
     {
+        // Bills, purchases and day closings keep the user id that made them, and an account must keep its
+        // owner: staff are switched off from the Staff page and accounts are closed by support instead.
         $user = User::factory()->create();
 
-        $response = $this
-            ->actingAs($user)
-            ->delete(route('profile.destroy'), [
-                'password' => 'password',
-            ]);
+        $this->actingAs($user)->delete('/settings/profile', ['password' => 'password'])->assertStatus(405);
 
-        $response
-            ->assertSessionHasNoErrors()
-            ->assertRedirect(route('home'));
-
-        $this->assertGuest();
-        $this->assertNull($this->asSystem(fn () => $user->fresh()));
-    }
-
-    public function test_correct_password_must_be_provided_to_delete_account()
-    {
-        $user = User::factory()->create();
-
-        $response = $this
-            ->actingAs($user)
-            ->from(route('profile.edit'))
-            ->delete(route('profile.destroy'), [
-                'password' => 'wrong-password',
-            ]);
-
-        $response
-            ->assertSessionHasErrors('password')
-            ->assertRedirect(route('profile.edit'));
-
+        $this->assertAuthenticatedAs($user);
         $this->assertNotNull($this->asSystem(fn () => $user->fresh()));
     }
 }
