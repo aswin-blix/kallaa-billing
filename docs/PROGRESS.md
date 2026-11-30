@@ -121,6 +121,7 @@ _Last updated: 2026-11-30 (every audit finding fixed: H1–H7, M1–M19, L1–L2
 
 ### Handoff notes (2026-11-30)
 
+- Session ended after the full audit was fixed; work continues in a new chat from "Next up" above. Working tree clean, nothing pushed.
 - New migrations ran locally as owner: `2026_11_30_000100` (17-character marked numbers), `000200` (unpaid-document indexes), `000300` (no DELETE on money documents for `kallaa_app`; draft-only purchase deletes).
 - Counter sessions now remember the counter's approval time (L4), so the browser that was logged in on counter A before this session has to log in again once.
 - Worker is `kallaa-v4`; a counter keeps its saved billing page through the update (L13).
