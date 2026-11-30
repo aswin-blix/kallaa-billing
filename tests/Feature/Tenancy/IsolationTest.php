@@ -37,6 +37,15 @@ class IsolationTest extends TestCase
         $this->assertTrue((bool) DB::selectOne("select relforcerowsecurity as f from pg_class where relname = 'stores'")->f);
     }
 
+    public function test_the_context_refuses_a_database_without_row_level_security(): void
+    {
+        config(['database.connections.not_postgres' => ['driver' => 'sqlite', 'database' => ':memory:']]);
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('Kallaa needs PostgreSQL');
+        $this->context->apply(DB::connection('not_postgres'));
+    }
+
     public function test_without_a_context_no_tenant_rows_are_visible(): void
     {
         Store::factory()->count(2)->create();

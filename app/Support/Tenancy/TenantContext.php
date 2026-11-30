@@ -149,8 +149,10 @@ class TenantContext
     {
         $connection ??= DB::connection();
 
+        // Row-level security is what keeps accounts apart; on any other database it simply isn't there,
+        // so refuse to run rather than serve every account's rows.
         if ($connection->getDriverName() !== 'pgsql') {
-            return;
+            throw new RuntimeException("Kallaa needs PostgreSQL (row-level security); connection '{$connection->getName()}' is {$connection->getDriverName()}.");
         }
 
         $connection->select(
