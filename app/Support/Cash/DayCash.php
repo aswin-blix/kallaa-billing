@@ -3,6 +3,7 @@
 namespace App\Support\Cash;
 
 use App\Models\DayClosing;
+use App\Support\BusinessTime;
 use App\Support\Stock\StockLedger;
 use App\Support\Tenancy\TenantContext;
 use Carbon\CarbonImmutable;
@@ -25,7 +26,7 @@ use Illuminate\Support\Facades\DB;
  */
 class DayCash
 {
-    private const LOCAL_DATE = "(%s AT TIME ZONE 'Asia/Kolkata')::date";
+    private const LOCAL_DATE = BusinessTime::SQL_LOCAL_DATE;
 
     public function __construct(private readonly TenantContext $context) {}
 

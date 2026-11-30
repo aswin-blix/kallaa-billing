@@ -10,6 +10,7 @@ use App\Models\Sale;
 use App\Models\StockMovement;
 use App\Models\Store;
 use App\Models\User;
+use App\Support\BusinessTime;
 use App\Support\Cash\ClosedDays;
 use App\Support\Numbering\DocumentNumber;
 use App\Support\Stock\StockLedger;
@@ -247,8 +248,8 @@ class SaleService
                     ? self::issue('renumbered', 'Printed as :printed; saved as :number because the printed number was too far ahead of this counter\'s series.', ['printed' => $printed ?? '—', 'number' => $number])
                     : self::issue('renumbered', 'Printed as :printed; saved as :number because that number was already used.', ['printed' => $printed ?? '—', 'number' => $number]);
             }
-            if ($this->closedDays->isClosed($soldAt->copy()->setTimezone('Asia/Kolkata'))) {
-                $issues[] = self::issue('closed_day', 'Made on :date, a day that was already closed: its closing may need another look.', ['date' => $soldAt->copy()->setTimezone('Asia/Kolkata')->format('d M Y')]);
+            if ($this->closedDays->isClosed($soldAt->copy()->setTimezone(BusinessTime::ZONE))) {
+                $issues[] = self::issue('closed_day', 'Made on :date, a day that was already closed: its closing may need another look.', ['date' => $soldAt->copy()->setTimezone(BusinessTime::ZONE)->format('d M Y')]);
             }
             if ($claim['gap']) {
                 $issues[] = self::issue('number_gap', 'Bill numbers before :number never reached the server.', ['number' => $number]);

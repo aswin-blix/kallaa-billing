@@ -39,6 +39,21 @@ describe('bill numbers', () => {
         );
     });
 
+    it('works out the financial year in IST even when the device clock is in another zone', () => {
+        vi.stubEnv('TZ', 'America/New_York');
+        try {
+            // 31 Mar 20:00 UTC is 1 Apr 01:30 in India (still 31 Mar in New York).
+            expect(fiscalYearCode(new Date('2027-03-31T20:00:00Z'))).toBe(
+                '2728',
+            );
+            expect(fiscalYearCode(new Date('2027-03-31T18:00:00Z'))).toBe(
+                '2627',
+            );
+        } finally {
+            vi.unstubAllEnvs();
+        }
+    });
+
     it('keeps its own higher number while bills are waiting, else follows the server', async () => {
         const id = store();
         await kvSet(`numbering:${id}`, { ...numbering, next: 12 });

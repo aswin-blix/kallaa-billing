@@ -2,6 +2,7 @@
 
 namespace App\Support\Reports\Reports;
 
+use App\Support\BusinessTime;
 use App\Support\Reports\Column;
 use App\Support\Reports\Report;
 use App\Support\Reports\ReportFilters;
@@ -69,7 +70,7 @@ class Profit extends Report
             ->selectRaw(($split ? 'store_id, ' : '').'spent_on as day, sum(amount) as expenses')
             ->groupByRaw($split ? 'store_id, spent_on' : 'spent_on');
 
-        $localDay = "(moved_at AT TIME ZONE 'Asia/Kolkata')::date";
+        $localDay = sprintf(BusinessTime::SQL_LOCAL_DATE, 'moved_at');
         $loss = DB::table('stock_movements')
             ->whereIn('type', ['wastage', 'adjustment'])
             ->whereIn('store_id', $filters->storeIds)

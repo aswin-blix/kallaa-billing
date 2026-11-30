@@ -2,6 +2,7 @@
 
 namespace App\Support\Reports\Reports;
 
+use App\Support\BusinessTime;
 use App\Support\Reports\Column;
 use App\Support\Reports\Report;
 use App\Support\Reports\ReportFilters;
@@ -51,7 +52,7 @@ class StockLoss extends Report
 
     public function rows(ReportFilters $filters): array
     {
-        $day = "(m.moved_at AT TIME ZONE 'Asia/Kolkata')::date";
+        $day = sprintf(BusinessTime::SQL_LOCAL_DATE, 'm.moved_at');
         $wastage = "coalesce(-sum(m.value) filter (where m.type = 'wastage'), 0)";
         $shortage = "coalesce(-sum(m.value) filter (where m.type = 'adjustment' and m.qty < 0), 0)";
         $excess = "coalesce(sum(m.value) filter (where m.type = 'adjustment' and m.qty > 0), 0)";

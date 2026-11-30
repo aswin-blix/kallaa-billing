@@ -48,6 +48,9 @@ export function formatPercent(
     return `${Number(value)}%`;
 }
 
+/** Shops are in India: dates are always shown in IST (App\\Support\\BusinessTime::ZONE). */
+export const BUSINESS_TIME_ZONE = 'Asia/Kolkata';
+
 /** "2026-11-29" or ISO timestamp -> "29 Nov 2026" (Asia/Kolkata). */
 export function formatDate(
     value: string | null | undefined,
@@ -65,7 +68,7 @@ export function formatDate(
         day: 'numeric',
         month: 'short',
         year: 'numeric',
-        timeZone: 'Asia/Kolkata',
+        timeZone: BUSINESS_TIME_ZONE,
     }).format(date);
 }
 
@@ -84,6 +87,6 @@ export function formatDateTime(
         year: 'numeric',
         hour: 'numeric',
         minute: '2-digit',
-        timeZone: 'Asia/Kolkata',
+        timeZone: BUSINESS_TIME_ZONE,
     }).format(new Date(value));
 }

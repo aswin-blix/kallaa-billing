@@ -1,3 +1,4 @@
+import { BUSINESS_TIME_ZONE } from '@/lib/format';
 import type { Numbering } from '@/lib/offline/catalogue';
 import { kvGet, kvUpdate, outboxDelete, outboxList } from '@/lib/offline/db';
 
@@ -8,10 +9,19 @@ import { kvGet, kvUpdate, outboxDelete, outboxList } from '@/lib/offline/db';
  * The server keeps the printed number when it can, and says so when it had to change it.
  */
 
-/** Financial-year code, as App\Support\Numbering\FiscalYear::code (April–March): 2627. */
+/**
+ * Financial-year code, as App\Support\Numbering\FiscalYear::code (April–March, IST dates): 2627.
+ * Worked out in IST whatever zone the device's clock is set to.
+ */
 export function fiscalYearCode(date: Date): string {
-    const year = date.getFullYear();
-    const start = date.getMonth() >= 3 ? year : year - 1;
+    const parts = new Intl.DateTimeFormat('en-US', {
+        timeZone: BUSINESS_TIME_ZONE,
+        year: 'numeric',
+        month: 'numeric',
+    }).formatToParts(date);
+    const year = Number(parts.find((p) => p.type === 'year')?.value);
+    const month = Number(parts.find((p) => p.type === 'month')?.value);
+    const start = month >= 4 ? year : year - 1;
     const two = (n: number) => String(n % 100).padStart(2, '0');
     return `${two(start)}${two(start + 1)}`;
 }

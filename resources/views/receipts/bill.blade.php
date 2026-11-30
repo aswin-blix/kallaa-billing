@@ -58,8 +58,8 @@
     <div class="c"><span class="doc">{{ $sale->is_tax_invoice ? 'TAX INVOICE' : 'BILL OF SUPPLY' }}</span></div>
 
     <table>
-        <tr><td style="white-space:nowrap">Bill <span class="b">{{ $sale->number }}</span></td><td class="r" style="white-space:nowrap">{{ $sale->sold_at->timezone('Asia/Kolkata')->format('d-m-y') }}</td></tr>
-        <tr><td class="muted">{{ $counterName ?? 'Counter '.$sale->counter_code }}@if ($sale->createdBy && ! $public) · {{ $sale->createdBy->name }}@endif</td><td class="r muted" style="white-space:nowrap">{{ $sale->sold_at->timezone('Asia/Kolkata')->format('h:i A') }}</td></tr>
+        <tr><td style="white-space:nowrap">Bill <span class="b">{{ $sale->number }}</span></td><td class="r" style="white-space:nowrap">{{ $sale->sold_at->timezone(\App\Support\BusinessTime::ZONE)->format('d-m-y') }}</td></tr>
+        <tr><td class="muted">{{ $counterName ?? 'Counter '.$sale->counter_code }}@if ($sale->createdBy && ! $public) · {{ $sale->createdBy->name }}@endif</td><td class="r muted" style="white-space:nowrap">{{ $sale->sold_at->timezone(\App\Support\BusinessTime::ZONE)->format('h:i A') }}</td></tr>
         @if ($sale->customer_name || $sale->customer_phone)
             <tr><td colspan="2">To: {{ $sale->customer_name }} {{ $public && $sale->customer_phone ? '******'.substr($sale->customer_phone, -4) : $sale->customer_phone }}</td></tr>
         @endif
