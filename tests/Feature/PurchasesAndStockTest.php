@@ -211,6 +211,39 @@ class PurchasesAndStockTest extends TestCase
         $this->assertSame(0, $this->asSystem(fn () => Purchase::query()->count()));
     }
 
+    public function test_stock_cost_through_negative_stock_and_cancelling_into_it(): void
+    {
+        $user = $this->manager();
+        $supplier = $this->supplier($user->account_id);
+        $loose = Product::factory()->create(['account_id' => $user->account_id, 'allow_negative_stock' => true]);
+        $boxed = Product::factory()->create(['account_id' => $user->account_id, 'allow_negative_stock' => false]);
+        $ledger = app(StockLedger::class);
+        $stock = fn (Product $p) => $this->asSystem(fn () => ProductStock::query()->where('product_id', $p->id)->firstOrFail());
+
+        // 5 @ ₹40, then 8 sold: -3 at the old cost. Stock arriving into a shortfall takes the new cost.
+        $this->inStore($user, fn () => DB::transaction(function () use ($ledger, $loose) {
+            $ledger->move($loose, ['type' => 'opening', 'qty' => '5', 'unit_cost' => '40']);
+            $ledger->move($loose, ['type' => 'sale', 'qty' => '-8']);
+        }));
+        $this->assertSame(['-3.000', '40.0000'], [$stock($loose)->qty, $stock($loose)->avg_cost]);
+
+        $this->actingAs($user)->post(route('purchases.store'), $this->purchasePayload($supplier, $loose, ['post_now' => true]))->assertSessionHasNoErrors();
+        $this->assertSame(['7.000', '100.0000'], [$stock($loose)->qty, $stock($loose)->avg_cost]);
+
+        // Cancelling that purchase after more was sold follows the product's own setting:
+        // a loose item may go negative again, a boxed item can't be cancelled.
+        $purchase = $this->asSystem(fn () => Purchase::query()->sole());
+        $this->inStore($user, fn () => DB::transaction(fn () => $ledger->move($loose, ['type' => 'sale', 'qty' => '-6'])));
+        $this->actingAs($user)->post(route('purchases.cancel', $purchase))->assertSessionHasNoErrors();
+        $this->assertSame('-9.000', $stock($loose)->qty);
+
+        $this->actingAs($user)->post(route('purchases.store'), $this->purchasePayload($supplier, $boxed, ['post_now' => true, 'supplier_invoice_no' => 'SB-102']))->assertSessionHasNoErrors();
+        $boxedPurchase = $this->asSystem(fn () => Purchase::query()->where('supplier_invoice_no', 'SB-102')->sole());
+        $this->inStore($user, fn () => DB::transaction(fn () => $ledger->move($boxed, ['type' => 'sale', 'qty' => '-6'])));
+        $this->actingAs($user)->post(route('purchases.cancel', $boxedPurchase))->assertSessionHasErrors();
+        $this->assertSame('4.000', $stock($boxed)->qty);
+    }
+
     public function test_cancelling_reverses_stock_and_average_cost(): void
     {
         $user = $this->manager();

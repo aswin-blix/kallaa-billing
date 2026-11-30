@@ -145,6 +145,21 @@ class CountersAndStaffTest extends TestCase
         $this->actingAs($owner)->post(route('staff.store'), $payload)->assertSessionHasNoErrors();
     }
 
+    public function test_a_manager_cannot_change_the_owner_or_another_manager(): void
+    {
+        $store = $this->storeWithLicence();
+        $manager = $this->staffMember($store, User::ROLE_MANAGER);
+        $colleague = $this->staffMember($store, User::ROLE_MANAGER);
+        $owner = User::factory()->create(['account_id' => $store->account_id, 'role' => User::ROLE_OWNER]);
+
+        foreach ([$colleague, $owner] as $target) {
+            $response = $this->actingAs($manager)->withSession([SetTenantContext::SESSION_STORE => $store->id])
+                ->put(route('staff.update', $target->id), ['name' => 'Changed', 'is_active' => false]);
+            $this->assertContains($response->status(), [403, 404], 'a manager must not edit '.$target->role);
+            $this->assertTrue((bool) $this->asSystem(fn () => $target->fresh()?->is_active));
+        }
+    }
+
     public function test_manager_cannot_edit_staff_of_another_store_in_the_same_account(): void
     {
         $store = $this->storeWithLicence();

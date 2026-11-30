@@ -4,6 +4,7 @@ namespace Tests\Feature\Auth;
 
 use App\Http\Middleware\EnsureDeviceKey;
 use App\Http\Middleware\SetTenantContext;
+use App\Models\Account;
 use App\Models\User;
 use App\Support\Counters\CounterDevices;
 use Illuminate\Support\Facades\Hash;
@@ -61,6 +62,38 @@ class StoreLoginTest extends TestCase
         $this->post(route('login.staff'), ['store_code' => 'SKS1', 'username' => 'ravi', 'password' => 'wrong'])->assertSessionHasErrors('username');
 
         Hash::shouldHaveReceived('check')->times(3);
+    }
+
+    public function test_staff_login_locks_after_five_wrong_passwords(): void
+    {
+        $store = $this->storeWithLicence(['login_code' => 'SKS1']);
+        $this->staffMember($store, User::ROLE_MANAGER, ['username' => 'ravi']);
+
+        foreach (range(1, 5) as $ignored) {
+            $this->post(route('login.staff'), ['store_code' => 'SKS1', 'username' => 'ravi', 'password' => 'wrong']);
+        }
+
+        $this->post(route('login.staff'), ['store_code' => 'SKS1', 'username' => 'ravi', 'password' => 'password'])
+            ->assertSessionHasErrors(['username' => __('Too many tries. Wait :minutes minutes and try again.', ['minutes' => 5])]);
+        $this->assertGuest();
+    }
+
+    public function test_a_suspended_account_cannot_log_in_by_staff_login_or_passcode(): void
+    {
+        $store = $this->storeWithLicence(['login_code' => 'SKS1']);
+        $manager = $this->staffMember($store, User::ROLE_MANAGER, ['username' => 'ravi']);
+        $this->staffMember($store, User::ROLE_CASHIER, ['passcode' => 'K7P4']);
+        $this->counter($store, key: $key = '0190f3a2-0000-7000-8000-000000000041');
+        $this->asSystem(fn () => Account::query()->whereKey($store->account_id)->update(['status' => 'suspended']));
+
+        $this->post(route('login.staff'), ['store_code' => 'SKS1', 'username' => 'ravi', 'password' => 'password']);
+        $this->get(route('dashboard'))->assertRedirect(route('login'));
+        $this->assertGuest();
+
+        $this->withCookie(EnsureDeviceKey::COOKIE, $key)->post(route('login.passcode'), ['passcode' => 'K7P4']);
+        $this->withCookie(EnsureDeviceKey::COOKIE, $key)->get(route('dashboard'))->assertRedirect(route('login'));
+        $this->assertGuest();
+        $this->assertNotNull($manager);
     }
 
     public function test_username_from_another_account_does_not_work(): void

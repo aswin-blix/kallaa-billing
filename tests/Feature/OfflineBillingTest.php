@@ -16,6 +16,7 @@ use App\Models\User;
 use App\Support\Numbering\DocumentNumber;
 use App\Support\Numbering\FiscalYear;
 use App\Support\Sales\SaleService;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
@@ -116,6 +117,65 @@ class OfflineBillingTest extends TestCase
             'expense_category_id' => $this->asSystem(fn () => ExpenseCategory::query()->value('id')), 'payment_method_id' => $upi,
             'amount' => '10', 'spent_on' => $today,
         ])->assertSessionHasErrors('payment_method_id');
+    }
+
+    public function test_a_batch_bigger_than_the_limit_is_refused_whole(): void
+    {
+        $bills = array_map(fn (int $n) => $this->offlineBill($n), range(1, OfflineBillingController::MAX_BATCH + 1));
+        $this->sync($bills)->assertStatus(422);
+        $this->assertSame(0, $this->asSystem(fn () => Sale::query()->count()));
+    }
+
+    public function test_another_accounts_product_is_held_without_naming_it(): void
+    {
+        $elsewhere = $this->storeWithLicence();
+        $secret = Product::factory()->create(['account_id' => $elsewhere->account_id, 'name' => 'SECRET RECIPE MASALA']);
+
+        $response = $this->sync([$this->offlineBill(1, ['items' => [['product_id' => $secret->id, 'qty' => 1, 'rate' => '50']]])])
+            ->assertJsonPath('results.0.status', 'held');
+        $this->assertStringNotContainsString('SECRET', (string) $response->getContent());
+        $this->assertStringNotContainsString('SECRET', (string) $this->asSystem(fn () => SyncFailure::query()->sole()->error));
+    }
+
+    public function test_two_bills_printed_with_the_same_number_both_count_and_the_second_is_renumbered(): void
+    {
+        $first = $this->offlineBill(1);
+        $second = $this->offlineBill(1);
+
+        $response = $this->sync([$first, $second])->assertOk()
+            ->assertJsonPath('results.0.status', 'synced')
+            ->assertJsonPath('results.0.number', $this->number(1))
+            ->assertJsonPath('results.1.status', 'synced')
+            ->assertJsonPath('results.1.printed_number', $this->number(1));
+        $this->assertNotSame($this->number(1), $response->json('results.1.number'));
+        $this->assertSame(2, $this->asSystem(fn () => Sale::query()->count()));
+    }
+
+    public function test_review_actions_only_reach_the_current_stores_bills(): void
+    {
+        $this->asSystem(fn () => Licence::query()->where('store_id', $this->shop->id)->update(['status' => 'suspended']));
+        $this->sync([$this->offlineBill(1)])->assertJsonPath('results.0.status', 'held');
+        $failure = $this->asSystem(fn () => SyncFailure::query()->sole());
+
+        $other = $this->storeWithLicence(['account_id' => $this->shop->account_id]);
+        $otherManager = $this->shopUser(User::ROLE_MANAGER, $other);
+        $this->actingAs($otherManager)->post(route('billing.review.discard', $failure), ['note' => 'not mine'])->assertNotFound();
+        $this->actingAs($otherManager)->post(route('billing.review.accept', $failure))->assertNotFound();
+        $this->assertSame(SyncFailure::OPEN, $this->asSystem(fn () => $failure->fresh()?->status));
+    }
+
+    public function test_bills_either_side_of_midnight_on_31_march_go_into_their_own_year(): void
+    {
+        $this->asSystem(fn () => Licence::query()->where('store_id', $this->shop->id)->update(['expires_on' => '2028-03-31']));
+        $this->travelTo(Carbon::parse('2027-04-01 00:30', 'Asia/Kolkata'));
+
+        $this->sync([
+            $this->offlineBill(1, ['number' => 'SK1A/2627/0001', 'sold_at' => '2027-03-31T23:50:00+05:30']),
+            $this->offlineBill(1, ['number' => 'SK1A/2728/0001', 'sold_at' => '2027-03-31T18:40:00Z']), // 00:10 IST, 1 Apr
+        ])->assertOk()
+            ->assertJsonPath('results.0.number', 'SK1A/2627/0001')
+            ->assertJsonPath('results.1.number', 'SK1A/2728/0001')
+            ->assertJsonPath('results.1.printed_number', null);
     }
 
     public function test_the_catalogue_has_everything_to_bill_offline(): void

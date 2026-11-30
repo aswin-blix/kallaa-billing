@@ -319,6 +319,21 @@ class MastersTest extends TestCase
             ->assertInertia(fn ($page) => $page->where('rows.total', 1)->where('rows.data.0.line', 421));
     }
 
+    public function test_an_import_preview_belongs_to_the_person_who_uploaded_it(): void
+    {
+        $manager = $this->managerWithDefaults();
+        $response = $this->actingAs($manager)->post(route('products.import-preview'), [
+            'file' => UploadedFile::fake()->createWithContent('products.csv', "code,name,unit,selling_price,gst_rate\nX-1,SUGAR,PCS,48,5\n"),
+        ]);
+        parse_str((string) parse_url((string) $response->headers->get('Location'), PHP_URL_QUERY), $query);
+
+        $stranger = $this->managerWithDefaults();
+        $this->actingAs($stranger)->get(route('products.import', ['token' => $query['token']]))
+            ->assertInertia(fn ($page) => $page->where('preview', null)->where('token', null));
+        $this->actingAs($stranger)->post(route('products.import-commit', $query['token']))->assertSessionHasErrors('file');
+        $this->assertFalse($this->asSystem(fn () => Product::query()->where('code', 'X-1')->exists()));
+    }
+
     public function test_import_commit_copes_with_changes_made_after_the_preview(): void
     {
         $manager = $this->managerWithDefaults();

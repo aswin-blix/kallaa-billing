@@ -380,6 +380,18 @@ class BillingTest extends TestCase
         $this->get($sale->shareUrl())->assertOk(); // the shop can send a fresh one
     }
 
+    public function test_the_public_link_of_a_cancelled_bill_says_so(): void
+    {
+        $manager = $this->user();
+        $product = $this->product(['name' => 'SUNLAND OIL']);
+        $this->sell($manager, $this->bill($product))->assertSessionHasNoErrors();
+        $sale = $this->asSystem(fn () => Sale::query()->firstOrFail());
+        $this->actingAs($manager)->post(route('sales.cancel', $sale))->assertSessionHasNoErrors();
+
+        auth()->logout();
+        $this->get($sale->shareUrl())->assertOk()->assertSee('CANCELLED');
+    }
+
     public function test_bills_are_isolated_between_stores(): void
     {
         $manager = $this->user();
