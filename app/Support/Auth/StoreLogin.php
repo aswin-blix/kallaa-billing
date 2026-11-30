@@ -134,8 +134,9 @@ class StoreLogin
 
         if ($device) {
             $request->session()->put(SetTenantContext::SESSION_COUNTER, $device->id);
+            $request->session()->put(SetTenantContext::SESSION_COUNTER_APPROVED_AT, $device->approved_at?->toIso8601String());
         } else {
-            $request->session()->forget(SetTenantContext::SESSION_COUNTER);
+            $request->session()->forget([SetTenantContext::SESSION_COUNTER, SetTenantContext::SESSION_COUNTER_APPROVED_AT]);
         }
     }
 

@@ -75,7 +75,8 @@ class CounterController extends Controller
 
     public function approve(Request $request, Device $device): RedirectResponse
     {
-        abort_if($device->status === 'approved', 422);
+        // Only a waiting request can be approved; a removed counter stays removed (its browser can ask again).
+        abort_if($device->status !== 'pending', 422);
         $this->counters->approve($device, (int) $request->user()?->id);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __(':name is now counter :code.', ['name' => $device->name, 'code' => $device->counter_code])]);

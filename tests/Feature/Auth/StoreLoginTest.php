@@ -204,6 +204,46 @@ class StoreLoginTest extends TestCase
         $this->assertGuest();
     }
 
+    public function test_a_counter_session_only_works_in_its_own_browser(): void
+    {
+        $store = $this->storeWithLicence();
+        $cashier = $this->staffMember($store, User::ROLE_CASHIER, ['passcode' => 'K7P4']);
+        $this->counter($store, key: $key = '0190f3a2-0000-7000-8000-000000000021');
+
+        $this->withCookie(EnsureDeviceKey::COOKIE, $key)->post(route('login.passcode'), ['passcode' => 'K7P4']);
+        $this->withCookie(EnsureDeviceKey::COOKIE, $key)->get(route('dashboard'))->assertOk();
+        $this->assertAuthenticatedAs($cashier);
+
+        // The session cookie copied to another browser (another device key) is signed out.
+        $this->withCookie(EnsureDeviceKey::COOKIE, '0190f3a2-0000-7000-8000-000000000022')->get(route('dashboard'))->assertRedirect(route('login'));
+        $this->assertGuest();
+    }
+
+    public function test_approving_a_removed_counter_again_does_not_bring_old_sessions_back(): void
+    {
+        $store = $this->storeWithLicence();
+        $manager = $this->staffMember($store, User::ROLE_MANAGER);
+        $this->staffMember($store, User::ROLE_CASHIER, ['passcode' => 'K7P4']);
+        $device = $this->counter($store, key: $key = '0190f3a2-0000-7000-8000-000000000023');
+        $this->asSystem(fn () => $device->update(['approved_at' => now()->subDay()]));
+
+        $this->withCookie(EnsureDeviceKey::COOKIE, $key)->post(route('login.passcode'), ['passcode' => 'K7P4']);
+        $cashierSession = session()->all();
+        $this->flushSession();
+
+        // A removed counter can't simply be approved again from the list.
+        $this->asSystem(fn () => $device->update(['status' => 'revoked']));
+        $this->actingAs($manager)->post(route('counters.approve', $device))->assertStatus(422);
+
+        // The browser asks again and is approved, but the old cashier session stays signed out.
+        $this->asSystem(fn () => $device->update(['status' => 'pending', 'approved_at' => null]));
+        $this->actingAs($manager)->post(route('counters.approve', $device))->assertSessionHasNoErrors();
+        $this->assertSame('approved', $this->asSystem(fn () => $device->fresh()?->status));
+
+        auth()->logout();
+        $this->withSession($cashierSession)->withCookie(EnsureDeviceKey::COOKIE, $key)->get(route('dashboard'))->assertRedirect(route('login'));
+    }
+
     public function test_switched_off_staff_cannot_log_in(): void
     {
         $store = $this->storeWithLicence(['login_code' => 'SKS1']);

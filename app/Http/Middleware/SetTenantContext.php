@@ -24,6 +24,9 @@ class SetTenantContext
     /** Set when someone logs in with a passcode on a billing counter. */
     public const SESSION_COUNTER = 'counter_device_id';
 
+    /** When that counter was approved; a later re-approval doesn't bring old sessions back. */
+    public const SESSION_COUNTER_APPROVED_AT = 'counter_approved_at';
+
     public function __construct(private readonly TenantContext $context) {}
 
     public function handle(Request $request, Closure $next): Response
@@ -84,14 +87,19 @@ class SetTenantContext
         $this->context->clear();
     }
 
-    /** A counter login only lasts while that counter stays approved, and stays in its store. */
+    /**
+     * A counter login only lasts while that counter stays approved (without having been removed and approved
+     * again since), only in the browser that holds the counter's device cookie, and only in its store.
+     */
     private function counterStillApproved(Request $request): bool
     {
         $deviceId = $request->session()->get(self::SESSION_COUNTER);
 
         $device = $this->context->runAsSystem(fn () => Device::query()->whereKey((string) $deviceId)->first());
 
-        if (! $device || $device->status !== 'approved') {
+        if (! $device || $device->status !== 'approved'
+            || $device->device_key !== $request->attributes->get(EnsureDeviceKey::ATTRIBUTE)
+            || $request->session()->get(self::SESSION_COUNTER_APPROVED_AT) !== $device->approved_at?->toIso8601String()) {
             return false;
         }
 
