@@ -69,16 +69,22 @@ class ReportController extends Controller
         $filters = ReportFilters::fromRequest($request, $this->context);
         $result = $this->reports->run($definition, $filters);
 
-        $path = tempnam(sys_get_temp_dir(), 'kallaa-report-').'.xlsx';
-        $export->write(
-            $path,
-            $this->heading($definition, $filters),
-            $result['columns'],
-            array_map(fn (Column $c) => $this->t($c->label), $result['columns']),
-            $result['rows'],
-            $result['totals'],
-            $this->t('Total'),
-        );
+        // One file per download, removed once sent (or straight away if writing it fails).
+        $path = sys_get_temp_dir().DIRECTORY_SEPARATOR.'kallaa-report-'.Str::uuid()->toString().'.xlsx';
+        try {
+            $export->write(
+                $path,
+                $this->heading($definition, $filters),
+                $result['columns'],
+                array_map(fn (Column $c) => $this->t($c->label), $result['columns']),
+                $result['rows'],
+                $result['totals'],
+                $this->t('Total'),
+            );
+        } catch (\Throwable $e) {
+            @unlink($path);
+            throw $e;
+        }
 
         $name = 'kallaa-'.$definition->key().'-'.$filters->from.'-to-'.$filters->to.'.xlsx';
 

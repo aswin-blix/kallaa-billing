@@ -59,6 +59,11 @@ class ReportsTest extends TestCase
         return $this->actingAs($user ?? $this->manager)->get(route('reports.show', ['report' => $key, ...$query]));
     }
 
+    private function reportTempFiles(): int
+    {
+        return count(glob(sys_get_temp_dir().DIRECTORY_SEPARATOR.'kallaa-report-*') ?: []);
+    }
+
     public function test_every_report_opens_exports_and_prints_even_when_empty(): void
     {
         $this->actingAs($this->manager)->get(route('reports.index'))
@@ -66,9 +71,14 @@ class ReportsTest extends TestCase
 
         foreach (array_keys(app(ReportRegistry::class)->all()) as $key) {
             $this->report($key)->assertOk()->assertInertia(fn ($page) => $page->component('reports/Show')->where('report.key', $key)->has('columns'));
+            $before = $this->reportTempFiles();
             $excel = $this->actingAs($this->manager)->get(route('reports.excel', ['report' => $key]));
             $excel->assertOk();
             $this->assertStringContainsString('.xlsx', (string) $excel->headers->get('content-disposition'));
+            ob_start();
+            $excel->sendContent();
+            ob_end_clean();
+            $this->assertSame($before, $this->reportTempFiles(), 'the export leaves nothing behind once sent');
             $this->actingAs($this->manager)->get(route('reports.print', ['report' => $key]))->assertOk()->assertSee('Kallaa Billing');
         }
 
