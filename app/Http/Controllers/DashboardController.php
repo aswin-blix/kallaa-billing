@@ -163,8 +163,12 @@ class DashboardController extends Controller
             ->selectRaw("count(*) filter (where coalesce(ps.qty, 0) > 0 and {$minStock} > 0 and coalesce(ps.qty, 0) <= {$minStock}) as low_count")
             ->first();
 
-        $customerDue = DB::table('sales')->where('store_id', $storeId)->where('status', 'completed')->sum(DB::raw('grand_total - paid_amount'));
-        $supplierDue = DB::table('purchases')->where('store_id', $storeId)->where('status', 'posted')->sum(DB::raw('grand_total - paid_amount'));
+        // Only unpaid documents are read (partial indexes from 2026_11_30_000200), not every bill ever made.
+        // customers.due_amount can't be used: it is account-wide and includes opening dues; this is per store.
+        $customerDue = DB::table('sales')->where('store_id', $storeId)->where('status', 'completed')
+            ->whereColumn('paid_amount', '<', 'grand_total')->sum(DB::raw('grand_total - paid_amount'));
+        $supplierDue = DB::table('purchases')->where('store_id', $storeId)->where('status', 'posted')
+            ->whereColumn('paid_amount', '<', 'grand_total')->sum(DB::raw('grand_total - paid_amount'));
 
         $today = now()->toDateString();
         $closedToday = DayClosing::query()->where('store_id', $storeId)->whereDate('closing_date', $today)->exists();

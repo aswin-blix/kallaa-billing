@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Http\Controllers\OfflineBillingController;
+use App\Http\Controllers\SyncReviewController;
 use App\Http\Middleware\EnsureDeviceKey;
 use App\Models\Device;
 use App\Models\ExpenseCategory;
@@ -410,6 +411,25 @@ class OfflineBillingTest extends TestCase
         $this->sync([$recent(4)])->assertJsonPath('results.0.status', 'held');
 
         $this->assertSame(3, $this->asSystem(fn () => SyncFailure::query()->count()));
+    }
+
+    public function test_the_review_page_lists_the_oldest_held_bills_and_says_how_many_there_are(): void
+    {
+        $rows = [];
+        for ($i = 0; $i < SyncReviewController::LIST_LIMIT + 2; $i++) {
+            $rows[] = [
+                'id' => (string) Str::uuid7(), 'account_id' => $this->shop->account_id, 'store_id' => $this->shop->id,
+                'payload' => '{}', 'error' => 'test', 'status' => SyncFailure::OPEN,
+                'created_at' => now()->subMinutes(500 - $i), 'updated_at' => now(),
+            ];
+        }
+        $this->asSystem(fn () => DB::table('sync_failures')->insert($rows));
+
+        $this->actingAs($this->manager)->get(route('billing.review'))->assertInertia(fn ($page) => $page
+            ->has('failures', SyncReviewController::LIST_LIMIT)
+            ->where('failuresTotal', SyncReviewController::LIST_LIMIT + 2)
+            ->where('failures.0.id', $rows[0]['id'])
+            ->where('flaggedTotal', 0));
     }
 
     public function test_managers_accept_or_discard_held_bills_and_check_flagged_ones(): void

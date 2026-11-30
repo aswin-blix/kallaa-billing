@@ -42,7 +42,12 @@ type Flagged = {
     issues: { code: string; message: string }[];
 };
 
-defineProps<{ failures: Held[]; flagged: Flagged[] }>();
+defineProps<{
+    failures: Held[];
+    failuresTotal: number;
+    flagged: Flagged[];
+    flaggedTotal: number;
+}>();
 
 defineOptions({
     layout: {
@@ -172,6 +177,17 @@ function markChecked(s: Flagged): void {
                 </div>
             </div>
             <p
+                v-if="failuresTotal > failures.length"
+                class="text-sm text-muted-foreground"
+            >
+                {{
+                    t(
+                        'Showing the oldest :shown of :total. The rest appear as you deal with these.',
+                        { shown: failures.length, total: failuresTotal },
+                    )
+                }}
+            </p>
+            <p
                 v-if="!failures.length"
                 class="flex items-center gap-2 rounded-xl border bg-card px-4 py-4 text-sm text-muted-foreground"
             >
@@ -227,6 +243,17 @@ function markChecked(s: Flagged): void {
                     <CheckCircle2 class="size-4" />{{ t('Checked') }}
                 </Button>
             </div>
+            <p
+                v-if="flaggedTotal > flagged.length"
+                class="text-sm text-muted-foreground"
+            >
+                {{
+                    t(
+                        'Showing the oldest :shown of :total. The rest appear as you deal with these.',
+                        { shown: flagged.length, total: flaggedTotal },
+                    )
+                }}
+            </p>
             <p
                 v-if="!flagged.length"
                 class="flex items-center gap-2 rounded-xl border bg-card px-4 py-4 text-sm text-muted-foreground"

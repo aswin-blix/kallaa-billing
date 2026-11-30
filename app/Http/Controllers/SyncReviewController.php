@@ -27,15 +27,18 @@ class SyncReviewController extends Controller
         private readonly SaleService $sales,
     ) {}
 
+    /** Bills shown per list, oldest first; dealing with them brings up the next ones. */
+    public const LIST_LIMIT = 100;
+
     public function index(): Response
     {
         $storeId = $this->context->requireCurrentStoreId();
 
-        $failures = SyncFailure::query()
-            ->where('store_id', $storeId)
-            ->where('status', SyncFailure::OPEN)
+        $open = SyncFailure::query()->where('store_id', $storeId)->where('status', SyncFailure::OPEN);
+        $failures = (clone $open)
             ->with('user:id,name')
             ->orderBy('created_at')
+            ->limit(self::LIST_LIMIT)
             ->get()
             ->map(fn (SyncFailure $f) => [
                 'id' => $f->id,
@@ -49,13 +52,11 @@ class SyncReviewController extends Controller
                 'created_at' => $f->created_at->toIso8601String(),
             ]);
 
-        $flagged = Sale::query()
-            ->where('store_id', $storeId)
-            ->whereNotNull('sync_issues')
-            ->whereNull('reviewed_at')
+        $unchecked = Sale::query()->where('store_id', $storeId)->whereNotNull('sync_issues')->whereNull('reviewed_at');
+        $flagged = (clone $unchecked)
             ->with('createdBy:id,name')
             ->orderBy('sold_at')
-            ->limit(200)
+            ->limit(self::LIST_LIMIT)
             ->get()
             ->map(fn (Sale $s) => [
                 'id' => $s->id,
@@ -70,7 +71,9 @@ class SyncReviewController extends Controller
 
         return Inertia::render('billing/Review', [
             'failures' => $failures,
+            'failuresTotal' => $failures->count() < self::LIST_LIMIT ? $failures->count() : $open->count(),
             'flagged' => $flagged,
+            'flaggedTotal' => $flagged->count() < self::LIST_LIMIT ? $flagged->count() : $unchecked->count(),
         ]);
     }
 
