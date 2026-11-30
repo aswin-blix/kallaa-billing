@@ -10,6 +10,7 @@ use App\Support\Catalogue\UnreadableImportFile;
 use App\Support\Tenancy\TenantContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -23,6 +24,9 @@ use Symfony\Component\HttpFoundation\Response as HttpResponse;
 class ProductBulkController extends Controller
 {
     private const PREVIEW_TTL_MINUTES = 30;
+
+    /** Preview rows sent to the page at a time; the whole file stays in the cache for the commit. */
+    public const PREVIEW_PAGE_ROWS = 200;
 
     public const MAX_EDIT_ROWS = 300;
 
@@ -117,10 +121,27 @@ class ProductBulkController extends Controller
     {
         $token = (string) $request->query('token', '');
         $preview = $token !== '' ? Cache::get($this->cacheKey($token)) : null;
+        $show = $request->query('show') === 'error' ? 'error' : 'all';
+
+        $rows = null;
+        if ($preview) {
+            $matching = array_values(array_filter($preview['rows'], fn (array $r) => $show === 'all' || $r['action'] === 'error'));
+            $page = max(1, (int) $request->query('page', '1'));
+            $rows = (new LengthAwarePaginator(
+                array_slice($matching, ($page - 1) * self::PREVIEW_PAGE_ROWS, self::PREVIEW_PAGE_ROWS),
+                count($matching),
+                self::PREVIEW_PAGE_ROWS,
+                $page,
+                ['path' => route('products.import')],
+            ))->withQueryString();
+            unset($preview['rows']);
+        }
 
         return Inertia::render('products/Import', [
             'token' => $preview ? $token : null,
             'preview' => $preview,
+            'rows' => $rows,
+            'show' => $show,
             'columns' => array_keys(ProductImporter::COLUMNS),
         ]);
     }

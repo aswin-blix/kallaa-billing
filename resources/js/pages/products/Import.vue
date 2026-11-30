@@ -8,8 +8,9 @@ import {
     RefreshCw,
     Upload,
 } from '@lucide/vue';
-import { computed, ref } from 'vue';
+import { ref } from 'vue';
 import InputError from '@/components/InputError.vue';
+import Pagination from '@/components/Pagination.vue';
 import { Button } from '@/components/ui/button';
 import { useTrans } from '@/composables/useTrans';
 import { formatMoney } from '@/lib/format';
@@ -41,11 +42,17 @@ type PreviewRow = {
 const props = defineProps<{
     token: string | null;
     preview: {
-        rows: PreviewRow[];
         unknownHeaders: string[];
         summary: { create: number; update: number; error: number };
         fileName: string;
     } | null;
+    rows: {
+        data: PreviewRow[];
+        links: { url: string | null; label: string; active: boolean }[];
+        last_page: number;
+        total: number;
+    } | null;
+    show: 'all' | 'error';
     columns: string[];
 }>();
 
@@ -62,7 +69,6 @@ const { t, locale } = useTrans();
 
 const form = useForm({ file: null as File | null });
 const dragging = ref(false);
-const show = ref<'all' | 'error'>('all');
 const committing = ref(false);
 
 function pick(file: File | undefined): void {
@@ -76,11 +82,15 @@ function onDrop(event: DragEvent): void {
     pick(event.dataTransfer?.files?.[0]);
 }
 
-const visible = computed(() =>
-    (props.preview?.rows ?? []).filter(
-        (r) => show.value === 'all' || r.action === 'error',
-    ),
-);
+// Rows come a page at a time; the filter runs on the server so it covers the whole file.
+function filter(show: 'all' | 'error'): void {
+    if (!props.token || show === props.show) return;
+    router.get(
+        importMethod({ query: { token: props.token, show } }),
+        {},
+        { preserveScroll: true, preserveState: true },
+    );
+}
 
 function commit(): void {
     if (!props.token) return;
@@ -227,7 +237,7 @@ function commit(): void {
                                 ? 'bg-primary text-primary-foreground'
                                 : 'text-muted-foreground'
                         "
-                        @click="show = 'all'"
+                        @click="filter('all')"
                     >
                         {{ t('All rows') }}
                     </button>
@@ -239,7 +249,7 @@ function commit(): void {
                                 ? 'bg-primary text-primary-foreground'
                                 : 'text-muted-foreground'
                         "
-                        @click="show = 'error'"
+                        @click="filter('error')"
                     >
                         {{ t('Problems only') }}
                     </button>
@@ -289,7 +299,7 @@ function commit(): void {
                     </thead>
                     <tbody class="divide-y">
                         <tr
-                            v-for="row in visible"
+                            v-for="row in rows?.data ?? []"
                             :key="row.line"
                             :class="
                                 row.action === 'error' ? 'bg-destructive/5' : ''
@@ -361,6 +371,11 @@ function commit(): void {
                     </tbody>
                 </table>
             </div>
+            <Pagination
+                v-if="rows"
+                :links="rows.links"
+                :last-page="rows.last_page"
+            />
         </template>
     </div>
 </template>

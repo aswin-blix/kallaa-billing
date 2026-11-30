@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Http\Controllers\ProductBulkController;
 use App\Models\Category;
 use App\Models\Customer;
 use App\Models\PriceChange;
@@ -255,7 +256,11 @@ class MastersTest extends TestCase
             ->assertInertia(fn ($page) => $page
                 ->where('preview.summary.create', 1)
                 ->where('preview.summary.update', 1)
-                ->where('preview.summary.error', 1));
+                ->where('preview.summary.error', 1)
+                ->missing('preview.rows')
+                ->has('rows.data', 3));
+        $this->actingAs($manager)->get(route('products.import', ['token' => $query['token'], 'show' => 'error']))
+            ->assertInertia(fn ($page) => $page->has('rows.data', 1)->where('rows.data.0.data.name', 'BAD ROW'));
 
         $this->actingAs($manager)->post(route('products.import-commit', $query['token']))->assertRedirect(route('products.index'));
 
@@ -267,6 +272,30 @@ class MastersTest extends TestCase
             $this->assertFalse(Product::query()->where('name', 'BAD ROW')->exists());
             $this->assertSame(1, PriceChange::query()->where('source', 'import')->where('field', 'selling_price')->count());
         });
+    }
+
+    public function test_a_big_import_preview_is_sent_a_page_at_a_time(): void
+    {
+        $manager = $this->managerWithDefaults();
+        $csv = "code,name,unit,selling_price,gst_rate\n";
+        for ($i = 1; $i <= 450; $i++) {
+            $csv .= sprintf("B-%04d,ITEM %d,%s,10,5\n", $i, $i, $i === 420 ? 'litres' : 'PCS');
+        }
+        $response = $this->actingAs($manager)->post(route('products.import-preview'), [
+            'file' => UploadedFile::fake()->createWithContent('big.csv', $csv),
+        ]);
+        parse_str((string) parse_url((string) $response->headers->get('Location'), PHP_URL_QUERY), $query);
+
+        $this->actingAs($manager)->get(route('products.import', ['token' => $query['token']]))
+            ->assertInertia(fn ($page) => $page
+                ->where('preview.summary.create', 449)
+                ->has('rows.data', ProductBulkController::PREVIEW_PAGE_ROWS)
+                ->where('rows.total', 450)
+                ->where('rows.last_page', 3));
+        $this->actingAs($manager)->get(route('products.import', ['token' => $query['token'], 'page' => 3]))
+            ->assertInertia(fn ($page) => $page->has('rows.data', 50)->where('rows.data.0.line', 402));
+        $this->actingAs($manager)->get(route('products.import', ['token' => $query['token'], 'show' => 'error']))
+            ->assertInertia(fn ($page) => $page->where('rows.total', 1)->where('rows.data.0.line', 421));
     }
 
     public function test_import_commit_copes_with_changes_made_after_the_preview(): void
