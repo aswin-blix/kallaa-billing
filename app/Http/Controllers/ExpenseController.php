@@ -5,11 +5,13 @@ namespace App\Http\Controllers;
 use App\Models\Expense;
 use App\Models\ExpenseCategory;
 use App\Models\PaymentMethod;
+use App\Support\BusinessTime;
 use App\Support\Cash\ClosedDays;
 use App\Support\Numbering\DocumentNumber;
 use App\Support\Tenancy\TenantContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -92,7 +94,8 @@ class ExpenseController extends Controller
 
         $expense = DB::transaction(fn () => Expense::query()->create([
             ...$data,
-            'number' => $this->numbers->next('expense', '0', now(), self::MARK),
+            // Numbered in the financial year of the day the money was spent, not the day it was typed in.
+            'number' => $this->numbers->next('expense', '0', Carbon::parse($data['spent_on'], BusinessTime::ZONE), self::MARK),
             'created_by' => $request->user()?->id,
         ]));
 

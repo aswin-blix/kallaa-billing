@@ -4,12 +4,16 @@ namespace Tests\Feature;
 
 use App\Http\Middleware\EnsureDeviceKey;
 use App\Models\Customer;
+use App\Models\Expense;
+use App\Models\ExpenseCategory;
+use App\Models\Licence;
 use App\Models\Product;
 use App\Models\Receipt;
 use App\Models\Sale;
 use App\Models\SalePayment;
 use App\Models\User;
 use App\Support\Numbering\FiscalYear;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
@@ -159,6 +163,26 @@ class ReceiptsTest extends TestCase
         $this->receive($customer, '40')->assertSessionHasNoErrors();
 
         $this->assertSame('SKM0/'.FiscalYear::code(now()).'/R100000', $this->asSystem(fn () => Receipt::query()->sole()->number));
+    }
+
+    public function test_a_receipt_or_expense_typed_in_after_31_march_keeps_last_years_number(): void
+    {
+        $this->asSystem(fn () => Licence::query()->where('store_id', $this->shop->id)->update(['expires_on' => '2028-03-31']));
+        $this->travelTo(Carbon::parse('2027-03-31 18:00', 'Asia/Kolkata'));
+        $customer = $this->shopCustomer(['credit_limit' => '5000']);
+        $this->creditBill($customer);
+
+        $this->travelTo(Carbon::parse('2027-04-01 10:00', 'Asia/Kolkata'));
+        $this->receive($customer, '40', '2027-03-31')->assertSessionHasNoErrors();
+        $this->receive($customer, '10', '2027-04-01')->assertSessionHasNoErrors();
+        $this->actingAs($this->manager)->post(route('expenses.store'), [
+            'expense_category_id' => $this->asSystem(fn () => ExpenseCategory::query()->value('id')),
+            'payment_method_id' => $this->methodId('cash'), 'amount' => '5', 'spent_on' => '2027-03-31',
+        ])->assertSessionHasNoErrors();
+
+        $numbers = $this->asSystem(fn () => Receipt::query()->orderBy('received_on')->pluck('number')->all());
+        $this->assertSame(['SK10/2627/R0001', 'SK10/2728/R0001'], $numbers);
+        $this->assertSame('SK10/2627/E0001', $this->asSystem(fn () => Expense::query()->sole()->number));
     }
 
     public function test_receipts_of_another_store_cannot_be_cancelled(): void

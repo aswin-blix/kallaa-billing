@@ -6,10 +6,12 @@ use App\Models\Customer;
 use App\Models\PaymentMethod;
 use App\Models\Receipt;
 use App\Models\Sale;
+use App\Support\BusinessTime;
 use App\Support\Cash\ClosedDays;
 use App\Support\Numbering\DocumentNumber;
 use App\Support\Stock\StockLedger;
 use App\Support\Tenancy\TenantContext;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -86,7 +88,8 @@ class ReceiptService
 
             $receipt = Receipt::query()->create([
                 'store_id' => $storeId,
-                'number' => $this->numbers->next(self::DOC_TYPE, '0', now(), self::MARK),
+                // Numbered in the financial year of the date it is for, not the day it was typed in.
+                'number' => $this->numbers->next(self::DOC_TYPE, '0', Carbon::parse($receivedOn, BusinessTime::ZONE), self::MARK),
                 'customer_id' => $customer->id,
                 'payment_method_id' => $method->id,
                 'amount' => $amount,
