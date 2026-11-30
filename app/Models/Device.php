@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToStore;
+use App\Support\Tenancy\TenantContext;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
@@ -34,5 +35,14 @@ class Device extends Model
             'approved_at' => 'datetime',
             'last_seen_at' => 'datetime',
         ];
+    }
+
+    /** URLs only open counters of the store you are working in. */
+    public function resolveRouteBinding($value, $field = null): ?Model
+    {
+        return static::query()
+            ->where('store_id', app(TenantContext::class)->currentStoreId())
+            ->where($field ?? $this->getRouteKeyName(), $value)
+            ->firstOrFail();
     }
 }
