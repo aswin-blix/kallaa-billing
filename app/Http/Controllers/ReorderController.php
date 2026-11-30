@@ -125,7 +125,7 @@ class ReorderController extends Controller
             'lines' => ['required', 'array', 'min:1', 'max:'.self::MAX_ROWS],
             'lines.*.product_id' => ['required', 'uuid', 'distinct', Rule::exists('products', 'id')->where('account_id', $accountId)],
             'lines.*.supplier_id' => ['required', 'uuid', Rule::exists('suppliers', 'id')->where('account_id', $accountId)],
-            'lines.*.qty' => ['required', 'numeric', 'gt:0', 'max:9999999'],
+            'lines.*.qty' => ['required', 'numeric', 'decimal:0,3', 'gt:0', 'max:9999999'],
             'lines.*.rate' => ['nullable', 'numeric', 'min:0', 'max:9999999'],
         ], [
             'lines.required' => __('Tick at least one product.'),

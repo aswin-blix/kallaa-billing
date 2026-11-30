@@ -72,10 +72,10 @@ class ProcessingController extends Controller
             'notes' => ['nullable', 'string', 'max:300'],
             'inputs' => ['required', 'array', 'min:1', 'max:'.self::MAX_LINES],
             'inputs.*.product_id' => $product,
-            'inputs.*.qty' => ['required', 'numeric', 'gt:0', 'max:9999999'],
+            'inputs.*.qty' => ['required', 'numeric', 'decimal:0,3', 'gt:0', 'max:9999999'],
             'outputs' => ['required', 'array', 'min:1', 'max:'.self::MAX_LINES],
             'outputs.*.product_id' => $product,
-            'outputs.*.qty' => ['required', 'numeric', 'gt:0', 'max:9999999'],
+            'outputs.*.qty' => ['required', 'numeric', 'decimal:0,3', 'gt:0', 'max:9999999'],
         ], [
             'inputs.required' => __('Add at least one item used.'),
             'outputs.required' => __('Add at least one item made.'),

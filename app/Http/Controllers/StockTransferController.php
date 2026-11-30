@@ -71,7 +71,7 @@ class StockTransferController extends Controller
             'notes' => ['nullable', 'string', 'max:300'],
             'lines' => ['required', 'array', 'min:1', 'max:'.self::MAX_LINES],
             'lines.*.product_id' => ['required', 'uuid', 'distinct', Rule::exists('products', 'id')->where('account_id', $accountId)],
-            'lines.*.qty' => ['required', 'numeric', 'gt:0', 'max:9999999'],
+            'lines.*.qty' => ['required', 'numeric', 'decimal:0,3', 'gt:0', 'max:9999999'],
         ], [
             'to_store_id.in' => __('Pick another store of your business.'),
             'lines.required' => __('Add at least one product.'),

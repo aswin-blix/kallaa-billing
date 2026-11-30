@@ -117,8 +117,8 @@ class StockAdjustmentController extends Controller
             'notes' => ['nullable', 'string', 'max:500'],
             'lines' => ['required', 'array', 'min:1', 'max:'.self::MAX_LINES],
             'lines.*.product_id' => ['required', 'uuid', 'distinct', Rule::exists('products', 'id')->where('account_id', $accountId)],
-            'lines.*.counted_qty' => [Rule::requiredIf($kind === 'count'), 'nullable', 'numeric', 'min:0', 'max:9999999'],
-            'lines.*.qty' => [Rule::requiredIf($kind === 'wastage'), 'nullable', 'numeric', 'gt:0', 'max:9999999'],
+            'lines.*.counted_qty' => [Rule::requiredIf($kind === 'count'), 'nullable', 'numeric', 'decimal:0,3', 'min:0', 'max:9999999'],
+            'lines.*.qty' => [Rule::requiredIf($kind === 'wastage'), 'nullable', 'numeric', 'decimal:0,3', 'gt:0', 'max:9999999'],
             'lines.*.reason' => [Rule::requiredIf($kind === 'wastage'), 'nullable', Rule::in(StockAdjustment::REASONS)],
         ], [
             'lines.required' => __('Add at least one product.'),

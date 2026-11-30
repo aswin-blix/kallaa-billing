@@ -170,7 +170,7 @@ class StockController extends Controller
             'as_of' => ['required', 'date', 'before_or_equal:today'],
             'rows' => ['required', 'array', 'max:'.self::MAX_OPENING_ROWS],
             'rows.*.product_id' => ['required', 'uuid', Rule::exists('products', 'id')->where('account_id', $accountId)],
-            'rows.*.qty' => ['nullable', 'numeric', 'min:0', 'max:9999999'],
+            'rows.*.qty' => ['nullable', 'numeric', 'decimal:0,3', 'min:0', 'max:9999999'],
             'rows.*.unit_cost' => ['nullable', 'numeric', 'min:0', 'max:9999999'],
         ]);
 

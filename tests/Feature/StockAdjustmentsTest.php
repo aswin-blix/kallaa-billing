@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Category;
 use App\Models\StockAdjustment;
 use App\Models\StockMovement;
+use App\Models\Supplier;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Tests\Concerns\BuildsShop;
@@ -58,6 +59,31 @@ class StockAdjustmentsTest extends TestCase
             ->assertInertia(fn ($page) => $page->component('stock/adjustments/Show')->has('adjustment.items', 3));
         $this->actingAs($manager)->get(route('stock.adjustments.index'))
             ->assertInertia(fn ($page) => $page->component('stock/adjustments/Index')->has('adjustments.data', 1)->where('total', '-44.00'));
+    }
+
+    public function test_a_quantity_finer_than_a_gram_is_a_form_error_on_every_stock_screen(): void
+    {
+        // 0.0004 used to round to 0.000 inside the stock ledger and fail with a server error.
+        $manager = $this->shopUser();
+        $milk = $this->stockedProduct(['name' => 'Milk'], '10', '25');
+        $curd = $this->stockedProduct(['name' => 'Curd'], '0');
+        $today = now()->toDateString();
+
+        $this->actingAs($manager)->post(route('stock.adjustments.store'), [
+            'kind' => 'wastage', 'adjusted_on' => $today, 'lines' => [['product_id' => $milk->id, 'qty' => '0.0004', 'reason' => 'spoiled']],
+        ])->assertSessionHasErrors('lines.0.qty');
+        $this->actingAs($manager)->post(route('stock.adjustments.store'), [
+            'kind' => 'count', 'adjusted_on' => $today, 'lines' => [['product_id' => $milk->id, 'counted_qty' => '9.0004']],
+        ])->assertSessionHasErrors('lines.0.counted_qty');
+        $this->actingAs($manager)->post(route('processing.store'), [
+            'processed_on' => $today, 'inputs' => [['product_id' => $milk->id, 'qty' => '0.0004']], 'outputs' => [['product_id' => $curd->id, 'qty' => '1']],
+        ])->assertSessionHasErrors('inputs.0.qty');
+        $this->actingAs($manager)->post(route('purchases.store'), [
+            'supplier_id' => $this->asSystem(fn () => Supplier::query()->value('id')), 'purchase_date' => $today, 'action' => 'post',
+            'items' => [['product_id' => $milk->id, 'qty' => '0.0004', 'rate' => '10', 'gst_rate' => '0']],
+        ])->assertSessionHasErrors('items.0.qty');
+
+        $this->assertSame('10.000', $this->stockQty($milk));
     }
 
     public function test_wastage_removes_stock_with_a_reason(): void
