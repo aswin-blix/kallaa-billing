@@ -72,14 +72,16 @@ class HandleInertiaRequests extends Middleware
         $stores = Store::query()
             ->whereIn('id', $this->context->storeIds())
             ->orderBy('name')
-            ->get(['id', 'name', 'name_ta', 'login_code', 'city']);
+            ->get(['id', 'name', 'name_ta', 'city']);
         $current = $stores->firstWhere('id', $this->context->currentStoreId());
         $licence = $current ? Licence::query()->where('store_id', $current->id)->first() : null;
 
         return [
             'account' => $account?->only(['id', 'name']),
-            'stores' => $stores->map->only(['id', 'name', 'name_ta', 'login_code', 'city'])->values(),
-            'currentStore' => $current?->only(['id', 'name', 'name_ta', 'login_code', 'city']),
+            // No login codes here: these props are on every page, including the billing page a counter
+            // keeps offline. The dashboard sends the code to those who manage staff.
+            'stores' => $stores->map->only(['id', 'name', 'name_ta', 'city'])->values(),
+            'currentStore' => $current?->only(['id', 'name', 'name_ta', 'city']),
             'licence' => $licence ? [
                 'plan' => $licence->plan,
                 'status' => $licence->status,

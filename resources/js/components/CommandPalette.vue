@@ -69,7 +69,7 @@ const entries = computed<Entry[]>(() => {
                           : t('Switch to store'),
                   icon: Store,
                   soon: false,
-                  search: `${store.name} ${store.name_ta ?? ''} ${store.login_code} ${store.city ?? ''} store`.toLowerCase(),
+                  search: `${store.name} ${store.name_ta ?? ''} ${store.city ?? ''} store`.toLowerCase(),
                   run: () => router.post(switchMethod(store.id)),
               }))
             : [];

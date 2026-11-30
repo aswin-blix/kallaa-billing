@@ -2,7 +2,6 @@ export type StoreSummary = {
     id: string;
     name: string;
     name_ta: string | null;
-    login_code: string;
     city: string | null;
 };
 

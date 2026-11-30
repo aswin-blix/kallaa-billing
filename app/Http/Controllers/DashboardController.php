@@ -44,7 +44,12 @@ class DashboardController extends Controller
             'stores' => $this->stores(),
         ] : null;
 
-        return Inertia::render('Dashboard', ['stats' => $stats]);
+        return Inertia::render('Dashboard', [
+            'stats' => $stats,
+            'storeLoginCode' => $storeId && $user?->can('staff.manage')
+                ? Store::query()->whereKey($storeId)->value('login_code')
+                : null,
+        ]);
     }
 
     /** @return array{sales: numeric-string, bills: int, profit: numeric-string, average: numeric-string} */

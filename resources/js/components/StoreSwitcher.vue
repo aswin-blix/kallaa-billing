@@ -53,12 +53,9 @@ function switchTo(id: string): void {
                             <span class="truncate text-sm font-semibold">{{
                                 storeName(current)
                             }}</span>
-                            <span class="truncate text-xs opacity-70"
-                                >{{ current.login_code
-                                }}<template v-if="current.city">
-                                    · {{ current.city }}</template
-                                ></span
-                            >
+                            <span class="truncate text-xs opacity-70">{{
+                                current.city
+                            }}</span>
                         </div>
                         <ChevronsUpDown class="ml-auto size-4 opacity-70" />
                     </SidebarMenuButton>
@@ -82,7 +79,7 @@ function switchTo(id: string): void {
                         <div class="grid flex-1">
                             <span class="truncate">{{ storeName(store) }}</span>
                             <span class="text-xs text-muted-foreground">{{
-                                store.login_code
+                                store.city
                             }}</span>
                         </div>
                         <Check
@@ -112,12 +109,9 @@ function switchTo(id: string): void {
                     <span class="truncate text-sm font-semibold">{{
                         storeName(current)
                     }}</span>
-                    <span class="truncate text-xs opacity-70"
-                        >{{ current.login_code
-                        }}<template v-if="current.city">
-                            · {{ current.city }}</template
-                        ></span
-                    >
+                    <span class="truncate text-xs opacity-70">{{
+                        current.city
+                    }}</span>
                 </div>
             </SidebarMenuButton>
         </SidebarMenuItem>

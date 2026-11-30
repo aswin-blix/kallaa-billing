@@ -155,6 +155,25 @@ class IsolationTest extends TestCase
             ->assertInertia(fn ($page) => $page->has('tenant.stores', 1)->where('tenant.currentStore.id', $second->id));
     }
 
+    public function test_store_login_codes_are_not_on_every_page_only_on_the_dashboard_for_managers(): void
+    {
+        $store = Store::factory()->create(['login_code' => 'SKS9']);
+        $manager = User::factory()->create(['account_id' => $store->account_id, 'role' => User::ROLE_MANAGER]);
+        $cashier = User::factory()->create(['account_id' => $store->account_id, 'role' => User::ROLE_CASHIER]);
+        $this->context->runAsSystem(function () use ($store, $manager, $cashier) {
+            $manager->stores()->attach($store->id, ['account_id' => $store->account_id]);
+            $cashier->stores()->attach($store->id, ['account_id' => $store->account_id]);
+        });
+
+        $this->actingAs($cashier)->get(route('dashboard'))->assertInertia(fn ($page) => $page
+            ->missing('tenant.currentStore.login_code')
+            ->missing('tenant.stores.0.login_code')
+            ->where('storeLoginCode', null));
+        $this->actingAs($manager)->get(route('dashboard'))->assertInertia(fn ($page) => $page
+            ->missing('tenant.currentStore.login_code')
+            ->where('storeLoginCode', 'SKS9'));
+    }
+
     public function test_a_user_cannot_switch_to_a_store_outside_their_login(): void
     {
         $first = Store::factory()->create();

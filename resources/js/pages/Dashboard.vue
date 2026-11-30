@@ -60,7 +60,10 @@ type Stats = {
     }[];
 };
 
-const props = defineProps<{ stats: Stats | null }>();
+const props = defineProps<{
+    stats: Stats | null;
+    storeLoginCode: string | null;
+}>();
 
 defineOptions({
     layout: {
@@ -515,6 +518,7 @@ const topMax = computed(() =>
             </article>
 
             <article
+                v-if="storeLoginCode"
                 class="flex flex-col gap-3 rounded-xl border bg-card p-5 shadow-xs"
             >
                 <div
@@ -527,7 +531,7 @@ const topMax = computed(() =>
                     class="font-mono text-3xl font-semibold tracking-[0.2em]"
                     data-test="store-login-code"
                 >
-                    {{ store.login_code }}
+                    {{ storeLoginCode }}
                 </p>
                 <p class="text-sm text-muted-foreground">
                     {{
