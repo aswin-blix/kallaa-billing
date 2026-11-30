@@ -163,11 +163,24 @@ class StockLedger
             return bcadd('0', '0', $scale);
         }
 
-        $string = is_float($value) ? number_format($value, $scale + 2, '.', '') : (string) $value;
+        // A float is read as its shortest decimal form (1.00499 stays 1.00499) and rounded once; the old
+        // number_format() step rounded it to scale + 2 first, so 1.00499 became 1.0050 and then 1.01.
+        // Same reading as dec() in resources/js/lib/decimal.ts.
+        $string = is_float($value) ? self::floatText($value) : (string) $value;
         if (! is_numeric($string)) {
             throw new InvalidArgumentException("Not a number: {$string}");
         }
 
         return bcround($string, $scale);
+    }
+
+    private static function floatText(float $value): string
+    {
+        if (! is_finite($value)) {
+            return 'NAN';
+        }
+        $text = (string) $value;
+
+        return stripos($text, 'E') === false ? $text : rtrim(rtrim(sprintf('%.20F', $value), '0'), '.');
     }
 }
