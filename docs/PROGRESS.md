@@ -3,7 +3,7 @@
 > Update this file at the end of every working session and whenever a phase changes status.
 > Keep it short and current: it is the first thing the next agent reads after [README.md](README.md).
 
-_Last updated: 2026-11-29 (audit H1–H7 and M1–M3 fixed)_
+_Last updated: 2026-11-30 (audit H1–H7 and M1–M19 fixed)_
 
 ## Where we are
 
@@ -12,11 +12,12 @@ _Last updated: 2026-11-29 (audit H1–H7 and M1–M3 fixed)_
 - Local server: `php artisan serve` on http://127.0.0.1:8000 (see [local-dev.md](local-dev.md)). This browser profile is registered as counter A of SK Supermarket.
 - Git repo on `main` (first commits 2026-11-29, no remote). Commit regularly. Nothing deployed.
 
-## Last check results (after audit H1–H7, M1–M3 fixes)
+## Last check results (after audit M19 fix)
 
 | Check                                  | Result     |
 | -------------------------------------- | ---------- |
-| `php artisan test`                     | 172 passed |
+| `php artisan test`                     | 188 passed |
+| `npm test` (Vitest)                    | 256 passed |
 | `vendor/bin/phpstan analyse`           | 0 errors   |
 | `vendor/bin/pint --test`               | pass       |
 | `npm run types:check && npm run check` | pass       |
@@ -103,19 +104,18 @@ _Last updated: 2026-11-29 (audit H1–H7 and M1–M3 fixed)_
 - Laravel Boost interactive install was not run.
 - Phase 3 save / upload flows were covered by tests but not all clicked through in the browser.
 - Phase 4: buying in a secondary unit (box → pcs) and batch-wise stock/expiry alerts are not built (batch + expiry are stored on purchase lines and movements).
-- Phase 5: no sale returns / exchanges yet (only full cancel); customer `opening_balance` is not part of `due_amount`; held bills are per browser only; the Simple-mode tiles show only "Highlight" products unless a category is picked.
-- Phase 5: Tamil strings cover the main billing labels, not every message.
+- Phase 5: no sale returns / exchanges yet (only full cancel); held bills are per browser only; the Simple-mode tiles show only "Highlight" products unless a category is picked.
 - Browser automation (Playwright MCP) did not deliver real key/mouse events this session; the click-through used in-page events. Worth one manual pass with a real keyboard + barcode scanner.
 - Folder renamed from `hsbill-replica` to `kallaa-billing` on 2026-11-29.
 - Phase 6: transfers are received in full (no partial receipt); no recipes / saved processing templates; day closing is per store, not per counter, and has no denomination count; receiving a transfer was tested automatically but not clicked through (needs a login at SK Fresh).
 - Phase 7: the 13 report names are our choice (HSBill's list wasn't in the docs) — owner to confirm; no GSTR-1 JSON / Tally export yet; dashboard figures are not cached;.
-- Phase 8: no licence payments / invoices, no expiry reminders by SMS or e-mail, no "support access", no account deletion, admin 2FA not enforced, admin pages English-only.
+- Phase 8: no licence payments / invoices, no expiry reminders by SMS or e-mail, no "support access", no account deletion (self-delete was removed in audit M18; closing an account is manual), admin 2FA not enforced, admin pages English-only.
 - Phase 9: no offline login (log in before the internet goes), no UPI QR / WhatsApp for offline bills, no offline cancel / receive; iPhones/iPads are not recommended as counters.
 - `.claude/launch.json` exists but the preview tool did not pick it up; the server is started with `php artisan serve` instead.
 
 ## Next up
 
-1. Audit findings H1–H7 and M1–M3 are fixed (see [AUDIT-2026-11-29.md](AUDIT-2026-11-29.md) §6). Owner picks which remaining Medium/Low items to do next (§5 order).
+1. Audit High and Medium findings are fixed (see [AUDIT-2026-11-29.md](AUDIT-2026-11-29.md) §6); Low items L1–L21 are next. Owner to confirm the M8 rule (a GST-registered buyer from another state collecting at the counter is billed CGST+SGST).
 2. Owner checks Phases 4–9 locally (see the "Trying …" sections in [local-dev.md](local-dev.md)) and confirms or changes the list of 13 reports.
 3. Fix anything found, then wait for "Start Phase 10" (GST e-invoice).
 

@@ -36,6 +36,8 @@ Account (a business)  ──<  Store (a shop, login_code e.g. SKS1, invoice_pref
 - Cashiers: `POST /login/passcode` with a 4-character passcode, only from a browser whose `kallaa_device` cookie belongs to an approved device of that store (`EnsureDeviceKey`, `CounterDevices`). 5 wrong tries → 5-minute lockout.
 - User lookups go through the `tenant-eloquent` provider (`TenantAwareUserProvider`) because RLS hides users before login.
 - Permissions: `config/permissions.php` maps roles → abilities (`billing.use`, `staff.manage`, `staff.manage-managers`, `counters.manage`, `masters.manage`, `stores.view-all`, `stock.manage`, `reports.view`, `settings.store`). Each ability becomes a Gate; routes use `can:<ability>`; the frontend gets `auth.permissions`.
+- An admin-set password (`users.password_reset_by_admin_at`) sends the user to `own-password.edit` until they choose their own (`EnsureOwnPassword`, web group after `SetTenantContext`). There is no self-service account deletion.
+- `POST /counter-requests` is limited per IP and per store code (`counter-requests` limiter) and always answers with the same message; pending requests expire after 24 hours.
 - Licences: `licence.active` middleware sends expired stores to `/licence-inactive`. Put all store work (billing, stock, purchases) inside that route group.
 
 ## Numbering
@@ -46,19 +48,22 @@ Account (a business)  ──<  Store (a shop, login_code e.g. SKS1, invoice_pref
 ## Stock and purchases
 
 - All stock changes go through `App\Support\Stock\StockLedger::move()` inside a transaction; it locks the `product_stocks` row, updates qty + weighted average cost and appends a `stock_movements` row. Never write those tables directly; corrections are new movements.
+- Every service that moves stock calls `StockLedger::lock($productIds)` first: it creates missing rows and locks them all `FOR UPDATE` in id order, so two documents can't deadlock. Lock order is customer → document (sale / receipt / purchase) → stock.
 - Purchase totals: `PurchaseCalculator` (server, authoritative) and `resources/js/lib/purchase.ts` (preview) must stay in sync.
+- Money maths: server uses bcmath (scale 8, truncating `mul`/`div`, `bcround` half away from zero); the browser mirrors it with BigInt in `resources/js/lib/decimal.ts`. Spreading a discount or charge over lines is `App\Support\Money\Spread` / `spread()` (shares rounded, leftover paise to the biggest lines, never past zero). `tests/fixtures/calculator-parity.json` is checked by both PHPUnit and Vitest; regenerate with `UPDATE_PARITY_FIXTURE=1 php artisan test --filter=CalculatorParity` when the rules change on purpose.
+- Supplier payments on a closed day are refused (`ClosedDays`).
 - Store-scoped documents must bind to the **current** store (see `Purchase::resolveRouteBinding`), since numbers and stock are written for the current store.
 
 ## Billing (Phase 5)
 
 - Bills are made only on an **approved counter** of the current store: `BillingController::counterFor()` reads the browser's device cookie (`CounterDevices::forRequest`). The counter code is the bill series (`SK1A/…`). Managers on a registered browser can bill too.
 - `App\Support\Sales\SaleService::create()` — the bill id (UUIDv7) is made in the browser; a repeated submit with the same id returns the existing bill (also on a unique-key race). Stock out through `StockLedger` at average cost (`sale` movements), cost stored on lines for profit.
-- `SaleCalculator` (server, authoritative) and `resources/js/lib/sale.ts` (preview) must stay in sync. Bill discount is spread over lines by net value; stores without GSTIN issue a **bill of supply** (no tax).
+- `SaleCalculator` (server, authoritative) and `resources/js/lib/sale.ts` (preview) must stay in sync. Bill discount is spread over lines by net value (`Spread`); IGST applies only when the customer has a GSTIN from another state (`SaleService::isInterstate`); stores without GSTIN issue a **bill of supply** (no tax).
 - Prices: `SaleService::sellable($storeId)` joins `store_products` (store price/MRP/active) and `product_stocks`. Without `billing.change-price` the rate must equal the store price and discounts must be 0 (rejected, not silently changed).
 - Payments: change can only come out of cash; cash rows are stored net of change. Unpaid balance needs a customer, respects `credit_limit` (0 = no limit) and adds to `customers.due_amount` (account-wide).
 - Cancel (`billing.cancel`): `sale_cancel` movements at the original cost, customer due reduced by the bill's balance, `refunded_amount` = what had been paid.
-- Receive (`ReceiptService`): pays the current store's open credit bills oldest first as `sale_payments` with `receipt_id`; receipt numbers use series `0` plus the mark `R` (`SK10/2627/R0001`). Any new back-office document type should get its own mark letter.
-- Weighing-scale EAN-13 labels: `ScaleBarcode` (store settings prefix / item digits / weight-or-price, check digit verified); products match on `ltrim(scale_code, '0')`.
+- Receive (`ReceiptService`): pays the current store's open credit bills oldest first (by `sold_at`, then number) as `sale_payments` with `receipt_id`, then the customer's `opening_due` (`receipts.opening_paid`); closed days are refused. `cancel()` (`billing.cancel`) reverses a receipt and its payments; cancelled receipts are left out of day cash and the collections report. `App\Support\Sales\CustomerDues` keeps `customers.due_amount` = bills + opening due; receipt numbers use series `0` plus the mark `R` (`SK10/2627/R0001`). Any new back-office document type should get its own mark letter.
+- Weighing-scale EAN-13 labels: `ScaleBarcode` (store settings prefix / item digits / weight-or-price, check digit verified); products match on the generated column `products.scale_key` (code without leading zeros, unique per account).
 - Receipt: Blade view `resources/views/receipts/bill.blade.php` (thermal 58/80 mm or A4). Public WhatsApp link `/b/{sale}` is a signed URL with no login; it looks the bill up as system, then renders inside that store's tenant context.
 - Held bills and the bill in progress live in the browser's `localStorage` per store (`kallaa.billing.*`); nothing is saved on the server until Pay.
 
@@ -95,6 +100,8 @@ Account (a business)  ──<  Store (a shop, login_code e.g. SKS1, invoice_pref
 - Sync never fails a whole batch: any exception for one bill holds it for review (an id used elsewhere is held under a new id with `original_id` in the payload); if even that fails the bill is answered `error` and stays queued. The counter backs off up to 5 minutes and shows a notice.
 - Sync rules before saving: a bill already in `sync_failures` (by id or `payload.original_id`) follows the review decision (open → held again, accepted → duplicate, discarded → `discarded`, dropped by the counter); bills are held when the licence is missing, not `active`, or ended more than `LICENCE_GRACE_DAYS` (7) ago, whatever `sold_at` says.
 - Offline bills carry `user_id` (who made them). If that user belongs to the store, they are `created_by` and their permissions are used for price checks; the sending login is `sales.synced_by`. Otherwise the sender is used and the bill gets an `unknown_cashier` issue.
+- Offline bills carry `catalogue_at` (when the counter's catalogue was downloaded). A rate that differs from today's price is accepted only if `price_changes` show it was the price at some point between then (max 30 days back) and `sold_at`; otherwise the bill gets a `price_changed` issue.
+- In the browser, number-series updates are single IndexedDB transactions (`kvUpdate`) and `sendOutbox` holds the Web Lock `kallaa-outbox:{store}`, so two tabs never print the same number or send the same batch. A synced bill for a closed day gets a `closed_day` issue.
 - `DocumentNumber::claim()` renumbers a printed number more than `MAX_GAP` (500) ahead; `next()` gives a validation error once a series passes `MAX_NUMBER`.
 - Server: `OfflineBillingController` (catalogue, sync), `SaleService::createOffline()` (same id twice returns the bill; counter time with a future clamp; `DocumentNumber::claim()` for the printed number; issues collected in `sales.sync_issues`), `SyncReviewController` + `billing/Review.vue` (`billing.review`). `sync_failures` holds bills that need a decision (store RLS).
 - Testing offline in a browser needs the built app (`npm run build`), not the Vite dev server.

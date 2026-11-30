@@ -3,6 +3,20 @@
 > Append-only, newest entry at the top. One entry per working session or phase step: what was done, checks run, problems hit and how they were fixed, what is left.
 > Format: `## YYYY-MM-DD — short title`.
 
+## 2026-11-30 — Audit M4–M19 fixed
+
+- Owner said "continue" after M1–M3. One commit per finding, each with a test that fails on the old code (fix log in [AUDIT-2026-11-29.md](AUDIT-2026-11-29.md) §6).
+- Money: browser maths now use exact decimals (`resources/js/lib/decimal.ts`) checked against the server through a shared fixture (M5); discount/charge spreading is one shared rule, `App\Support\Money\Spread` (M6); receipts can be cancelled and a customer's opening due counts as owed (M9, migration `001300`); closed days refuse supplier payments and receipts (M9/M10).
+- Stock: every stock document locks its `product_stocks` rows in one order via `StockLedger::lock()` (M7, also L10).
+- Offline: old prices count only within the counter's catalogue time (M4); two tabs can't take the same number (M13, `navigator.locks` + single IndexedDB transaction).
+- Security: counter requests are rate-limited with one neutral message (M11); an admin-set password must be replaced (M12, migration `001400`, `EnsureOwnPassword`); self-delete removed (M18).
+- Performance: hot-path indexes and `products.scale_key` (M14, migration `001500`). Found that trigram / `lower()` / `ltrim()` indexes are never used under RLS (non-leakproof functions); noted in ARCHITECTURE gotchas.
+- Imports and exports: damaged files are a form error (M15); no temp file left per Excel export (M16); preview sent 200 rows at a time (M19, checked in Chrome with 450 rows).
+- Tamil: 332 shop-facing strings added; `TamilCoverageTest` keeps it complete (M17).
+- New: `npm test` (Vitest, 256 tests) added to the required checks. Migrations `001200`–`001500` ran locally as owner.
+- Checks: tests 188 passed, phpstan 0 errors, pint pass, types/lint pass, Vitest 256 passed, build pass.
+- Left: Low items L1–L21 and docs/hygiene items; owner to confirm the M8 IGST rule.
+
 ## 2026-11-29 — Audit M1–M3 fixed
 
 - Owner asked to fix M1, M2 and M3. One commit each with a test (fix log in [AUDIT-2026-11-29.md](AUDIT-2026-11-29.md) §6).
