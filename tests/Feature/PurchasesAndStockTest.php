@@ -162,6 +162,28 @@ class PurchasesAndStockTest extends TestCase
         $this->assertSame('100.0000', $stock->avg_cost, 'Registered store: cost excludes GST');
         $this->assertSame('100.00', $this->asSystem(fn () => $product->fresh()?->purchase_price));
 
+        // The database itself refuses to delete a posted purchase, its lines, payments or stock movements,
+        // even in a system context (audit L18): documents are cancelled, never deleted.
+        $this->asSystem(function () use ($purchase) {
+            $this->assertSame(0, DB::table('purchases')->where('id', $purchase->id)->delete());
+            $this->assertSame(0, DB::table('purchase_items')->where('purchase_id', $purchase->id)->delete());
+            foreach (['purchase_payments', 'stock_movements', 'sales', 'receipts'] as $table) {
+                try {
+                    DB::transaction(fn () => DB::table($table)->delete());
+                    $this->fail("The app role could delete from {$table}.");
+                } catch (QueryException $e) {
+                    $this->assertStringContainsString('permission denied', $e->getMessage());
+                }
+            }
+            try {
+                DB::transaction(fn () => DB::table('migrations')->delete());
+                $this->fail('The app role could write to migrations.');
+            } catch (QueryException $e) {
+                $this->assertStringContainsString('permission denied', $e->getMessage());
+            }
+        });
+        $this->assertNotNull($this->asSystem(fn () => $purchase->fresh()));
+
         // Pay the rest, then no more than the balance is allowed.
         $this->actingAs($user)->post(route('purchases.payments.store', $purchase), ['amount' => 550, 'paid_on' => now()->toDateString()])->assertSessionHasNoErrors();
         $this->actingAs($user)->post(route('purchases.payments.store', $purchase), ['amount' => 1, 'paid_on' => now()->toDateString()])->assertSessionHasErrors('amount');
