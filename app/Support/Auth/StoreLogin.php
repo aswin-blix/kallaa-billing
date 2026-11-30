@@ -30,6 +30,9 @@ class StoreLogin
     /** Wrong passcodes allowed across all counters of one store per lockout window. */
     public const MAX_STORE_PASSCODE_ATTEMPTS = 20;
 
+    /** bcrypt (cost 12) of random bytes nobody knows; checked when no such login exists. */
+    private const DUMMY_HASH = '$2y$12$efbdymV2UwmBPFUiMEW9Ye1S5A5lKnYtOdk9XSnwNiml4SP5lTg2m';
+
     public function __construct(private readonly TenantContext $context) {}
 
     public function staff(Request $request, string $storeCode, string $username, string $password): User
@@ -52,7 +55,10 @@ class StoreLogin
             return [$store, $user];
         });
 
-        if (! $store || ! $user || ! $user->password || ! Hash::check($password, $user->password)) {
+        // Always run one hash check, so the reply takes as long for an unknown store or username as for a
+        // wrong password and can't be used to find which ones exist.
+        $hash = $user?->password ?: self::DUMMY_HASH;
+        if (! Hash::check($password, $hash) || ! $store || ! $user || ! $user->password) {
             RateLimiter::hit($throttleKey, self::LOCKOUT_SECONDS);
 
             throw ValidationException::withMessages(['username' => __('That store code, username and password don\'t match. Check them and try again.')]);

@@ -6,6 +6,7 @@ use App\Http\Middleware\EnsureDeviceKey;
 use App\Http\Middleware\SetTenantContext;
 use App\Models\User;
 use App\Support\Counters\CounterDevices;
+use Illuminate\Support\Facades\Hash;
 use Tests\Concerns\BuildsStores;
 use Tests\Concerns\RefreshDatabase;
 use Tests\TestCase;
@@ -47,6 +48,19 @@ class StoreLoginTest extends TestCase
             ->assertSessionHasErrors('username');
 
         $this->assertGuest();
+    }
+
+    public function test_an_unknown_store_or_username_costs_one_hash_check_like_a_wrong_password(): void
+    {
+        $store = $this->storeWithLicence(['login_code' => 'SKS1']);
+        $this->staffMember($store, User::ROLE_MANAGER, ['username' => 'ravi']);
+        Hash::spy();
+
+        $this->post(route('login.staff'), ['store_code' => 'SKS1', 'username' => 'nobody', 'password' => 'password'])->assertSessionHasErrors('username');
+        $this->post(route('login.staff'), ['store_code' => 'NOPE', 'username' => 'ravi', 'password' => 'password'])->assertSessionHasErrors('username');
+        $this->post(route('login.staff'), ['store_code' => 'SKS1', 'username' => 'ravi', 'password' => 'wrong'])->assertSessionHasErrors('username');
+
+        Hash::shouldHaveReceived('check')->times(3);
     }
 
     public function test_username_from_another_account_does_not_work(): void
