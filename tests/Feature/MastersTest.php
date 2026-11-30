@@ -298,4 +298,18 @@ class MastersTest extends TestCase
             $this->assertFalse(Product::query()->where('code', 'P-0201')->exists());  // deleted row skipped
         });
     }
+
+    public function test_a_damaged_or_mislabelled_import_file_is_a_form_error_not_a_crash(): void
+    {
+        $manager = $this->managerWithDefaults();
+        $upload = fn (UploadedFile $file) => $this->actingAs($manager)->post(route('products.import-preview'), ['file' => $file]);
+
+        // A CSV someone renamed to .xlsx is read as the CSV it is.
+        $upload(UploadedFile::fake()->createWithContent('products.xlsx', "code,name,unit,selling_price,gst_rate\n,SUGAR 1KG,PCS,48,5\n"))
+            ->assertSessionHasNoErrors()->assertRedirect();
+
+        // A broken .xlsx (a zip that isn't a workbook) gets a clear message.
+        $upload(UploadedFile::fake()->createWithContent('products.xlsx', "PK\x03\x04".str_repeat("\0", 200)))
+            ->assertSessionHasErrors('file');
+    }
 }

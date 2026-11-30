@@ -643,5 +643,6 @@
     "Confirm password": "கடவுச்சொல்லை உறுதிப்படுத்தவும்",
     "Save my password": "என் கடவுச்சொல்லைச் சேமி",
     "Your new password is saved.": "உங்கள் புதிய கடவுச்சொல் சேமிக்கப்பட்டது.",
-    "Choose your own password first.": "முதலில் உங்கள் சொந்தக் கடவுச்சொல்லைத் தேர்ந்தெடுக்கவும்."
+    "Choose your own password first.": "முதலில் உங்கள் சொந்தக் கடவுச்சொல்லைத் தேர்ந்தெடுக்கவும்.",
+    "This file could not be read. Save it again from Excel as .xlsx or CSV and upload that.": "இந்தக் கோப்பைப் படிக்க முடியவில்லை. Excel-இல் .xlsx அல்லது CSV ஆக மீண்டும் சேமித்து அதைப் பதிவேற்றவும்."
 }

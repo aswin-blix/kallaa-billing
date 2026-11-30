@@ -6,6 +6,7 @@ use App\Models\Category;
 use App\Models\Product;
 use App\Support\Catalogue\PriceHistory;
 use App\Support\Catalogue\ProductImporter;
+use App\Support\Catalogue\UnreadableImportFile;
 use App\Support\Tenancy\TenantContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -130,7 +131,13 @@ class ProductBulkController extends Controller
             'file' => ['required', 'file', 'max:5120', 'mimes:csv,txt,xlsx'],
         ], ['file.mimes' => __('Upload an Excel (.xlsx) or CSV file.')]);
 
-        $preview = $importer->preview($request->file('file'), $this->context->requireAccountId());
+        try {
+            $preview = $importer->preview($request->file('file'), $this->context->requireAccountId());
+        } catch (UnreadableImportFile $e) {
+            report($e);
+
+            return back()->withErrors(['file' => __('This file could not be read. Save it again from Excel as .xlsx or CSV and upload that.')]);
+        }
 
         if ($preview['rows'] === []) {
             return back()->withErrors(['file' => __('No product rows found. Check that the first row has the column names.')]);

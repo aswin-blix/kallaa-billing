@@ -12,6 +12,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use OpenSpout\Common\Exception\OpenSpoutException;
 use OpenSpout\Reader\CSV\Reader as CsvReader;
 use OpenSpout\Reader\XLSX\Reader as XlsxReader;
 
@@ -368,12 +369,19 @@ class ProductImporter
     /** @return array{0: list<string>, 1: list<array<string, string>>} */
     private function read(UploadedFile $file): array
     {
-        $extension = strtolower($file->getClientOriginalExtension());
-        $reader = $extension === 'xlsx' ? new XlsxReader : new CsvReader;
-        $reader->open($file->getRealPath());
+        // Decide by what the file is, not its name: an .xlsx is a zip (starts with "PK").
+        $path = $file->getRealPath();
+        $start = $path !== false ? (string) file_get_contents($path, length: 4) : '';
+        $reader = str_starts_with($start, "PK\x03\x04") ? new XlsxReader : new CsvReader;
 
         $headers = [];
         $records = [];
+
+        try {
+            $reader->open((string) $path);
+        } catch (OpenSpoutException $e) {
+            throw new UnreadableImportFile($e->getMessage(), previous: $e);
+        }
 
         try {
             foreach ($reader->getSheetIterator() as $sheet) {
@@ -396,6 +404,8 @@ class ProductImporter
                 }
                 break; // first sheet only
             }
+        } catch (OpenSpoutException|\ValueError $e) {
+            throw new UnreadableImportFile($e->getMessage(), previous: $e);
         } finally {
             $reader->close();
         }
