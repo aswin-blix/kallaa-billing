@@ -9,6 +9,8 @@ use App\Models\Receipt;
 use App\Models\Sale;
 use App\Models\SalePayment;
 use App\Models\User;
+use App\Support\Numbering\FiscalYear;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Tests\Concerns\BuildsShop;
@@ -141,6 +143,22 @@ class ReceiptsTest extends TestCase
         $this->actingAs($this->manager)->post(route('day-closing.store'), ['closing_date' => now()->toDateString(), 'counted_cash' => '0'])->assertSessionHasNoErrors();
         $this->actingAs($this->manager)->post(route('receipts.cancel', $late))->assertSessionHasErrors('receipt');
         $this->assertSame('30.00', $this->asSystem(fn () => $other->fresh()?->paid_amount));
+    }
+
+    public function test_the_100000th_receipt_of_a_year_still_gets_a_number(): void
+    {
+        $this->asSystem(fn () => $this->shop->update(['invoice_prefix' => 'SKM']));
+        $customer = $this->shopCustomer(['credit_limit' => '5000']);
+        $this->creditBill($customer);
+        $this->asSystem(fn () => DB::table('document_sequences')->insert([
+            'id' => (string) Str::uuid7(), 'account_id' => $this->shop->account_id, 'store_id' => $this->shop->id,
+            'doc_type' => 'receipt', 'series' => '0', 'fiscal_year' => FiscalYear::code(now()), 'next_number' => 100000,
+            'created_at' => now(), 'updated_at' => now(),
+        ]));
+
+        $this->receive($customer, '40')->assertSessionHasNoErrors();
+
+        $this->assertSame('SKM0/'.FiscalYear::code(now()).'/R100000', $this->asSystem(fn () => Receipt::query()->sole()->number));
     }
 
     public function test_receipts_of_another_store_cannot_be_cancelled(): void

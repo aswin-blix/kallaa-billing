@@ -38,9 +38,11 @@ class DocumentNumberTest extends TestCase
     {
         $this->assertSame('SK10/2627/R0001', DocumentNumber::format('SK1', '0', '2627', 1, 'R'));
         $this->assertSame(16, strlen(DocumentNumber::format('SK1', '0', '2627', 99_999, 'R')));
+        // Marked documents are not invoices, so they may use a 17th character rather than run out (audit L7).
+        $this->assertSame('SK10/2627/R999999', DocumentNumber::format('SK1', '0', '2627', 999_999, 'R'));
 
         $this->expectException(InvalidArgumentException::class);
-        DocumentNumber::format('SK1', '0', '2627', 100_000, 'R');
+        DocumentNumber::format('SK1', '0', '2627', 1_000_000, 'R');
     }
 
     public function test_numbers_are_consecutive_per_store_series_and_year(): void

@@ -17,15 +17,18 @@ use InvalidArgumentException;
  * Format: {store prefix}{series}/{FY}/{number}, e.g. SK1A/2627/0123
  *   - store prefix: 1-3 characters (stores.invoice_prefix)
  *   - series: the counter code for sales (A, B, ...), "0" for back-office documents
- *   - number: at least 4 digits, never more than 6, so the total is at most 16 characters (GST Rule 46)
+ *   - number: at least 4 digits, never more than 6, so an invoice is at most 16 characters (GST Rule 46)
  *   - mark (optional): one letter before the number for documents that share the back-office series,
- *     so they can't be mistaken for each other, e.g. receipts SK10/2627/R0001 vs purchases SK10/2627/0001
+ *     so they can't be mistaken for each other, e.g. receipts SK10/2627/R0001 vs purchases SK10/2627/0001.
+ *     Marked documents are never invoices and may use one more character (MAX_MARKED_LENGTH).
  *
  * The increment is a single atomic upsert, so two counters can never receive the same number.
  */
 class DocumentNumber
 {
     public const MAX_LENGTH = 16;
+
+    public const MAX_MARKED_LENGTH = 17;
 
     public const MAX_NUMBER = 999_999;
 
@@ -140,8 +143,9 @@ SQL,
 
         $value = strtoupper($prefix).strtoupper($series).'/'.$fiscalYear.'/'.strtoupper($mark).str_pad((string) $number, 4, '0', STR_PAD_LEFT);
 
-        if (strlen($value) > self::MAX_LENGTH) {
-            throw new InvalidArgumentException("Document number {$value} is longer than ".self::MAX_LENGTH.' characters.');
+        $max = $mark === '' ? self::MAX_LENGTH : self::MAX_MARKED_LENGTH;
+        if (strlen($value) > $max) {
+            throw new InvalidArgumentException("Document number {$value} is longer than {$max} characters.");
         }
 
         return $value;
