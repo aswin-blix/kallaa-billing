@@ -92,11 +92,11 @@ class ReceiptController extends Controller
         $data = $request->validate([
             'customer_id' => ['required', 'uuid', Rule::exists('customers', 'id')->where('account_id', $accountId)],
             'amount' => ['required', 'numeric', 'gt:0', 'max:99999999'],
-            'payment_method_id' => ['required', 'uuid', Rule::exists('payment_methods', 'id')->where('account_id', $accountId)],
+            'payment_method_id' => ['required', 'uuid', Rule::exists('payment_methods', 'id')->where('account_id', $accountId)->where('is_active', true)],
             'received_on' => ['required', 'date', 'before_or_equal:today'],
             'reference' => ['nullable', 'string', 'max:40'],
             'notes' => ['nullable', 'string', 'max:300'],
-        ]);
+        ], ['payment_method_id.exists' => __('That payment method is switched off. Choose another.')]);
 
         $receipt = $this->receipts->receive($data, $request->user()?->id);
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Receipt :number saved.', ['number' => $receipt->number])]);

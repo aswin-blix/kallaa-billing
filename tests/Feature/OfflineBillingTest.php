@@ -5,7 +5,9 @@ namespace Tests\Feature;
 use App\Http\Controllers\OfflineBillingController;
 use App\Http\Middleware\EnsureDeviceKey;
 use App\Models\Device;
+use App\Models\ExpenseCategory;
 use App\Models\Licence;
+use App\Models\PaymentMethod;
 use App\Models\Product;
 use App\Models\Sale;
 use App\Models\SyncFailure;
@@ -87,6 +89,32 @@ class OfflineBillingTest extends TestCase
             'items' => [['product_id' => $this->rice->id, 'qty' => 1]],
             'payments' => [['payment_method_id' => $this->methodId('cash'), 'amount' => 50]],
         ]);
+    }
+
+    public function test_a_switched_off_payment_method_is_refused_except_on_bills_already_made_offline(): void
+    {
+        $upi = $this->methodId('upi');
+        $this->asSystem(fn () => PaymentMethod::query()->whereKey($upi)->update(['is_active' => false]));
+        $customer = $this->shopCustomer(['credit_limit' => '5000']);
+        $manager = $this->shopUser();
+        $today = now()->toDateString();
+
+        // The counter took UPI while offline, before the method was switched off: the bill stands.
+        $this->sync([$this->offlineBill(1, ['payments' => [['payment_method_id' => $upi, 'amount' => 100]]])])
+            ->assertJsonPath('results.0.status', 'synced');
+
+        // Anything new is refused.
+        $this->actingAs($this->cashier)->withCookie(EnsureDeviceKey::COOKIE, $this->deviceKey)->post(route('billing.store'), [
+            'id' => (string) Str::uuid7(), 'mode' => 'quick', 'items' => [['product_id' => $this->rice->id, 'qty' => 2]],
+            'payments' => [['payment_method_id' => $upi, 'amount' => 100]],
+        ])->assertSessionHasErrors('payments.0.payment_method_id');
+        $this->actingAs($manager)->post(route('receipts.store'), [
+            'customer_id' => $customer->id, 'payment_method_id' => $upi, 'amount' => '10', 'received_on' => $today,
+        ])->assertSessionHasErrors('payment_method_id');
+        $this->actingAs($manager)->post(route('expenses.store'), [
+            'expense_category_id' => $this->asSystem(fn () => ExpenseCategory::query()->value('id')), 'payment_method_id' => $upi,
+            'amount' => '10', 'spent_on' => $today,
+        ])->assertSessionHasErrors('payment_method_id');
     }
 
     public function test_the_catalogue_has_everything_to_bill_offline(): void

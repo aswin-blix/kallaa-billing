@@ -211,7 +211,7 @@ class SaleService
         /** @var numeric-string $grand */
         $grand = $totals['grand_total'];
 
-        [$payments, $tendered, $change] = $this->payments((array) ($data['payments'] ?? []), $grand);
+        [$payments, $tendered, $change] = $this->payments((array) ($data['payments'] ?? []), $grand, online: $offline === null);
         $paid = bccomp($tendered, $grand, 2) > 0 ? $grand : $tendered;
         $balance = bcsub($grand, $paid, 2);
 
@@ -355,7 +355,7 @@ class SaleService
      * @param  numeric-string  $grand
      * @return array{0: list<array<string, mixed>>, 1: numeric-string, 2: numeric-string}
      */
-    private function payments(array $input, string $grand): array
+    private function payments(array $input, string $grand, bool $online = true): array
     {
         $methods = PaymentMethod::query()->get()->keyBy('id');
         $rows = [];
@@ -372,6 +372,11 @@ class SaleService
             $method = $methods->get((string) ($payment['payment_method_id'] ?? ''));
             if (! $method) {
                 throw ValidationException::withMessages(["payments.{$i}.payment_method_id" => __('Choose how this was paid.')]);
+            }
+            // A bill made offline was paid with what the counter offered at the time, so it is kept even if
+            // the method has been switched off since; a new bill can't use a switched-off method.
+            if ($online && ! $method->is_active) {
+                throw ValidationException::withMessages(["payments.{$i}.payment_method_id" => __('That payment method is switched off. Choose another.')]);
             }
 
             $rows[] = [

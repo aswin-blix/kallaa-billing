@@ -80,13 +80,13 @@ class ExpenseController extends Controller
         $accountId = $this->context->requireAccountId();
         $data = $request->validate([
             'expense_category_id' => ['required', 'uuid', Rule::exists('expense_categories', 'id')->where('account_id', $accountId)],
-            'payment_method_id' => ['required', 'uuid', Rule::exists('payment_methods', 'id')->where('account_id', $accountId)],
+            'payment_method_id' => ['required', 'uuid', Rule::exists('payment_methods', 'id')->where('account_id', $accountId)->where('is_active', true)],
             'amount' => ['required', 'numeric', 'gt:0', 'max:9999999'],
             'spent_on' => ['required', 'date', 'before_or_equal:today'],
             'paid_to' => ['nullable', 'string', 'max:120'],
             'reference' => ['nullable', 'string', 'max:40'],
             'notes' => ['nullable', 'string', 'max:300'],
-        ]);
+        ], ['payment_method_id.exists' => __('That payment method is switched off. Choose another.')]);
 
         $this->closedDays->guard($data['spent_on'], 'spent_on');
 

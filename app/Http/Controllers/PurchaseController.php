@@ -204,9 +204,9 @@ class PurchaseController extends Controller
         $data = $request->validate([
             'amount' => ['required', 'numeric', 'gt:0', 'max:99999999'],
             'paid_on' => ['required', 'date', 'before_or_equal:today'],
-            'payment_method_id' => ['nullable', 'uuid', Rule::exists('payment_methods', 'id')->where('account_id', $this->context->requireAccountId())],
+            'payment_method_id' => ['nullable', 'uuid', Rule::exists('payment_methods', 'id')->where('account_id', $this->context->requireAccountId())->where('is_active', true)],
             'reference' => ['nullable', 'string', 'max:40'],
-        ]);
+        ], ['payment_method_id.exists' => __('That payment method is switched off. Choose another.')]);
 
         $this->purchases->addPayment($purchase, $data, $request->user()?->id);
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Payment recorded.')]);
@@ -272,9 +272,10 @@ class PurchaseController extends Controller
             'items.*.selling_price' => ['nullable', 'numeric', 'min:0', 'max:9999999'],
             'post_now' => ['sometimes', 'boolean'],
             'paid_now' => ['nullable', 'numeric', 'min:0', 'max:99999999'],
-            'payment_method_id' => ['nullable', 'uuid', Rule::exists('payment_methods', 'id')->where('account_id', $accountId)],
+            'payment_method_id' => ['nullable', 'uuid', Rule::exists('payment_methods', 'id')->where('account_id', $accountId)->where('is_active', true)],
             'payment_reference' => ['nullable', 'string', 'max:40'],
         ], [
+            'payment_method_id.exists' => __('That payment method is switched off. Choose another.'),
             'items.required' => __('Add at least one item.'),
             'items.min' => __('Add at least one item.'),
         ]);
