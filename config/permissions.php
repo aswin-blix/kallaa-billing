@@ -18,7 +18,6 @@ return [
         'staff.manage-managers',
         'counters.manage',
         'masters.manage',
-        'stores.view-all',
         'stock.manage',
         'reports.view',
         'settings.store',

@@ -58,7 +58,7 @@ A passcode only works on a browser that a manager has approved as a counter: log
 Re-running `migrate:fresh --seed` wipes counters, so register the browser again after a reset.
 
 Demo catalogue: SK Group has 8 grocery products (the 5 seen in HSBill plus 3 more), 2 customers, 2 suppliers; SK Fresh sells Sunland oil at its own price (₹199 vs ₹195).
-Excel upload template: Products → Upload Excel → Download template.
+Excel upload template: Products → Upload Excel → Download template. Homebrew PHP allows 2 MB uploads by default; see [SIZING.md](SIZING.md#local-machine) to try a 5 MB file.
 
 | Store (login code)          | Manager username | Cashier passcode |
 | --------------------------- | ---------------- | ---------------- |

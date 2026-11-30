@@ -47,7 +47,7 @@ It uses the old HSBill app (https://sivatask.free.nf) as a **functional referenc
 | 8   | Admin panel             | 🔍 Awaiting owner check | See "Phase 8 scope" below                                                                                                                                                                      |
 | 9   | Offline PWA             | 🔍 Awaiting owner check | See "Phase 9 scope" below                                                                                                                                                                      |
 | 10  | GST e-invoice           | Not started             | IRN + QR for B2B invoices through a GSP sandbox, then live                                                                                                                                     |
-| 11  | Launch                  | Not started             | Hostinger KVM 1 setup, CloudPanel, Postgres/Redis tuning for 4 GB, backups, domain kallaa.in — only after the owner confirms                                                                   |
+| 11  | Launch                  | Not started             | Hostinger KVM 1 setup, CloudPanel, Postgres/Redis tuning for 4 GB ([SIZING.md](SIZING.md)), backups, domain kallaa.in — only after the owner confirms                                          |
 
 Status values: `Not started`, `⏭ Next`, `🚧 In progress`, `🔍 Awaiting owner check`, `✅ Done`.
 

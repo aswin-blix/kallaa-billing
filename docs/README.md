@@ -10,7 +10,9 @@ If you are a coding agent picking this project up, read in this order:
 4. [local-dev.md](local-dev.md) — setup, commands, checks, local demo logins.
 5. [DECISIONS.md](DECISIONS.md) — why things are the way they are. Don't undo a decision without asking the owner.
 6. [WORKLOG.md](WORKLOG.md) — dated history of every session.
-7. `hsbill-blueprint.html` — the original research: HSBill reference, competitors, stack and hosting rationale.
+7. [SIZING.md](SIZING.md) — PHP-FPM / Postgres / Redis starting values for launch (Phase 11).
+8. [AUDIT-2026-11-29.md](AUDIT-2026-11-29.md) — full audit and its fix log.
+9. `hsbill-blueprint.html` — the original research: HSBill reference, competitors, stack and hosting rationale.
 
 ## Keeping docs current (required)
 

@@ -35,7 +35,7 @@ Account (a business)  ──<  Store (a shop, login_code e.g. SKS1, invoice_pref
 - Managers: `POST /login/staff` with store code + username + password — `StoreLoginController::staff`, `App\Support\Auth\StoreLogin`.
 - Cashiers: `POST /login/passcode` with a 4-character passcode, only from a browser whose `kallaa_device` cookie belongs to an approved device of that store (`EnsureDeviceKey`, `CounterDevices`). 5 wrong tries → 5-minute lockout.
 - User lookups go through the `tenant-eloquent` provider (`TenantAwareUserProvider`) because RLS hides users before login.
-- Permissions: `config/permissions.php` maps roles → abilities (`billing.use`, `staff.manage`, `staff.manage-managers`, `counters.manage`, `masters.manage`, `stores.view-all`, `stock.manage`, `reports.view`, `settings.store`). Each ability becomes a Gate; routes use `can:<ability>`; the frontend gets `auth.permissions`.
+- Permissions: `config/permissions.php` maps roles → abilities (`billing.use`, `staff.manage`, `staff.manage-managers`, `counters.manage`, `masters.manage`, `stock.manage`, `reports.view`, `settings.store`). Each ability becomes a Gate; routes use `can:<ability>`; the frontend gets `auth.permissions`.
 - An admin-set password (`users.password_reset_by_admin_at`) sends the user to `own-password.edit` until they choose their own (`EnsureOwnPassword`, web group after `SetTenantContext`). There is no self-service account deletion.
 - `POST /counter-requests` is limited per IP and per store code (`counter-requests` limiter) and always answers with the same message; pending requests expire after 24 hours.
 - Licences: `licence.active` middleware sends expired stores to `/licence-inactive`. Put all store work (billing, stock, purchases) inside that route group.
