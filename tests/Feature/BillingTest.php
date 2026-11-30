@@ -365,9 +365,19 @@ class BillingTest extends TestCase
         $this->actingAs($manager)->get(route('sales.print', $sale))->assertOk()->assertSee('TAX INVOICE')->assertSee('SUNLAND OIL');
         $this->actingAs($manager)->get(route('sales.show', $sale))->assertInertia(fn ($page) => $page->component('sales/Show')->where('sale.number', $sale->number));
 
+        $this->asSystem(fn () => $sale->update(['customer_name' => 'MEENA', 'customer_phone' => '9876543210']));
+        $this->actingAs($manager)->get(route('sales.print', $sale))->assertSee('9876543210')->assertSee($manager->name);
+
         auth()->logout();
-        $this->get(URL::signedRoute('bills.public', ['sale' => $sale->id]))->assertOk()->assertSee($sale->number);
+        // The customer's link hides the full phone number and who served them, and runs out after 90 days.
+        $this->get($sale->shareUrl())->assertOk()->assertSee($sale->number)->assertSee('******3210')
+            ->assertDontSee('9876543210')->assertDontSee($manager->name);
         $this->get(route('bills.public', ['sale' => $sale->id]))->assertForbidden();
+        $this->get(URL::signedRoute('bills.public', ['sale' => $sale->id]))->assertForbidden();
+        $link = $sale->shareUrl();
+        $this->travel(Sale::SHARE_LINK_DAYS + 1)->days();
+        $this->get($link)->assertForbidden();
+        $this->get($sale->shareUrl())->assertOk(); // the shop can send a fresh one
     }
 
     public function test_bills_are_isolated_between_stores(): void

@@ -20,7 +20,6 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
-use Illuminate\Support\Facades\URL;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -180,7 +179,7 @@ class BillingController extends Controller
             'balance_due' => $sale->balance_due,
             'customer_phone' => $sale->customer_phone,
             'print_url' => route('sales.print', $sale),
-            'share_url' => URL::signedRoute('bills.public', ['sale' => $sale->id]),
+            'share_url' => $sale->shareUrl(),
         ]);
 
         return redirect()->route('billing.create');

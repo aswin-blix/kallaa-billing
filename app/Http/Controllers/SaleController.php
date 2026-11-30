@@ -14,7 +14,6 @@ use App\Support\Tenancy\TenantContext;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\URL;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -122,7 +121,7 @@ class SaleController extends Controller
                     'via_receipt' => $p->receipt_id !== null,
                 ]),
                 'print_url' => route('sales.print', $sale),
-                'share_url' => URL::signedRoute('bills.public', ['sale' => $sale->id]),
+                'share_url' => $sale->shareUrl(),
             ],
             'canCancel' => $user->can('billing.cancel'),
         ]);
@@ -137,6 +136,9 @@ class SaleController extends Controller
     /** Signed public link sent to the customer on WhatsApp. No login needed. */
     public function public(Request $request, string $sale): View
     {
+        // Links made before they expired were signed without a date; only dated links count now.
+        abort_unless($request->has('expires'), 403);
+
         $found = $this->context->runAsSystem(fn () => Sale::query()->withoutGlobalScopes()->whereKey($sale)->first());
         abort_if($found === null, 404);
 

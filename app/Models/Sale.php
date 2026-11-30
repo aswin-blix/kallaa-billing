@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\URL;
 
 /**
  * A customer bill made at a counter. Final when saved; cancelling reverses stock and credit.
@@ -73,6 +74,9 @@ use Illuminate\Support\Carbon;
 class Sale extends Model
 {
     use BelongsToStore, HasUuids;
+
+    /** How long a bill link sent to the customer keeps working. */
+    public const SHARE_LINK_DAYS = 90;
 
     public const COMPLETED = 'completed';
 
@@ -162,5 +166,11 @@ class Sale extends Model
     public function createdBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');
+    }
+
+    /** Signed link to this bill for the customer (WhatsApp / SMS); expires after SHARE_LINK_DAYS. */
+    public function shareUrl(): string
+    {
+        return URL::temporarySignedRoute('bills.public', now()->addDays(self::SHARE_LINK_DAYS), ['sale' => $this->id]);
     }
 }
