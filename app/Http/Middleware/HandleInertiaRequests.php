@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Support\Tenancy\TenantContext;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\File;
+use Inertia\Inertia;
 use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
@@ -56,7 +57,10 @@ class HandleInertiaRequests extends Middleware
             ],
             'tenant' => fn () => $this->tenant(),
             'locale' => app()->getLocale(),
-            'translations' => fn () => $this->translations(app()->getLocale()),
+            // Sent once per locale and file version: the client keeps it across visits and says so in
+            // X-Inertia-Except-Once-Props, so the ~70 KB Tamil list isn't sent with every page.
+            'translations' => Inertia::once(fn () => $this->translations(app()->getLocale()))
+                ->as($this->translationsKey(app()->getLocale())),
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];
     }
@@ -90,6 +94,13 @@ class HandleInertiaRequests extends Middleware
                 'maxDevices' => $licence->max_devices,
             ] : null,
         ];
+    }
+
+    private function translationsKey(string $locale): string
+    {
+        $path = lang_path("{$locale}.json");
+
+        return 'translations-'.$locale.'-'.(File::exists($path) ? File::lastModified($path).'-'.File::size($path) : '0');
     }
 
     /** @return array<string, string> */
