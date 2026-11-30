@@ -1001,7 +1001,7 @@ const qtyText = (v: string | number, d: number) =>
                     }}</span>
                     <span
                         v-for="r in offline.lastSync.value?.renumbered ?? []"
-                        :key="r.id"
+                        :key="r.id ?? r.number"
                         >{{
                             t('Bill printed as :printed is saved as :number.', {
                                 printed: r.printed_number ?? '',

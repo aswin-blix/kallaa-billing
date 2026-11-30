@@ -152,6 +152,16 @@ class OfflineBillingTest extends TestCase
         $this->assertNotSame($etag, $changed->headers->get('ETag'));
     }
 
+    public function test_every_answer_says_which_bill_of_the_batch_it_is_for(): void
+    {
+        $this->sync([['id' => 42, 'number' => 'junk'], $this->offlineBill(1)])->assertOk()
+            ->assertJsonPath('results.0.index', 0)
+            ->assertJsonPath('results.0.status', 'invalid')
+            ->assertJsonPath('results.0.id', null)
+            ->assertJsonPath('results.1.index', 1)
+            ->assertJsonPath('results.1.status', 'synced');
+    }
+
     public function test_offline_bills_keep_their_time_and_number_and_sending_twice_is_harmless(): void
     {
         $bill = $this->offlineBill(1);

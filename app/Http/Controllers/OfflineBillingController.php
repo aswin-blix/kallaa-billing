@@ -159,56 +159,67 @@ class OfflineBillingController extends Controller
         $licence = Licence::query()->where('store_id', $this->context->requireCurrentStoreId())->first();
         $results = [];
 
-        foreach ((array) $request->input('sales') as $raw) {
-            $raw = (array) $raw;
-            $id = is_string($raw['id'] ?? null) ? $raw['id'] : null;
-            if ($id === null || ! Str::isUuid($id)) {
-                $results[] = ['id' => $id, 'status' => 'invalid', 'error' => __('This bill has no valid id.')];
-
-                continue;
-            }
-
-            // The person who made the bill on the counter (maybe not the login sending it now).
-            [$maker, $makerIssues] = $this->maker($raw, $user);
-
-            // Already with a manager, or already decided: never save it a second way.
-            if ($answer = $this->alreadyHeld($id)) {
-                $results[] = $answer;
-
-                continue;
-            }
-
-            try {
-                $data = $this->validated($raw);
-                if (! $counter) {
-                    throw ValidationException::withMessages(['sale' => __('This browser is no longer an approved counter.')]);
-                }
-                if ($problem = $this->licenceProblem($licence, (string) $data['sold_at'])) {
-                    throw ValidationException::withMessages(['sale' => $problem]);
-                }
-
-                ['sale' => $sale, 'duplicate' => $duplicate] = $this->sales->createOffline(
-                    $data, $maker, $counter, syncedBy: $user->id, issues: $makerIssues,
-                );
-                $results[] = [
-                    'id' => $id,
-                    'status' => $duplicate ? 'duplicate' : 'synced',
-                    'number' => $sale->number,
-                    'printed_number' => $sale->printed_number,
-                    'issues' => $sale->sync_issues ?? [],
-                ];
-            } catch (ValidationException|InsufficientStock $e) {
-                $message = (string) ($e instanceof ValidationException ? collect($e->errors())->flatten()->first() : $e->getMessage());
-                $idTaken = $e instanceof ValidationException && array_key_exists('id', $e->errors());
-                $results[] = $this->hold($id, $raw, $message, $maker, $counter, newId: $idTaken);
-            } catch (Throwable $e) {
-                // One bill must never stop the others: the server keeps it for a manager instead.
-                report($e);
-                $results[] = $this->hold($id, $raw, __('The server could not save this bill. A manager can try it again from the review page.'), $maker, $counter);
-            }
+        // Each answer carries the bill's place in the batch, so the counter can drop even a bill whose
+        // id is missing or broken (it is keyed by its own outbox id, not by what the payload says).
+        foreach (array_values((array) $request->input('sales')) as $index => $raw) {
+            $results[] = ['index' => $index, ...$this->syncOne((array) $raw, $user, $counter, $licence)];
         }
 
         return response()->json(['results' => $results]);
+    }
+
+    /**
+     * Save, hold or answer one bill from a sync batch.
+     *
+     * @param  array<mixed>  $raw
+     * @return array<string, mixed>
+     */
+    private function syncOne(array $raw, User $user, ?Device $counter, ?Licence $licence): array
+    {
+        $id = is_string($raw['id'] ?? null) ? $raw['id'] : null;
+        if ($id === null || ! Str::isUuid($id)) {
+            return ['id' => $id, 'status' => 'invalid', 'error' => __('This bill has no valid id.')];
+        }
+
+        // The person who made the bill on the counter (maybe not the login sending it now).
+        [$maker, $makerIssues] = $this->maker($raw, $user);
+
+        // Already with a manager, or already decided: never save it a second way.
+        if ($answer = $this->alreadyHeld($id)) {
+            return $answer;
+        }
+
+        try {
+            $data = $this->validated($raw);
+            if (! $counter) {
+                throw ValidationException::withMessages(['sale' => __('This browser is no longer an approved counter.')]);
+            }
+            if ($problem = $this->licenceProblem($licence, (string) $data['sold_at'])) {
+                throw ValidationException::withMessages(['sale' => $problem]);
+            }
+
+            ['sale' => $sale, 'duplicate' => $duplicate] = $this->sales->createOffline(
+                $data, $maker, $counter, syncedBy: $user->id, issues: $makerIssues,
+            );
+
+            return [
+                'id' => $id,
+                'status' => $duplicate ? 'duplicate' : 'synced',
+                'number' => $sale->number,
+                'printed_number' => $sale->printed_number,
+                'issues' => $sale->sync_issues ?? [],
+            ];
+        } catch (ValidationException|InsufficientStock $e) {
+            $message = (string) ($e instanceof ValidationException ? collect($e->errors())->flatten()->first() : $e->getMessage());
+            $idTaken = $e instanceof ValidationException && array_key_exists('id', $e->errors());
+
+            return $this->hold($id, $raw, $message, $maker, $counter, newId: $idTaken);
+        } catch (Throwable $e) {
+            // One bill must never stop the others: the server keeps it for a manager instead.
+            report($e);
+
+            return $this->hold($id, $raw, __('The server could not save this bill. A manager can try it again from the review page.'), $maker, $counter);
+        }
     }
 
     /**

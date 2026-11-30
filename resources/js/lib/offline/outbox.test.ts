@@ -107,6 +107,35 @@ describe('sending the queue', () => {
         expect((await outboxList(id)).map((e) => e.id)).toEqual(['b']);
     });
 
+    it('drops a bill with a broken id once the server has answered for it', async () => {
+        const id = store();
+        await outboxPut({ ...entry('a', id, '1'), payload: { id: 42 } });
+        await outboxPut(entry('b', id, '2'));
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(
+                async () =>
+                    new Response(
+                        JSON.stringify({
+                            results: [
+                                {
+                                    index: 0,
+                                    id: null,
+                                    status: 'invalid',
+                                    error: 'This bill has no valid id.',
+                                },
+                                { index: 1, id: 'b', status: 'synced' },
+                            ],
+                        }),
+                        { status: 200 },
+                    ),
+            ),
+        );
+
+        expect((await sendOutbox('/billing/sync', id)).sent).toBe(2);
+        expect(await outboxList(id)).toEqual([]);
+    });
+
     it('keeps everything on an expired session or a server error', async () => {
         const id = store();
         await outboxPut(entry('a', id, '1'));

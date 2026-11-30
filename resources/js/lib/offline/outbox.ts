@@ -100,7 +100,9 @@ export async function takeNumber(
 }
 
 export type SyncResult = {
-    id: string;
+    /** Place of the bill in the batch that was sent. */
+    index?: number;
+    id: string | null;
     /** error: the server could not take it this time; it stays in the queue. */
     status: 'synced' | 'duplicate' | 'held' | 'invalid' | 'error' | 'discarded';
     number?: string;
@@ -213,12 +215,17 @@ async function send(url: string, storeId: string): Promise<SyncSummary> {
             return summary;
         }
         for (const result of body.results ?? []) {
-            if (!result.id) continue;
+            // Match by place in the batch, so a bill whose payload id is broken ('invalid') still leaves.
+            const sentEntry =
+                (typeof result.index === 'number'
+                    ? batch[result.index]
+                    : undefined) ?? batch.find((b) => b.id === result.id);
+            if (!sentEntry) continue;
             if (result.status === 'error') {
                 summary.failed++;
                 continue;
             }
-            await outboxDelete(result.id);
+            await outboxDelete(sentEntry.id);
             summary.sent++;
             if (result.status === 'held') summary.held.push(result);
             if (result.status === 'discarded') summary.discarded.push(result);
