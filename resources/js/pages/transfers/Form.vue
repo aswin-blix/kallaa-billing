@@ -133,67 +133,69 @@ function save(): void {
                     />
                 </div>
                 <InputError class="px-4 pt-2" :message="errors.lines" />
-                <table class="w-full text-sm">
-                    <tbody class="divide-y">
-                        <tr v-for="(l, i) in lines" :key="l.product.id">
-                            <td class="px-4 py-2">
-                                <p class="font-semibold">
-                                    {{ l.product.name }}
-                                </p>
-                                <p class="text-xs text-muted-foreground">
-                                    {{ l.product.code }} ·
-                                    {{ t('In stock') }}
-                                    {{
-                                        formatQuantity(
-                                            l.product.stock ?? 0,
-                                            l.product.decimals,
-                                        )
-                                    }}
-                                    {{ l.product.unit }}
-                                </p>
-                                <p
-                                    v-if="lineError(i)"
-                                    class="text-xs text-destructive"
-                                >
-                                    {{ lineError(i) }}
-                                </p>
-                            </td>
-                            <td class="w-44 px-4 py-2">
-                                <div class="flex items-center gap-1.5">
-                                    <Input
-                                        v-model="l.qty"
-                                        inputmode="decimal"
-                                        class="text-right tabular-nums"
-                                        :aria-label="t('Quantity')"
-                                        data-test="transfer-qty"
-                                    />
-                                    <span
-                                        class="w-8 text-xs text-muted-foreground"
-                                        >{{ l.product.unit }}</span
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm">
+                        <tbody class="divide-y">
+                            <tr v-for="(l, i) in lines" :key="l.product.id">
+                                <td class="px-4 py-2">
+                                    <p class="font-semibold">
+                                        {{ l.product.name }}
+                                    </p>
+                                    <p class="text-xs text-muted-foreground">
+                                        {{ l.product.code }} ·
+                                        {{ t('In stock') }}
+                                        {{
+                                            formatQuantity(
+                                                l.product.stock ?? 0,
+                                                l.product.decimals,
+                                            )
+                                        }}
+                                        {{ l.product.unit }}
+                                    </p>
+                                    <p
+                                        v-if="lineError(i)"
+                                        class="text-xs text-destructive"
                                     >
-                                </div>
-                            </td>
-                            <td class="w-10 pr-2">
-                                <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    class="size-8 text-muted-foreground"
-                                    :aria-label="t('Remove')"
-                                    @click="lines.splice(i, 1)"
-                                    ><X class="size-4"
-                                /></Button>
-                            </td>
-                        </tr>
-                        <tr v-if="!lines.length">
-                            <td
-                                colspan="3"
-                                class="px-4 py-8 text-center text-muted-foreground"
-                            >
-                                {{ t('No products added yet.') }}
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
+                                        {{ lineError(i) }}
+                                    </p>
+                                </td>
+                                <td class="w-44 px-4 py-2">
+                                    <div class="flex items-center gap-1.5">
+                                        <Input
+                                            v-model="l.qty"
+                                            inputmode="decimal"
+                                            class="text-right tabular-nums"
+                                            :aria-label="t('Quantity')"
+                                            data-test="transfer-qty"
+                                        />
+                                        <span
+                                            class="w-8 text-xs text-muted-foreground"
+                                            >{{ l.product.unit }}</span
+                                        >
+                                    </div>
+                                </td>
+                                <td class="w-10 pr-2">
+                                    <Button
+                                        variant="ghost"
+                                        size="icon"
+                                        class="size-8 text-muted-foreground"
+                                        :aria-label="t('Remove')"
+                                        @click="lines.splice(i, 1)"
+                                        ><X class="size-4"
+                                    /></Button>
+                                </td>
+                            </tr>
+                            <tr v-if="!lines.length">
+                                <td
+                                    colspan="3"
+                                    class="px-4 py-8 text-center text-muted-foreground"
+                                >
+                                    {{ t('No products added yet.') }}
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
             </section>
 
             <div class="grid max-w-xl gap-1.5">

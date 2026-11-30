@@ -138,90 +138,93 @@ function lineError(side: 'inputs' | 'outputs', i: number): string | undefined {
                     </div>
                 </div>
                 <InputError class="px-4 pt-2" :message="errors[side]" />
-                <table class="w-full text-sm">
-                    <tbody class="divide-y">
-                        <tr
-                            v-for="(l, i) in side === 'inputs'
-                                ? inputs
-                                : outputs"
-                            :key="l.product.id"
-                        >
-                            <td class="px-4 py-2">
-                                <p class="font-semibold">
-                                    {{ l.product.name }}
-                                </p>
-                                <p class="text-xs text-muted-foreground">
-                                    {{ l.product.code }} ·
-                                    {{ t('In stock') }}
-                                    {{
-                                        formatQuantity(
-                                            l.product.stock ?? 0,
-                                            l.product.decimals,
-                                        )
-                                    }}
-                                    {{ l.product.unit }}
-                                </p>
-                                <p
-                                    v-if="lineError(side, i)"
-                                    class="text-xs text-destructive"
-                                >
-                                    {{ lineError(side, i) }}
-                                </p>
-                            </td>
-                            <td
-                                v-if="side === 'outputs'"
-                                class="w-28 px-2 py-2 text-right text-xs text-muted-foreground tabular-nums"
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm">
+                        <tbody class="divide-y">
+                            <tr
+                                v-for="(l, i) in side === 'inputs'
+                                    ? inputs
+                                    : outputs"
+                                :key="l.product.id"
                             >
-                                {{ t('Cost share') }}
-                                <b class="block text-sm text-foreground"
-                                    >{{ (shares[i] ?? 0).toFixed(1) }}%</b
-                                >
-                            </td>
-                            <td class="w-44 px-4 py-2">
-                                <div class="flex items-center gap-1.5">
-                                    <Input
-                                        v-model="l.qty"
-                                        inputmode="decimal"
-                                        class="text-right tabular-nums"
-                                        :aria-label="t('Quantity')"
-                                        :data-test="`${side}-qty`"
-                                    />
-                                    <span
-                                        class="w-8 text-xs text-muted-foreground"
-                                        >{{ l.product.unit }}</span
+                                <td class="px-4 py-2">
+                                    <p class="font-semibold">
+                                        {{ l.product.name }}
+                                    </p>
+                                    <p class="text-xs text-muted-foreground">
+                                        {{ l.product.code }} ·
+                                        {{ t('In stock') }}
+                                        {{
+                                            formatQuantity(
+                                                l.product.stock ?? 0,
+                                                l.product.decimals,
+                                            )
+                                        }}
+                                        {{ l.product.unit }}
+                                    </p>
+                                    <p
+                                        v-if="lineError(side, i)"
+                                        class="text-xs text-destructive"
                                     >
-                                </div>
-                            </td>
-                            <td class="w-10 pr-2">
-                                <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    class="size-8 text-muted-foreground"
-                                    :aria-label="t('Remove')"
-                                    @click="
-                                        (side === 'inputs'
-                                            ? inputs
-                                            : outputs
-                                        ).splice(i, 1)
-                                    "
-                                    ><X class="size-4"
-                                /></Button>
-                            </td>
-                        </tr>
-                        <tr
-                            v-if="
-                                !(side === 'inputs' ? inputs : outputs).length
-                            "
-                        >
-                            <td
-                                colspan="4"
-                                class="px-4 py-8 text-center text-muted-foreground"
+                                        {{ lineError(side, i) }}
+                                    </p>
+                                </td>
+                                <td
+                                    v-if="side === 'outputs'"
+                                    class="w-28 px-2 py-2 text-right text-xs text-muted-foreground tabular-nums"
+                                >
+                                    {{ t('Cost share') }}
+                                    <b class="block text-sm text-foreground"
+                                        >{{ (shares[i] ?? 0).toFixed(1) }}%</b
+                                    >
+                                </td>
+                                <td class="w-44 px-4 py-2">
+                                    <div class="flex items-center gap-1.5">
+                                        <Input
+                                            v-model="l.qty"
+                                            inputmode="decimal"
+                                            class="text-right tabular-nums"
+                                            :aria-label="t('Quantity')"
+                                            :data-test="`${side}-qty`"
+                                        />
+                                        <span
+                                            class="w-8 text-xs text-muted-foreground"
+                                            >{{ l.product.unit }}</span
+                                        >
+                                    </div>
+                                </td>
+                                <td class="w-10 pr-2">
+                                    <Button
+                                        variant="ghost"
+                                        size="icon"
+                                        class="size-8 text-muted-foreground"
+                                        :aria-label="t('Remove')"
+                                        @click="
+                                            (side === 'inputs'
+                                                ? inputs
+                                                : outputs
+                                            ).splice(i, 1)
+                                        "
+                                        ><X class="size-4"
+                                    /></Button>
+                                </td>
+                            </tr>
+                            <tr
+                                v-if="
+                                    !(side === 'inputs' ? inputs : outputs)
+                                        .length
+                                "
                             >
-                                {{ t('No products added yet.') }}
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
+                                <td
+                                    colspan="4"
+                                    class="px-4 py-8 text-center text-muted-foreground"
+                                >
+                                    {{ t('No products added yet.') }}
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
             </section>
         </template>
 
