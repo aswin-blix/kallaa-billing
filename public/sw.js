@@ -3,14 +3,17 @@
  *
  *  - /billing (the page):  network first; the last good copy is used when offline.
  *  - /build/* (JS, CSS):   cache first. File names change with every build, so a cached
- *                          file never goes stale; old builds are dropped when the worker updates.
+ *                          file never goes stale. Files of older builds are dropped once a fresh
+ *                          billing page has been saved (pruneAssets), not when the worker updates,
+ *                          so a counter that is offline during a deploy keeps a working page.
  *  - other pages offline:  a small page that points to the billing screen.
  *  - everything else (catalogue, sync, Inertia requests): straight to the network, never cached.
  *    The catalogue and waiting bills live in IndexedDB, not here.
  */
-const VERSION = 'kallaa-v3';
-const PAGES = `${VERSION}-pages`;
-const ASSETS = `${VERSION}-assets`;
+const VERSION = 'kallaa-v4';
+// Cache names don't change with VERSION: a new worker keeps the saved page and the files it needs.
+const PAGES = 'kallaa-pages';
+const ASSETS = 'kallaa-assets';
 const BILLING = '/billing';
 
 self.addEventListener('install', (event) => {
@@ -26,20 +29,67 @@ self.addEventListener('install', (event) => {
     self.skipWaiting();
 });
 
+/** Move what an older worker saved (kallaa-v3-pages / -assets) into today's caches, then drop it. */
+async function adoptOldCaches() {
+    for (const name of await caches.keys()) {
+        if (name === PAGES || name === ASSETS) continue;
+        const target = name.endsWith('-pages')
+            ? PAGES
+            : name.endsWith('-assets')
+              ? ASSETS
+              : null;
+        if (target) {
+            const from = await caches.open(name);
+            const to = await caches.open(target);
+            for (const request of await from.keys()) {
+                if (await to.match(request)) continue;
+                const response = await from.match(request);
+                if (response) await to.put(request, response);
+            }
+        }
+        await caches.delete(name);
+    }
+}
+
 self.addEventListener('activate', (event) => {
-    event.waitUntil(
-        caches
-            .keys()
-            .then((keys) =>
-                Promise.all(
-                    keys
-                        .filter((k) => !k.startsWith(VERSION))
-                        .map((k) => caches.delete(k)),
-                ),
-            )
-            .then(() => self.clients.claim()),
-    );
+    event.waitUntil(adoptOldCaches().then(() => self.clients.claim()));
 });
+
+/** Drop cached build files that the current build (public/build/manifest.json) no longer has. */
+async function pruneAssets() {
+    let manifest;
+    try {
+        const response = await fetch('/build/manifest.json', {
+            cache: 'no-store',
+        });
+        if (!response.ok) return;
+        manifest = await response.json();
+    } catch {
+        return;
+    }
+    const keep = new Set();
+    for (const chunk of Object.values(manifest)) {
+        for (const file of [
+            chunk.file,
+            ...(chunk.css || []),
+            ...(chunk.assets || []),
+        ]) {
+            if (file) keep.add(`/build/${file}`);
+        }
+    }
+    if (keep.size === 0) return;
+    const cache = await caches.open(ASSETS);
+    for (const request of await cache.keys()) {
+        const path = new URL(request.url).pathname;
+        if (
+            path.startsWith('/build/') &&
+            !path.endsWith('.json') &&
+            !keep.has(path)
+        ) {
+            await cache.delete(request);
+        }
+    }
+}
 
 /** Save the billing page, unless the server sent the login page instead (logged out). */
 async function rememberBilling(response) {
@@ -51,6 +101,8 @@ async function rememberBilling(response) {
         return;
     const cache = await caches.open(PAGES);
     await cache.put(BILLING, response);
+    // The saved page is now the current build's, so older build files are no longer needed.
+    await pruneAssets();
 }
 
 const offlinePage = () =>
