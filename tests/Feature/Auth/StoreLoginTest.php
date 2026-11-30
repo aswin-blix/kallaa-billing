@@ -119,6 +119,49 @@ class StoreLoginTest extends TestCase
         $this->assertGuest();
     }
 
+    public function test_a_passcode_login_can_only_bill_whatever_the_role(): void
+    {
+        $store = $this->storeWithLicence();
+        $other = $this->storeWithLicence(['account_id' => $store->account_id]);
+        $manager = $this->staffMember($store, User::ROLE_MANAGER, ['passcode' => 'M4N4', 'username' => 'mani']);
+        $this->asSystem(fn () => $manager->stores()->attach($other->id, ['account_id' => $store->account_id]));
+        $this->counter($store, key: $key = '0190f3a2-0000-7000-8000-000000000011');
+
+        $this->withCookie(EnsureDeviceKey::COOKIE, $key)->post(route('login.passcode'), ['passcode' => 'M4N4']);
+        $this->assertAuthenticatedAs($manager);
+
+        $this->get(route('dashboard'))->assertOk()->assertInertia(fn ($page) => $page
+            ->where('auth.permissions', ['billing.use'])
+            ->has('tenant.stores', 1));
+        $this->get(route('staff.index'))->assertForbidden();
+        $this->get(route('reports.index'))->assertForbidden();
+
+        // The same person with their full login keeps their manager rights.
+        $this->post(route('logout'));
+        $this->post(route('login.staff'), ['store_code' => $store->login_code, 'username' => 'mani', 'password' => 'password'])->assertSessionHasNoErrors();
+        $this->get(route('staff.index'))->assertOk();
+        $this->get(route('dashboard'))->assertInertia(fn ($page) => $page->has('tenant.stores', 2));
+    }
+
+    public function test_wrong_passcodes_across_counters_lock_the_whole_store(): void
+    {
+        $store = $this->storeWithLicence(maxDevices: 10);
+        $this->staffMember($store, User::ROLE_CASHIER, ['passcode' => 'K7P4']);
+
+        foreach (range(1, 5) as $n) {
+            $this->counter($store, key: $key = sprintf('0190f3a2-0000-7000-8000-0000000001%02d', $n), code: chr(64 + $n));
+            foreach (range(1, 4) as $ignored) {
+                $this->withCookie(EnsureDeviceKey::COOKIE, $key)->post(route('login.passcode'), ['passcode' => 'XXXX']);
+            }
+        }
+
+        $this->counter($store, key: $fresh = '0190f3a2-0000-7000-8000-000000000199', code: 'F');
+        $this->withCookie(EnsureDeviceKey::COOKIE, $fresh)
+            ->post(route('login.passcode'), ['passcode' => 'K7P4'])
+            ->assertSessionHasErrors(['passcode' => __('Too many tries. Wait :minutes minutes and try again.', ['minutes' => 5])]);
+        $this->assertGuest();
+    }
+
     public function test_expired_licence_blocks_counter_login(): void
     {
         $store = $this->storeWithLicence(daysLeft: -1);

@@ -93,18 +93,40 @@ class User extends Authenticatable implements PasskeyUser
     }
 
     /** Abilities come from config/permissions.php by role. Platform admins have none inside shops. */
+    /**
+     * Set for this request when the user came in with a 4-character passcode on a counter: whatever their
+     * role, that session can only do what a cashier can (and only in the counter's store). Manager and
+     * owner work needs their full login.
+     */
+    private bool $counterOnly = false;
+
+    public function limitToCounter(): void
+    {
+        $this->counterOnly = true;
+    }
+
+    public function isCounterSession(): bool
+    {
+        return $this->counterOnly;
+    }
+
     public function hasPermission(string $ability): bool
     {
-        if ($this->is_platform_admin || ! $this->is_active) {
-            return false;
-        }
-
-        return in_array($ability, config("permissions.{$this->role}", []), true);
+        return in_array($ability, $this->permissions(), true);
     }
 
     /** @return list<string> */
     public function permissions(): array
     {
-        return $this->is_platform_admin ? [] : array_values(config("permissions.{$this->role}", []));
+        if ($this->is_platform_admin || ! $this->is_active) {
+            return [];
+        }
+
+        /** @var list<string> $abilities */
+        $abilities = config("permissions.{$this->role}", []);
+
+        return $this->counterOnly
+            ? array_values(array_intersect($abilities, config('permissions.'.self::ROLE_CASHIER, [])))
+            : $abilities;
     }
 }

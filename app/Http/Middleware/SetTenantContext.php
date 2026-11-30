@@ -54,8 +54,16 @@ class SetTenantContext
             return redirect()->route('login')->withErrors(['email' => __('This account is paused. Please contact Kallaa support.')]);
         }
 
+        if ($user && $request->session()->has(self::SESSION_COUNTER)) {
+            $user->limitToCounter();
+        }
+
         if ($user && $user->account_id) {
             $storeIds = $this->storeIdsFor($user);
+            if ($user->isCounterSession()) {
+                // counterStillApproved() has pinned the current store to the counter's store.
+                $storeIds = array_values(array_intersect($storeIds, [$request->session()->get(self::SESSION_STORE)]));
+            }
             $current = $request->session()->get(self::SESSION_STORE);
 
             if (! in_array($current, $storeIds, true)) {

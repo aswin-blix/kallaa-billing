@@ -27,6 +27,9 @@ class StoreLogin
 
     public const LOCKOUT_SECONDS = 300;
 
+    /** Wrong passcodes allowed across all counters of one store per lockout window. */
+    public const MAX_STORE_PASSCODE_ATTEMPTS = 20;
+
     public function __construct(private readonly TenantContext $context) {}
 
     public function staff(Request $request, string $storeCode, string $username, string $password): User
@@ -64,7 +67,9 @@ class StoreLogin
     public function passcode(Request $request, Device $device, string $passcode): User
     {
         $throttleKey = 'passcode-login:'.$device->id;
+        $storeKey = 'passcode-login-store:'.$device->store_id;
         $this->ensureNotLocked($throttleKey, 'passcode');
+        $this->ensureNotLocked($storeKey, 'passcode', self::MAX_STORE_PASSCODE_ATTEMPTS);
 
         $passcode = strtoupper(trim($passcode));
 
@@ -75,6 +80,7 @@ class StoreLogin
 
         if (! $user) {
             RateLimiter::hit($throttleKey, self::LOCKOUT_SECONDS);
+            RateLimiter::hit($storeKey, self::LOCKOUT_SECONDS);
             $left = RateLimiter::remaining($throttleKey, self::MAX_ATTEMPTS);
 
             throw ValidationException::withMessages(['passcode' => $left > 0
@@ -127,9 +133,9 @@ class StoreLogin
         }
     }
 
-    private function ensureNotLocked(string $key, string $field): void
+    private function ensureNotLocked(string $key, string $field, int $max = self::MAX_ATTEMPTS): void
     {
-        if (RateLimiter::tooManyAttempts($key, self::MAX_ATTEMPTS)) {
+        if (RateLimiter::tooManyAttempts($key, $max)) {
             throw ValidationException::withMessages([$field => __('Too many tries. Wait :minutes minutes and try again.', [
                 'minutes' => max(1, (int) ceil(RateLimiter::availableIn($key) / 60)),
             ])]);
