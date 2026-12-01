@@ -2,6 +2,37 @@
 
 > Update this file when you add a new subsystem, change a convention, or find a gotcha the next agent should know.
 
+![Kallaa Billing system architecture: people, browser, Laravel app, PostgreSQL](diagrams/kallaa-architecture.svg)
+
+Every runtime part and who calls whom, traced from the code at commit `ddde8dd`. The green path is one bill: cashier → web app → request gate → billing → stock ledger and numbering → PostgreSQL. The app connects as `kallaa_app`, which doesn't own the tables, so row-level security decides what every query can see. Not drawn: hosting (nothing is deployed), sessions / cache / jobs tables (same PostgreSQL by default), Redis (installed, no code calls it), mail, tests and CI. Source and rebuild steps: [System diagram](#system-diagram).
+
+## System diagram
+
+- Source: `docs/diagrams/kallaa-architecture.json` ([Archify](https://github.com/tt-a1i/archify) architecture JSON). Picture: `docs/diagrams/kallaa-architecture.svg` (follows the reader's light / dark theme). Both are in git; the interactive HTML and Archify's build receipts in the same folder are ignored.
+- Every box lists the files and line ranges it was drawn from (`sources`), checked against the commit in `meta.repository.revision`. Never draw something the code doesn't show.
+- **Update it in the same commit** as any change to a service, store, boundary or call path. The pin can only name a commit that already exists, so when cited lines have moved: commit the code and the redrawn diagram together, then set `revision` to that new commit, fix the line ranges, rebuild and commit again.
+- Archify needs the repo to have an `origin`. This repo has no remote yet, so the JSON names a placeholder (`git@example.invalid:kallaa/kallaa-billing.git`) and the build checks sources against a throwaway clone that is given that origin. When a real remote exists, put its URL in `meta.repository.url` and use `--repo-root .` instead of the clone.
+- The interactive page also has four cards (core idea, the bill journey, who may write what, what is not drawn); they are in the JSON under `cards`, not in the SVG.
+
+Rebuild (from the repo root; needs Node, Chrome and the Archify skill, here in `~/.claude/skills/archify`):
+
+```bash
+ARCHIFY=~/.claude/skills/archify/bin
+SNAP="$(mktemp -d)/kallaa-billing"
+git clone -q . "$SNAP" && git -C "$SNAP" remote set-url origin git@example.invalid:kallaa/kallaa-billing.git
+
+# Validates the JSON, checks every cited line range at the pinned commit, builds the HTML, runs the browser checks.
+node $ARCHIFY/archify.mjs finalize architecture docs/diagrams/kallaa-architecture.json \
+  docs/diagrams/kallaa-architecture.html --repo-root "$SNAP" --quality showcase --json
+
+# Look at the result before committing (screenshots land in the ignored folder), then export the picture.
+node $ARCHIFY/archify.mjs visual-check docs/diagrams/kallaa-architecture.html --summary --require-provenance --out-dir docs/diagrams/visual-check
+node $ARCHIFY/export-svg.mjs docs/diagrams/kallaa-architecture.html docs/diagrams/kallaa-architecture.svg auto
+open docs/diagrams/kallaa-architecture.html
+```
+
+If `finalize` has already run once on the same HTML, add `--out-dir docs/diagrams/review-2` (then `review-3`, …) so the new browser receipts don't clash with the old ones. Boxes are placed by hand (`pos` / `size`): keep each service level with its arrow into the request gate and PostgreSQL so the lines stay straight.
+
 ## Tenancy model
 
 ```

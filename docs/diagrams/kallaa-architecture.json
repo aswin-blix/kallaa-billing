@@ -1,0 +1,798 @@
+{
+    "schema_version": 1,
+    "diagram_type": "architecture",
+    "meta": {
+        "title": "Kallaa Billing: system architecture",
+        "output": "docs/diagrams/kallaa-architecture.html",
+        "quality_profile": "showcase",
+        "locale": "en",
+        "repository": {
+            "url": "git@example.invalid:kallaa/kallaa-billing.git",
+            "revision": "ddde8ddb2073df4526a3fa1359f9447a5dbeac4d",
+            "link_mode": "local-only"
+        }
+    },
+    "components": [
+        {
+            "id": "customer",
+            "type": "external",
+            "icon": "person",
+            "label": "Customer",
+            "sublabel": "bill link, no login",
+            "sources": [
+                {
+                    "path": "routes/web.php",
+                    "line": 39,
+                    "end_line": 43,
+                    "label": "signed public route"
+                }
+            ],
+            "pos": [823, 40],
+            "size": [160, 56]
+        },
+        {
+            "id": "migrate",
+            "type": "backend",
+            "label": "Migrations",
+            "sublabel": "as kallaa_owner",
+            "sources": [
+                {
+                    "path": "config/database.php",
+                    "line": 102,
+                    "end_line": 116,
+                    "label": "pgsql_owner connection"
+                },
+                {
+                    "path": "scripts/db-setup-local.sh",
+                    "line": 32,
+                    "end_line": 63,
+                    "label": "two roles + grants"
+                },
+                {
+                    "path": "database/migrations/2026_11_30_000300_lock_down_money_documents.php",
+                    "line": 21,
+                    "end_line": 34,
+                    "label": "no DELETE on money tables"
+                }
+            ],
+            "pos": [1121, 40],
+            "size": [120, 56]
+        },
+        {
+            "id": "cashier",
+            "type": "external",
+            "icon": "person",
+            "label": "Cashier",
+            "sublabel": "counter passcode",
+            "sources": [
+                {
+                    "path": "app/Support/Auth/StoreLogin.php",
+                    "line": 73,
+                    "end_line": 103,
+                    "label": "passcode login"
+                },
+                {
+                    "path": "config/permissions.php",
+                    "line": 39,
+                    "end_line": 41,
+                    "label": "cashier abilities"
+                }
+            ],
+            "pos": [40, 110],
+            "size": [120, 56]
+        },
+        {
+            "id": "staff",
+            "type": "external",
+            "icon": "person",
+            "label": "Owner / manager",
+            "sublabel": "password login",
+            "sources": [
+                {
+                    "path": "app/Providers/FortifyServiceProvider.php",
+                    "line": 52,
+                    "end_line": 67,
+                    "label": "owner login"
+                },
+                {
+                    "path": "app/Support/Auth/StoreLogin.php",
+                    "line": 38,
+                    "end_line": 71,
+                    "label": "staff login"
+                },
+                {
+                    "path": "config/permissions.php",
+                    "line": 11,
+                    "end_line": 37,
+                    "label": "owner and manager abilities"
+                }
+            ],
+            "pos": [170, 110],
+            "size": [120, 56]
+        },
+        {
+            "id": "admin",
+            "type": "external",
+            "icon": "person",
+            "label": "Platform admin",
+            "sublabel": "Kallaa support",
+            "sources": [
+                {
+                    "path": "routes/web.php",
+                    "line": 60,
+                    "end_line": 76,
+                    "label": "admin routes"
+                },
+                {
+                    "path": "app/Http/Middleware/EnsurePlatformAdmin.php",
+                    "line": 15,
+                    "end_line": 25
+                }
+            ],
+            "pos": [300, 110],
+            "size": [120, 56]
+        },
+        {
+            "id": "webapp",
+            "type": "frontend",
+            "label": "Web app",
+            "sublabel": "Vue 3 + Inertia pages; billing screen Pos.vue",
+            "sources": [
+                {
+                    "path": "resources/js/app.ts",
+                    "line": 11,
+                    "end_line": 44,
+                    "label": "app entry"
+                },
+                {
+                    "path": "resources/js/pages/billing/Pos.vue",
+                    "line": 611,
+                    "end_line": 668,
+                    "label": "Pay: online or queue"
+                },
+                {
+                    "path": "resources/views/app.blade.php",
+                    "line": 41,
+                    "end_line": 47,
+                    "label": "page shell"
+                }
+            ],
+            "pos": [40, 250],
+            "size": [380, 56]
+        },
+        {
+            "id": "sw",
+            "type": "frontend",
+            "label": "Service worker",
+            "sublabel": "public/sw.js",
+            "sources": [
+                {
+                    "path": "public/sw.js",
+                    "line": 118,
+                    "end_line": 166,
+                    "label": "fetch rules"
+                },
+                {
+                    "path": "resources/js/lib/offline/serviceWorker.ts",
+                    "line": 7,
+                    "end_line": 34,
+                    "label": "register + keep-billing"
+                }
+            ],
+            "pos": [40, 370],
+            "size": [140, 56]
+        },
+        {
+            "id": "idb",
+            "type": "database",
+            "label": "IndexedDB",
+            "sublabel": "catalogue, outbox",
+            "sources": [
+                {
+                    "path": "resources/js/lib/offline/db.ts",
+                    "line": 1,
+                    "end_line": 32,
+                    "label": "kv + outbox stores"
+                },
+                {
+                    "path": "resources/js/lib/offline/outbox.ts",
+                    "line": 173,
+                    "end_line": 238,
+                    "label": "send batches of 25"
+                },
+                {
+                    "path": "resources/js/lib/offline/catalogue.ts",
+                    "line": 82,
+                    "end_line": 98,
+                    "label": "download catalogue"
+                }
+            ],
+            "pos": [280, 370],
+            "size": [140, 56]
+        },
+        {
+            "id": "caches",
+            "type": "database",
+            "label": "Cache Storage",
+            "sublabel": "pages + assets",
+            "sources": [
+                {
+                    "path": "public/sw.js",
+                    "line": 13,
+                    "end_line": 17,
+                    "label": "cache names"
+                },
+                {
+                    "path": "public/sw.js",
+                    "line": 95,
+                    "end_line": 106,
+                    "label": "save billing page"
+                }
+            ],
+            "pos": [40, 470],
+            "size": [140, 56]
+        },
+        {
+            "id": "whatsapp",
+            "type": "external",
+            "label": "WhatsApp",
+            "sublabel": "wa.me: bill text + link",
+            "sources": [
+                {
+                    "path": "resources/js/lib/sale.ts",
+                    "line": 161,
+                    "end_line": 167,
+                    "label": "whatsappLink()"
+                },
+                {
+                    "path": "resources/js/pages/sales/Show.vue",
+                    "line": 205,
+                    "end_line": 205
+                }
+            ],
+            "pos": [155, 600],
+            "size": [150, 56]
+        },
+        {
+            "id": "gate",
+            "type": "security",
+            "label": "Request gate",
+            "sublabel": "web middleware",
+            "sources": [
+                {
+                    "path": "bootstrap/app.php",
+                    "line": 24,
+                    "end_line": 48,
+                    "label": "middleware order"
+                },
+                {
+                    "path": "app/Http/Middleware/SetTenantContext.php",
+                    "line": 32,
+                    "end_line": 83,
+                    "label": "who may see what"
+                },
+                {
+                    "path": "app/Http/Middleware/EnsureLicenceActive.php",
+                    "line": 20,
+                    "end_line": 32,
+                    "label": "licence check"
+                }
+            ],
+            "pos": [552, 250],
+            "size": [120, 628]
+        },
+        {
+            "id": "publicbill",
+            "type": "backend",
+            "label": "Public bill page",
+            "sublabel": "GET /b/{sale}, signed",
+            "sources": [
+                {
+                    "path": "app/Http/Controllers/SaleController.php",
+                    "line": 136,
+                    "end_line": 147,
+                    "label": "find as system, render as store"
+                },
+                {
+                    "path": "app/Models/Sale.php",
+                    "line": 171,
+                    "end_line": 175,
+                    "label": "temporary signed URL"
+                },
+                {
+                    "path": "routes/web.php",
+                    "line": 39,
+                    "end_line": 43
+                }
+            ],
+            "pos": [823, 160],
+            "size": [160, 56]
+        },
+        {
+            "id": "auth",
+            "type": "security",
+            "label": "Logins",
+            "sublabel": "owner, staff, passcode",
+            "sources": [
+                {
+                    "path": "app/Providers/FortifyServiceProvider.php",
+                    "line": 52,
+                    "end_line": 67,
+                    "label": "owner: email or mobile"
+                },
+                {
+                    "path": "app/Http/Controllers/Auth/StoreLoginController.php",
+                    "line": 23,
+                    "end_line": 58,
+                    "label": "staff + passcode"
+                },
+                {
+                    "path": "app/Support/Auth/StoreLogin.php",
+                    "line": 129,
+                    "end_line": 141,
+                    "label": "session: store + counter"
+                }
+            ],
+            "pos": [823, 250],
+            "size": [160, 56]
+        },
+        {
+            "id": "tenant",
+            "type": "security",
+            "label": "TenantContext",
+            "sublabel": "account, stores, bypass",
+            "sources": [
+                {
+                    "path": "app/Support/Tenancy/TenantContext.php",
+                    "line": 148,
+                    "end_line": 166,
+                    "label": "set_config on the connection"
+                },
+                {
+                    "path": "app/Support/Tenancy/TenantContext.php",
+                    "line": 75,
+                    "end_line": 86,
+                    "label": "runAsSystem"
+                },
+                {
+                    "path": "app/Providers/AppServiceProvider.php",
+                    "line": 55,
+                    "end_line": 69,
+                    "label": "reconnect + job reset"
+                }
+            ],
+            "pos": [823, 336],
+            "size": [160, 56]
+        },
+        {
+            "id": "adminsvc",
+            "type": "backend",
+            "label": "Admin panel",
+            "sublabel": "accounts, licences, audit",
+            "sources": [
+                {
+                    "path": "app/Support/Admin/AccountProvisioner.php",
+                    "line": 29,
+                    "end_line": 55,
+                    "label": "create account"
+                },
+                {
+                    "path": "app/Support/Admin/LicenceManager.php",
+                    "line": 19,
+                    "end_line": 33,
+                    "label": "renew licence"
+                },
+                {
+                    "path": "app/Support/Admin/Audit.php",
+                    "line": 9,
+                    "end_line": 22,
+                    "label": "audit log writer"
+                }
+            ],
+            "pos": [823, 422],
+            "size": [160, 56]
+        },
+        {
+            "id": "reports",
+            "type": "backend",
+            "label": "Dashboard + reports",
+            "sublabel": "13 reports, Excel, print",
+            "sources": [
+                {
+                    "path": "app/Http/Controllers/ReportController.php",
+                    "line": 66,
+                    "end_line": 109,
+                    "label": "Excel + print"
+                },
+                {
+                    "path": "app/Support/Reports/ReportRegistry.php",
+                    "line": 21,
+                    "end_line": 38,
+                    "label": "report list"
+                },
+                {
+                    "path": "app/Http/Controllers/DashboardController.php",
+                    "line": 22,
+                    "end_line": 53,
+                    "label": "dashboard figures"
+                }
+            ],
+            "pos": [823, 536],
+            "size": [160, 56]
+        },
+        {
+            "id": "billing",
+            "type": "backend",
+            "label": "Billing + sync",
+            "sublabel": "SaleService, sync review",
+            "sources": [
+                {
+                    "path": "app/Http/Controllers/BillingController.php",
+                    "line": 159,
+                    "end_line": 185,
+                    "label": "POST /billing"
+                },
+                {
+                    "path": "app/Http/Controllers/OfflineBillingController.php",
+                    "line": 177,
+                    "end_line": 223,
+                    "label": "sync: save or hold"
+                },
+                {
+                    "path": "app/Support/Sales/SaleService.php",
+                    "line": 284,
+                    "end_line": 345,
+                    "label": "stock out, payments, dues"
+                }
+            ],
+            "pos": [823, 622],
+            "size": [160, 56]
+        },
+        {
+            "id": "ledger",
+            "type": "backend",
+            "label": "Ledger + numbering",
+            "sublabel": "StockLedger, DocumentNumber",
+            "sources": [
+                {
+                    "path": "app/Support/Stock/StockLedger.php",
+                    "line": 80,
+                    "end_line": 126,
+                    "label": "move(): lock row, avg cost"
+                },
+                {
+                    "path": "app/Support/Stock/StockLedger.php",
+                    "line": 35,
+                    "end_line": 61,
+                    "label": "lock() in id order"
+                },
+                {
+                    "path": "app/Support/Numbering/DocumentNumber.php",
+                    "line": 44,
+                    "end_line": 69,
+                    "label": "atomic next number"
+                }
+            ],
+            "pos": [823, 722],
+            "size": [160, 56]
+        },
+        {
+            "id": "backoffice",
+            "type": "backend",
+            "label": "Back office",
+            "sublabel": "stock, purchases, cash",
+            "sources": [
+                {
+                    "path": "app/Support/Purchases/PurchaseService.php",
+                    "line": 109,
+                    "end_line": 134,
+                    "label": "post a purchase"
+                },
+                {
+                    "path": "app/Support/Stock/StockTransferService.php",
+                    "line": 38,
+                    "end_line": 68,
+                    "label": "send a transfer"
+                },
+                {
+                    "path": "routes/web.php",
+                    "line": 86,
+                    "end_line": 126,
+                    "label": "staff, counters, masters routes"
+                }
+            ],
+            "pos": [823, 822],
+            "size": [160, 56]
+        },
+        {
+            "id": "disk",
+            "type": "database",
+            "label": "Public disk",
+            "sublabel": "storage/app/public",
+            "sources": [
+                {
+                    "path": "config/filesystems.php",
+                    "line": 41,
+                    "end_line": 48,
+                    "label": "public disk"
+                },
+                {
+                    "path": "app/Http/Controllers/ProductController.php",
+                    "line": 290,
+                    "end_line": 312,
+                    "label": "save / delete image"
+                }
+            ],
+            "pos": [823, 958],
+            "size": [160, 56]
+        },
+        {
+            "id": "pg",
+            "type": "database",
+            "label": "PostgreSQL 17",
+            "sublabel": "RLS on tenant tables",
+            "sources": [
+                {
+                    "path": "app/Support/Tenancy/Rls.php",
+                    "line": 64,
+                    "end_line": 72,
+                    "label": "ENABLE + FORCE RLS"
+                },
+                {
+                    "path": "database/migrations/2026_11_29_000100_create_tenancy_functions.php",
+                    "line": 15,
+                    "end_line": 33,
+                    "label": "fail-closed SQL helpers"
+                },
+                {
+                    "path": "config/database.php",
+                    "line": 87,
+                    "end_line": 116,
+                    "label": "app + owner connections"
+                }
+            ],
+            "pos": [1121, 160],
+            "size": [120, 808]
+        }
+    ],
+    "boundaries": [
+        {
+            "kind": "region",
+            "label": "Browser on a counter or office device",
+            "wraps": ["webapp", "sw", "caches", "idb"]
+        },
+        {
+            "kind": "region",
+            "label": "Laravel 13 app (PHP 8.4)",
+            "wraps": [
+                "gate",
+                "auth",
+                "tenant",
+                "billing",
+                "backoffice",
+                "ledger",
+                "reports",
+                "adminsvc",
+                "publicbill"
+            ]
+        }
+    ],
+    "connections": [
+        {
+            "id": "cashier-uses-app",
+            "from": "cashier",
+            "to": "webapp",
+            "label": "passcode, bills",
+            "variant": "emphasis"
+        },
+        {
+            "id": "staff-uses-app",
+            "from": "staff",
+            "to": "webapp",
+            "label": "back office"
+        },
+        {
+            "id": "admin-uses-app",
+            "from": "admin",
+            "to": "webapp",
+            "label": "/admin pages"
+        },
+        {
+            "id": "app-to-gate",
+            "from": "webapp",
+            "to": "gate",
+            "label": "pages, JSON, sync",
+            "variant": "emphasis"
+        },
+        {
+            "id": "app-registers-sw",
+            "from": "webapp",
+            "to": "sw",
+            "label": "register, keep-billing"
+        },
+        {
+            "id": "sw-saves-page",
+            "from": "sw",
+            "to": "caches",
+            "label": "page + build files"
+        },
+        {
+            "id": "app-uses-idb",
+            "from": "webapp",
+            "to": "idb",
+            "label": "offline bills queue",
+            "variant": "dashed"
+        },
+        {
+            "id": "app-opens-whatsapp",
+            "from": "webapp",
+            "to": "whatsapp",
+            "label": "share link"
+        },
+        {
+            "id": "customer-opens-bill",
+            "from": "customer",
+            "to": "publicbill",
+            "label": "signed URL, no login"
+        },
+        {
+            "id": "gate-to-auth",
+            "from": "gate",
+            "to": "auth",
+            "label": "login routes",
+            "variant": "security"
+        },
+        {
+            "id": "gate-sets-tenant",
+            "from": "gate",
+            "to": "tenant",
+            "label": "account + stores",
+            "variant": "security"
+        },
+        {
+            "id": "gate-to-billing",
+            "from": "gate",
+            "to": "billing",
+            "label": "billing.use",
+            "variant": "emphasis"
+        },
+        {
+            "id": "gate-to-backoffice",
+            "from": "gate",
+            "to": "backoffice",
+            "label": "stock, cash, masters"
+        },
+        {
+            "id": "gate-to-reports",
+            "from": "gate",
+            "to": "reports",
+            "label": "reports.view"
+        },
+        {
+            "id": "gate-to-admin",
+            "from": "gate",
+            "to": "adminsvc",
+            "label": "platform.admin",
+            "variant": "security"
+        },
+        {
+            "id": "billing-to-ledger",
+            "from": "billing",
+            "to": "ledger",
+            "label": "stock out, bill number",
+            "variant": "emphasis"
+        },
+        {
+            "id": "backoffice-to-ledger",
+            "from": "backoffice",
+            "to": "ledger",
+            "label": "stock moves, numbers"
+        },
+        {
+            "id": "tenant-to-pg",
+            "from": "tenant",
+            "to": "pg",
+            "label": "set_config app.*",
+            "variant": "security"
+        },
+        {
+            "id": "auth-to-pg",
+            "from": "auth",
+            "to": "pg",
+            "label": "users, devices"
+        },
+        {
+            "id": "billing-to-pg",
+            "from": "billing",
+            "to": "pg",
+            "label": "sales, payments",
+            "variant": "emphasis"
+        },
+        {
+            "id": "ledger-to-pg",
+            "from": "ledger",
+            "to": "pg",
+            "label": "stock, sequences"
+        },
+        {
+            "id": "backoffice-to-pg",
+            "from": "backoffice",
+            "to": "pg",
+            "label": "purchases, masters"
+        },
+        {
+            "id": "reports-to-pg",
+            "from": "reports",
+            "to": "pg",
+            "label": "read-only SQL"
+        },
+        {
+            "id": "admin-to-pg",
+            "from": "adminsvc",
+            "to": "pg",
+            "label": "accounts, licences"
+        },
+        {
+            "id": "publicbill-to-pg",
+            "from": "publicbill",
+            "to": "pg",
+            "label": "one bill, as store"
+        },
+        {
+            "id": "backoffice-to-disk",
+            "from": "backoffice",
+            "to": "disk",
+            "label": "product images"
+        },
+        {
+            "id": "migrate-to-pg",
+            "from": "migrate",
+            "to": "pg",
+            "label": "DDL, RLS, grants",
+            "variant": "dashed"
+        }
+    ],
+    "cards": [
+        {
+            "dot": "rose",
+            "title": "The one core idea",
+            "items": [
+                "PostgreSQL keeps shops apart, not the PHP code. The app connects as kallaa_app, which does not own the tables, and every tenant table has row-level security forced.",
+                "TenantContext writes the account and allowed stores into the database session on each request. Nothing set means no rows.",
+                "Model scopes (BelongsToAccount / BelongsToStore) filter first; RLS is the backstop if one is skipped."
+            ]
+        },
+        {
+            "dot": "emerald",
+            "title": "Main journey: a bill",
+            "items": [
+                "Cashier logs in with a passcode on a browser a manager approved as a counter.",
+                "Pay posts the bill with an id made in the browser, so a repeat submit returns the same bill.",
+                "SaleService, in one transaction: takes the next number of the counter's series, moves stock out through StockLedger, saves payments and the customer's due.",
+                "Offline or unreachable: the bill is numbered and printed in the browser, kept in IndexedDB and sent to billing/sync in batches of 25. The server saves it or holds it for a manager."
+            ]
+        },
+        {
+            "dot": "amber",
+            "title": "Who may write what",
+            "items": [
+                "Stock (product_stocks, stock_movements): only StockLedger::move(), inside a transaction.",
+                "Document numbers: only DocumentNumber (one atomic upsert per store, series and year).",
+                "Schema, policies and grants: only kallaa_owner, through migrations.",
+                "kallaa_app cannot DELETE sales, receipts, stock movements, expenses or price history.",
+                "Transfers: only the sending store may insert. Audit log: only the admin area, append-only."
+            ]
+        },
+        {
+            "dot": "slate",
+            "title": "Deliberately not drawn",
+            "items": [
+                "Hosting: nothing is deployed and the repo has no deploy config.",
+                "Sessions, cache (login lockouts, import previews) and the jobs table: same PostgreSQL by default. No job is dispatched; Redis is installed but no code calls it.",
+                "Mail (log mailer; password reset only), 2FA and passkey settings pages.",
+                "localStorage (bill in progress, held bills), UPI apps (QR is made on the server, no call out).",
+                "Tests, CI workflow, Vite build and dev server."
+            ]
+        }
+    ]
+}

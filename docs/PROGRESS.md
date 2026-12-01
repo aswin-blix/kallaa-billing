@@ -3,7 +3,7 @@
 > Update this file at the end of every working session and whenever a phase changes status.
 > Keep it short and current: it is the first thing the next agent reads after [README.md](README.md).
 
-_Last updated: 2026-11-30 (every audit finding fixed: H1–H7, M1–M19, L1–L21, docs, test gaps)_
+_Last updated: 2026-12-01 (system architecture diagram added; app unchanged since the audit fixes of 2026-11-30)_
 
 ## Where we are
 
@@ -11,6 +11,7 @@ _Last updated: 2026-11-30 (every audit finding fixed: H1–H7, M1–M19, L1–L2
 - Phase 4 was clicked through too (purchases list, post draft with payment, record payment, cancel, stock balance, movements, opening stock).
 - Local server: `php artisan serve` on http://127.0.0.1:8000 (see [local-dev.md](local-dev.md)). This browser profile is registered as counter A of SK Supermarket.
 - Git repo on `main` (first commits 2026-11-29, no remote). Commit regularly. Nothing deployed.
+- A one-page system diagram is at the top of [ARCHITECTURE.md](ARCHITECTURE.md); it must be updated with any change to a service, store, boundary or call path.
 
 ## Last check results (after the last audit fix, 63d320e)
 

@@ -12,6 +12,7 @@ Read [docs/README.md](docs/README.md) first, then [docs/PROGRESS.md](docs/PROGRE
 - Every new tenant table needs RLS (`App\Support\Tenancy\Rls`) and an isolation test. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 - Before saying work is done, run: `php artisan test`, `vendor/bin/phpstan analyse --memory-limit=1G`, `vendor/bin/pint --test`, `npm run types:check && npm run check`, `npm test`, `npm run build`.
 - Don't put real credentials in code, docs or chat.
+- Any change to a service, store, boundary or call path updates the system diagram (`docs/diagrams/kallaa-architecture.json` and the exported `.svg`) in the same commit. Rebuild steps: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#system-diagram).
 
 ## Keep the docs updated (required)
 

@@ -42,3 +42,12 @@ yarn-error.log
 /opencode.json
 /opencode.jsonc
 /.playwright-mcp
+
+# Archify diagrams: only the source JSON and the exported SVG are tracked (see docs/ARCHITECTURE.md).
+/docs/diagrams/*
+!/docs/diagrams/*.json
+!/docs/diagrams/*.svg
+/docs/diagrams/*.delivery*.json
+/docs/diagrams/*.finalize*.json
+/docs/diagrams/*.browser-check*.json
+/docs/diagrams/*.visual-check*.json

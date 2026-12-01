@@ -3,6 +3,15 @@
 > Append-only, newest entry at the top. One entry per working session or phase step: what was done, checks run, problems hit and how they were fixed, what is left.
 > Format: `## YYYY-MM-DD — short title`.
 
+## 2026-12-01 — System architecture diagram
+
+- Drew a one-page system diagram with Archify from the code at `ddde8dd`: 21 boxes (people, browser, Laravel app, PostgreSQL, public disk), 27 labelled arrows, two boundaries. Every box cites files and line ranges; Archify verified all 55 against that commit.
+- Source `docs/diagrams/kallaa-architecture.json` and exported `kallaa-architecture.svg` are in git; the interactive HTML and build receipts are ignored. Shown at the top of ARCHITECTURE.md and in docs/README.md. Rebuild steps are in ARCHITECTURE.md → System diagram.
+- New rule in AGENTS.md: the diagram changes in the same commit as any service, store, boundary or call path.
+- Problem: Archify refuses a repo with no `origin`. The JSON names a placeholder origin and the build checks sources against a throwaway clone. Replace it when the repo gets a real remote.
+- Also ran Archify's code analysis once, outside the repo: it reads only the 54 TypeScript files (no PHP, no Vue). No cycles; three complexity notes (`receiptHtml` 31, `send` 19, `spread` 18). Nothing changed for it.
+- Checks: docs only, so only `npm run check` was run (pass). No app code changed.
+
 ## 2026-11-30 — Audit L1–L21, docs and test gaps fixed
 
 - Continued down the audit list after M19. One commit per finding (d68286e..e01207e), then docs (641f80d) and gap tests (63d320e). Each fix has a test that fails on the old code, or a browser check where layout was the issue.
