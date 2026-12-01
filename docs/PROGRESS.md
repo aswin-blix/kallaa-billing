@@ -123,7 +123,7 @@ _Last updated: 2026-12-01 (system architecture diagram added; app unchanged sinc
 ### Handoff notes (2026-12-01)
 
 - Later the same day: all six checks were run again (218 PHP, 260 Vitest, phpstan, pint, types + check, build: all pass) and every Phase 4–9 page was opened over HTTP as manager, owner and platform admin (40 pages, plus all 13 reports as screen / print / Excel for one store and for all stores): no errors. This does not replace the owner's own click-through; no forms were submitted.
-- Owner said "not yet" to Phase 10.
+- Owner said "not yet" to Phase 10. When it does start, the owner wants a comparison of GSP providers (price, sandbox access, API) and a recommendation before any code is written.
 - This session only added the system diagram (commit `2982001`); no app code changed, so the check results above still stand. Work continues in a new chat from "Next up". Working tree clean, nothing pushed.
 - Open: the diagram's JSON names a placeholder origin because the repo has no remote. When the owner gives the real remote URL, put it in `meta.repository.url` and switch the rebuild to `--repo-root .` (see [ARCHITECTURE.md → System diagram](ARCHITECTURE.md#system-diagram)).
 - Archify's code analysis reads only the TypeScript here (no PHP, no Vue), so it says nothing about the server.
