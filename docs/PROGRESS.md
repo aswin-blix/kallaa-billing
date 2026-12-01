@@ -120,6 +120,12 @@ _Last updated: 2026-12-01 (system architecture diagram added; app unchanged sinc
 2. Owner checks Phases 4–9 locally (see the "Trying …" sections in [local-dev.md](local-dev.md)) and confirms or changes the list of 13 reports.
 3. Fix anything found, then wait for "Start Phase 10" (GST e-invoice).
 
+### Handoff notes (2026-12-01)
+
+- This session only added the system diagram (commit `2982001`); no app code changed, so the check results above still stand. Work continues in a new chat from "Next up". Working tree clean, nothing pushed.
+- Open: the diagram's JSON names a placeholder origin because the repo has no remote. When the owner gives the real remote URL, put it in `meta.repository.url` and switch the rebuild to `--repo-root .` (see [ARCHITECTURE.md → System diagram](ARCHITECTURE.md#system-diagram)).
+- Archify's code analysis reads only the TypeScript here (no PHP, no Vue), so it says nothing about the server.
+
 ### Handoff notes (2026-11-30)
 
 - Session ended after the full audit was fixed; work continues in a new chat from "Next up" above. Working tree clean, nothing pushed.
