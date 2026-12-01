@@ -3,6 +3,12 @@
 > Append-only, newest entry at the top. One entry per working session or phase step: what was done, checks run, problems hit and how they were fixed, what is left.
 > Format: `## YYYY-MM-DD — short title`.
 
+## 2026-12-01 — L1 and M8 settled, Phases 4–9 smoke-checked
+
+- Owner confirmed L1 (passcode login = billing only). For M8 the owner asked what is right and how other apps do it: looked up IGST Act s.10(1)(a) / (ca), an advance ruling on ex-factory sales, and Vyapar / Tally / GoFrugal help pages. The built rule stands (DECISIONS #59); no code change. Open point for an accountant: a registered out-of-state buyer who collects at the counter.
+- Ran all six checks (all pass) and opened every Phase 4–9 page over HTTP as manager (SKS1 / ravi), owner and platform admin, plus all 13 reports as screen, print and Excel: 118 requests, no errors. Read-only: nothing was saved.
+- Owner: not starting Phase 10 yet.
+
 ## 2026-12-01 — System architecture diagram
 
 - Drew a one-page system diagram with Archify from the code at `ddde8dd`: 21 boxes (people, browser, Laravel app, PostgreSQL, public disk), 27 labelled arrows, two boundaries. Every box cites files and line ranges; Archify verified all 55 against that commit.

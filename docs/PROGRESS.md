@@ -116,12 +116,14 @@ _Last updated: 2026-12-01 (system architecture diagram added; app unchanged sinc
 
 ## Next up
 
-1. Every audit finding is fixed (see [AUDIT-2026-11-29.md](AUDIT-2026-11-29.md) §6). Owner to confirm: the M8 rule (a GST-registered buyer from another state collecting at the counter is billed CGST+SGST) and L1 (a passcode login can only bill, even for a manager or owner).
+1. Every audit finding is fixed (see [AUDIT-2026-11-29.md](AUDIT-2026-11-29.md) §6). L1 is confirmed by the owner (a passcode login can only bill). M8 stays as built (IGST only for a customer with another state's GSTIN; see [DECISIONS.md](DECISIONS.md) #59); the owner may still ask an accountant about a registered buyer collecting at the counter.
 2. Owner checks Phases 4–9 locally (see the "Trying …" sections in [local-dev.md](local-dev.md)) and confirms or changes the list of 13 reports.
 3. Fix anything found, then wait for "Start Phase 10" (GST e-invoice).
 
 ### Handoff notes (2026-12-01)
 
+- Later the same day: all six checks were run again (218 PHP, 260 Vitest, phpstan, pint, types + check, build: all pass) and every Phase 4–9 page was opened over HTTP as manager, owner and platform admin (40 pages, plus all 13 reports as screen / print / Excel for one store and for all stores): no errors. This does not replace the owner's own click-through; no forms were submitted.
+- Owner said "not yet" to Phase 10.
 - This session only added the system diagram (commit `2982001`); no app code changed, so the check results above still stand. Work continues in a new chat from "Next up". Working tree clean, nothing pushed.
 - Open: the diagram's JSON names a placeholder origin because the repo has no remote. When the owner gives the real remote URL, put it in `meta.repository.url` and switch the rebuild to `--repo-root .` (see [ARCHITECTURE.md → System diagram](ARCHITECTURE.md#system-diagram)).
 - Archify's code analysis reads only the TypeScript here (no PHP, no Vue), so it says nothing about the server.
