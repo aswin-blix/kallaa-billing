@@ -96,7 +96,7 @@ class CatalogueSeeder extends Seeder
     private function parties(Account $account): void
     {
         Customer::query()->create(['account_id' => $account->id, 'name' => 'Walk-in Customer', 'code' => 'C-0000']);
-        Customer::query()->create(['account_id' => $account->id, 'name' => 'Lakshmi Mess', 'phone' => '9841123456', 'city' => 'Chennai', 'credit_limit' => 5000, 'opening_balance' => 1200]);
+        Customer::query()->create(['account_id' => $account->id, 'name' => 'Lakshmi Mess', 'phone' => '9841123456', 'address' => '8 Usman Road, T. Nagar', 'city' => 'Chennai', 'pincode' => '600017', 'gstin' => '33AAGCB7383J1ZF', 'state_code' => '33', 'credit_limit' => 5000, 'opening_balance' => 1200]);
         Customer::query()->create(['account_id' => $account->id, 'name' => 'Ramesh Kumar', 'phone' => '9940012345', 'city' => 'Chennai']);
         Supplier::query()->create(['account_id' => $account->id, 'name' => 'Sri Murugan Traders', 'phone' => '9884012345', 'city' => 'Chennai', 'gstin' => '33AAAFS1234K1ZI', 'state_code' => '33', 'opening_balance' => 8500]);
         Supplier::query()->create(['account_id' => $account->id, 'name' => 'Arokya Distributors', 'phone' => '9790012345', 'city' => 'Chennai', 'state_code' => '33']);

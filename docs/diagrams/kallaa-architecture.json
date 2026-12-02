@@ -424,7 +424,7 @@
             "id": "billing",
             "type": "backend",
             "label": "Billing + sync",
-            "sublabel": "SaleService, sync review",
+            "sublabel": "SaleService, sync, e-invoice",
             "sources": [
                 {
                     "path": "app/Http/Controllers/BillingController.php",
@@ -439,10 +439,10 @@
                     "label": "sync: save or hold"
                 },
                 {
-                    "path": "app/Support/Sales/SaleService.php",
-                    "line": 284,
-                    "end_line": 345,
-                    "label": "stock out, payments, dues"
+                    "path": "app/Support/Einvoice/EinvoiceService.php",
+                    "line": 43,
+                    "end_line": 102,
+                    "label": "queue + send e-invoice"
                 }
             ],
             "pos": [823, 622],
@@ -793,7 +793,8 @@
                 "Mail (log mailer; password reset only), 2FA and passkey settings pages.",
                 "localStorage (bill in progress, held bills), UPI apps (QR is made on the server, no call out).",
                 "Tests, CI workflow, Vite build and dev server.",
-                "Dashboard figures: read-only queries on the same path as the reports box."
+                "Dashboard figures: read-only queries on the same path as the reports box.",
+                "E-invoice portal (IRP): only a practice provider exists, which works the IRN out locally; nothing is sent out yet."
             ]
         }
     ]
