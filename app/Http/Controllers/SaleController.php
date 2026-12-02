@@ -121,6 +121,8 @@ class SaleController extends Controller
                     'via_receipt' => $p->receipt_id !== null,
                 ]),
                 'print_url' => route('sales.print', $sale),
+                'credit_note_number' => $sale->credit_note_number,
+                'credit_note_url' => $sale->credit_note_number ? route('sales.credit-note', $sale) : null,
                 'share_url' => $sale->shareUrl(),
             ],
             'canCancel' => $user->can('billing.cancel'),
@@ -131,6 +133,14 @@ class SaleController extends Controller
     public function print(Request $request, Sale $sale): View
     {
         return $this->receiptView($request, $sale, autoPrint: $request->boolean('print', true));
+    }
+
+    /** Printable credit note of a bill cancelled after its month. */
+    public function creditNote(Request $request, Sale $sale): View
+    {
+        abort_if($sale->credit_note_number === null, 404);
+
+        return $this->receiptView($request, $sale, autoPrint: $request->boolean('print', true), creditNote: true);
     }
 
     /** Signed public link sent to the customer on WhatsApp. No login needed. */
@@ -153,17 +163,19 @@ class SaleController extends Controller
         $user = $request->user();
 
         try {
-            $this->sales->cancel($sale, $user, $data['reason'] ?? null);
+            $cancelled = $this->sales->cancel($sale, $user, $data['reason'] ?? null);
         } catch (InsufficientStock $e) {
             throw ValidationException::withMessages(['sale' => $e->getMessage()]);
         }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Bill :number cancelled. Stock put back.', ['number' => $sale->number])]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => $cancelled->credit_note_number
+            ? __('Bill :number cancelled with credit note :note. Stock put back.', ['number' => $sale->number, 'note' => $cancelled->credit_note_number])
+            : __('Bill :number cancelled. Stock put back.', ['number' => $sale->number])]);
 
         return back();
     }
 
-    private function receiptView(Request $request, Sale $sale, bool $autoPrint, bool $public = false): View
+    private function receiptView(Request $request, Sale $sale, bool $autoPrint, bool $public = false, bool $creditNote = false): View
     {
         $sale->load(['items.product.unit', 'payments.paymentMethod', 'store', 'createdBy:id,name']);
         $store = $sale->store;
@@ -193,6 +205,7 @@ class SaleController extends Controller
             'counterName' => $counter?->name,
             'autoPrint' => $autoPrint,
             'public' => $public,
+            'creditNote' => $creditNote,
             'upiSvg' => $upi ? UpiQr::svg($upi, 140) : null,
         ]);
     }

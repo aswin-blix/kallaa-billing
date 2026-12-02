@@ -41,6 +41,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $posted_at
  * @property int|null $cancelled_by
  * @property Carbon|null $cancelled_at
+ * @property bool $no_itc
  * @property-read numeric-string $balance_due
  */
 #[Fillable([
@@ -65,6 +66,7 @@ class Purchase extends Model
             'supplier_invoice_date' => 'date',
             'purchase_date' => 'date',
             'is_interstate' => 'boolean',
+            'no_itc' => 'boolean',
             'prices_include_tax' => 'boolean',
             'gross_amount' => 'decimal:2',
             'discount_amount' => 'decimal:2',

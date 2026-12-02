@@ -300,7 +300,7 @@ class PurchaseController extends Controller
             'gstRates' => Product::GST_RATES,
             'store' => [
                 'state_code' => $store->state_code,
-                'claims_input_tax' => $store->gstin !== null && $store->gstin !== '',
+                'claims_input_tax' => $store->chargesGst(),
             ],
             'maxLines' => self::MAX_LINES,
         ];

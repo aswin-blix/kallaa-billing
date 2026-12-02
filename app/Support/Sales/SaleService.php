@@ -136,7 +136,7 @@ class SaleService
             throw ValidationException::withMessages(['sale' => __('This browser is not an approved counter of this store.')]);
         }
 
-        $isTaxInvoice = $store->gstin !== null && $store->gstin !== '';
+        $isTaxInvoice = $store->chargesGst();
         $canChangePrice = $user->can('billing.change-price');
 
         /** @var list<array<string, mixed>> $input */
@@ -460,10 +460,36 @@ class SaleService
                 'cancelled_by' => $user->id,
                 'cancelled_at' => now(),
                 'cancel_reason' => $reason ?: null,
+                ...$this->creditNote($locked),
             ])->save();
 
             return $locked->refresh();
         });
+    }
+
+    /**
+     * A bill cancelled in a later month than its date gets a credit note (CGST Act s.34): the month it
+     * belongs to may already be in a filed GST return, so the bill stays there and the credit note is
+     * reported in the month of cancellation. Cancelled in the same month, the bill simply drops out.
+     * Shops without a GSTIN file no returns and need none.
+     *
+     * @return array{credit_note_number?: string, credit_note_date?: string}
+     */
+    private function creditNote(Sale $sale): array
+    {
+        $store = Store::query()->findOrFail($sale->store_id);
+        $today = BusinessTime::local(now());
+        if ($store->gstStatus() === Store::GST_UNREGISTERED || $sale->sale_date->format('Y-m') === $today->format('Y-m')) {
+            return [];
+        }
+
+        $number = $this->numbers->next('credit_note', '0', $today, 'C');
+        if (strlen($number) > DocumentNumber::MAX_LENGTH) {
+            // GST Rule 53: a credit note number has at most 16 characters.
+            throw ValidationException::withMessages(['sale' => __('This store has used every credit note number for this financial year. Contact support.')]);
+        }
+
+        return ['credit_note_number' => $number, 'credit_note_date' => $today->format('Y-m-d')];
     }
 
     /**

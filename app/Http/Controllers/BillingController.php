@@ -52,7 +52,7 @@ class BillingController extends Controller
         return Inertia::render('billing/Pos', [
             'store' => [
                 'name' => $store->name,
-                'is_tax_invoice' => $store->gstin !== null && $store->gstin !== '',
+                'is_tax_invoice' => $store->chargesGst(),
                 'state_code' => $store->state_code,
                 'has_upi' => $store->upi_id !== null && $store->upi_id !== '',
             ],

@@ -11,6 +11,7 @@ use App\Http\Controllers\CounterController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DayClosingController;
 use App\Http\Controllers\ExpenseController;
+use App\Http\Controllers\GstController;
 use App\Http\Controllers\MasterController;
 use App\Http\Controllers\OfflineBillingController;
 use App\Http\Controllers\ProcessingController;
@@ -142,6 +143,7 @@ Route::middleware(['auth', 'shop'])->group(function () {
             Route::get('sales', [SaleController::class, 'index'])->name('sales.index');
             Route::get('sales/{sale}', [SaleController::class, 'show'])->whereUuid('sale')->name('sales.show');
             Route::get('sales/{sale}/print', [SaleController::class, 'print'])->whereUuid('sale')->name('sales.print');
+            Route::get('sales/{sale}/credit-note', [SaleController::class, 'creditNote'])->whereUuid('sale')->name('sales.credit-note');
             Route::post('sales/{sale}/cancel', [SaleController::class, 'cancel'])->whereUuid('sale')->middleware('can:billing.cancel')->name('sales.cancel');
 
             Route::get('receipts', [ReceiptController::class, 'index'])->name('receipts.index');
@@ -165,6 +167,22 @@ Route::middleware(['auth', 'shop'])->group(function () {
             Route::get('reports/{report}', [ReportController::class, 'show'])->where('report', '[a-z0-9-]+')->name('reports.show');
             Route::get('reports/{report}/excel', [ReportController::class, 'excel'])->where('report', '[a-z0-9-]+')->name('reports.excel');
             Route::get('reports/{report}/print', [ReportController::class, 'print'])->where('report', '[a-z0-9-]+')->name('reports.print');
+        });
+
+        // GST filing help: figures for the returns, input credit matching, files for the portal.
+        Route::middleware('can:reports.view')->group(function () {
+            Route::get('gst', [GstController::class, 'index'])->name('gst.index');
+            Route::get('gst/gstr1', [GstController::class, 'gstr1'])->name('gst.gstr1');
+            Route::get('gst/input-credit', [GstController::class, 'itc'])->name('gst.itc');
+            Route::get('gst/gstr1.json', [GstController::class, 'gstr1Json'])->name('gst.gstr1-json');
+            Route::get('gst/excel', [GstController::class, 'excel'])->name('gst.excel');
+            Route::get('gst/pack', [GstController::class, 'pack'])->name('gst.pack');
+
+            Route::middleware('can:settings.store')->group(function () {
+                Route::put('gst/setup', [GstController::class, 'updateSetup'])->name('gst.setup');
+                Route::post('gst/input-credit/gstr2b', [GstController::class, 'upload2b'])->name('gst.gstr2b');
+                Route::post('gst/input-credit/purchases/{purchase}', [GstController::class, 'setCredit'])->whereUuid('purchase')->name('gst.purchase-credit');
+            });
         });
 
         Route::middleware('can:billing.review')->group(function () {

@@ -65,7 +65,7 @@ class PurchaseService
                     (bool) $data['prices_include_tax'],
                     $this->isInterstate($store, $supplier),
                     $data['other_charges'] ?? 0,
-                    $store->gstin !== null && $store->gstin !== '',
+                    $store->chargesGst(),
                 );
             } catch (InvalidArgumentException) {
                 throw ValidationException::withMessages(['other_charges' => __('A deduction can\'t be more than the value of the goods.')]);

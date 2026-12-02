@@ -32,7 +32,7 @@ class HsnSummary extends Report
 
     public function note(): ?string
     {
-        return 'Tax invoices only. Lines without an HSN code are grouped under "—".';
+        return 'Tax invoices only. Lines without an HSN code are grouped under "—". To file your return use GST filing, which also counts credit notes.';
     }
 
     public function columns(ReportFilters $filters): array

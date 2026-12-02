@@ -51,7 +51,7 @@ class DatabaseSeeder extends Seeder
             'address' => '12 Gandhi Road, T. Nagar',
             'city' => 'Chennai',
             'pincode' => '600017',
-            'gstin' => '33ABCDE1234F1Z5',
+            'gstin' => '33ABCDE1234F1Z7',
         ]);
 
         $fresh = $this->store($account, [

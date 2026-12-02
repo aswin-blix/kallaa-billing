@@ -32,7 +32,7 @@ class GstSales extends Report
 
     public function note(): ?string
     {
-        return 'Tax invoices only (bills of supply carry no GST). Cancelled bills are left out.';
+        return 'Tax invoices only (bills of supply carry no GST). Cancelled bills are left out. To file your return use GST filing, which also counts credit notes.';
     }
 
     public function columns(ReportFilters $filters): array

@@ -34,8 +34,11 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property string $scale_prefix
  * @property int $scale_item_digits
  * @property string $scale_value weight | price
+ * @property string $gst_scheme regular | composition
+ * @property string $gst_filing monthly | quarterly
+ * @property bool $gst_turnover_above_5cr
  */
-#[Fillable(['account_id', 'login_code', 'name', 'name_ta', 'gstin', 'address', 'city', 'state', 'state_code', 'pincode', 'phone', 'invoice_prefix', 'is_active', 'upi_id', 'receipt_width', 'receipt_footer', 'scale_prefix', 'scale_item_digits', 'scale_value'])]
+#[Fillable(['account_id', 'login_code', 'name', 'name_ta', 'gstin', 'address', 'city', 'state', 'state_code', 'pincode', 'phone', 'invoice_prefix', 'is_active', 'upi_id', 'receipt_width', 'receipt_footer', 'scale_prefix', 'scale_item_digits', 'scale_value', 'gst_scheme', 'gst_filing', 'gst_turnover_above_5cr'])]
 class Store extends Model
 {
     use BelongsToAccount, HasUuids;
@@ -43,9 +46,35 @@ class Store extends Model
     /** @use HasFactory<StoreFactory> */
     use HasFactory;
 
+    public const GST_REGULAR = 'regular';
+
+    public const GST_COMPOSITION = 'composition';
+
+    public const GST_UNREGISTERED = 'unregistered';
+
     protected function casts(): array
     {
-        return ['is_active' => 'boolean', 'receipt_width' => 'integer', 'scale_item_digits' => 'integer'];
+        return ['is_active' => 'boolean', 'receipt_width' => 'integer', 'scale_item_digits' => 'integer', 'gst_turnover_above_5cr' => 'boolean'];
+    }
+
+    /** regular | composition | unregistered (no GSTIN). */
+    public function gstStatus(): string
+    {
+        if ($this->gstin === null || $this->gstin === '') {
+            return self::GST_UNREGISTERED;
+        }
+
+        return $this->gst_scheme === self::GST_COMPOSITION ? self::GST_COMPOSITION : self::GST_REGULAR;
+    }
+
+    /**
+     * Whether bills are tax invoices that charge GST, and purchases earn input tax credit.
+     * Composition shops have a GSTIN but must issue bills of supply and cannot claim credit
+     * (CGST Act s.10(4)).
+     */
+    public function chargesGst(): bool
+    {
+        return $this->gstStatus() === self::GST_REGULAR;
     }
 
     /** @return HasOne<Licence, $this> */

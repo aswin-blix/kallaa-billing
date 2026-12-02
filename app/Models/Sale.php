@@ -53,6 +53,8 @@ use Illuminate\Support\Facades\URL;
  * @property int|null $cancelled_by
  * @property Carbon|null $cancelled_at
  * @property string|null $cancel_reason
+ * @property string|null $credit_note_number
+ * @property Carbon|null $credit_note_date
  * @property Carbon $created_at
  * @property string $origin online | offline
  * @property Carbon|null $synced_at
@@ -69,6 +71,7 @@ use Illuminate\Support\Facades\URL;
     'item_count', 'total_qty', 'gross_amount', 'line_discount', 'bill_discount', 'taxable_amount', 'cgst_amount',
     'sgst_amount', 'igst_amount', 'round_off', 'grand_total', 'paid_amount', 'tendered_amount', 'change_returned',
     'refunded_amount', 'cost_amount', 'notes', 'created_by', 'cancelled_by', 'cancelled_at', 'cancel_reason',
+    'credit_note_number', 'credit_note_date',
     'origin', 'synced_at', 'synced_by', 'printed_number', 'sync_issues', 'reviewed_at', 'reviewed_by',
 ])]
 class Sale extends Model
@@ -112,6 +115,7 @@ class Sale extends Model
             'refunded_amount' => 'decimal:2',
             'cost_amount' => 'decimal:2',
             'cancelled_at' => 'datetime',
+            'credit_note_date' => 'date',
             'synced_at' => 'datetime',
             'sync_issues' => 'array',
             'reviewed_at' => 'datetime',

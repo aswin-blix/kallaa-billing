@@ -51,6 +51,8 @@ export type CatalogueStore = {
     receipt_width: number;
     receipt_footer: string | null;
     is_tax_invoice: boolean;
+    /** Composition scheme: bills of supply carry the wording the GST rules ask for. */
+    is_composition?: boolean;
     state_code: string | null;
     scale_prefix: string;
     scale_item_digits: number;

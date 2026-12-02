@@ -25,7 +25,37 @@ class ExcelExport
     {
         $writer = new Writer;
         $writer->openToFile($path);
+        $this->table($writer, $heading, $columns, $labels, $rows, $totals, $totalLabel);
+        $writer->close();
+    }
 
+    /**
+     * Several tables in one workbook, one sheet each.
+     *
+     * @param  list<array{name: string, heading: list<string>, columns: list<Column>, labels: list<string>, rows: list<array<string, mixed>>, totals: array<string, string>}>  $sheets
+     */
+    public function writeBook(string $path, array $sheets, string $totalLabel): void
+    {
+        $writer = new Writer;
+        $writer->openToFile($path);
+        foreach ($sheets as $i => $sheet) {
+            $current = $i === 0 ? $writer->getCurrentSheet() : $writer->addNewSheetAndMakeItCurrent();
+            // Excel sheet names: at most 31 characters, none of \ / ? * [ ] :
+            $current->setName(mb_substr((string) preg_replace('#[\\\\/?*\\[\\]:]#', ' ', $sheet['name']), 0, 31));
+            $this->table($writer, $sheet['heading'], $sheet['columns'], $sheet['labels'], $sheet['rows'], $sheet['totals'], $totalLabel);
+        }
+        $writer->close();
+    }
+
+    /**
+     * @param  list<string>  $heading
+     * @param  list<Column>  $columns
+     * @param  list<string>  $labels
+     * @param  list<array<string, mixed>>  $rows
+     * @param  array<string, string>  $totals
+     */
+    private function table(Writer $writer, array $heading, array $columns, array $labels, array $rows, array $totals, string $totalLabel): void
+    {
         $bold = new Style(fontBold: true);
         foreach ($heading as $i => $line) {
             $writer->addRow(new Row([self::text($line, $i === 0 ? new Style(fontBold: true, fontSize: 14) : new Style)]));
@@ -46,8 +76,6 @@ class ExcelExport
             }
             $writer->addRow(new Row($cells));
         }
-
-        $writer->close();
     }
 
     private function cell(Column $column, mixed $value, ?Style $style = null): Cell

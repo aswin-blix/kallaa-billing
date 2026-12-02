@@ -9,6 +9,8 @@
     $isA4 = $paper === 'a4';
     $width = $isA4 ? '190mm' : ($paper === '58' ? '48mm' : '72mm');
     $cancelled = $sale->status === \App\Models\Sale::CANCELLED;
+    $creditNote = ($creditNote ?? false) && $sale->credit_note_number !== null;
+    $composition = ! $sale->is_tax_invoice && $store->gstStatus() === \App\Models\Store::GST_COMPOSITION;
 @endphp
 <!DOCTYPE html>
 <html lang="{{ app()->getLocale() }}">
@@ -16,7 +18,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex">
-    <title>{{ $sale->number }} · {{ $store->name }}</title>
+    <title>{{ $creditNote ? $sale->credit_note_number : $sale->number }} · {{ $store->name }}</title>
     <style>
         @page { size: {{ $isA4 ? 'A4' : $width.' auto' }}; margin: {{ $isA4 ? '10mm' : '2mm' }}; }
         * { box-sizing: border-box; }
@@ -42,7 +44,7 @@
 </head>
 <body>
 <div class="paper">
-    @if ($cancelled)
+    @if ($cancelled && ! $creditNote)
         <div class="stamp">CANCELLED</div>
     @endif
 
@@ -55,9 +57,19 @@
         @if ($store->phone)<br>Ph: {{ $store->phone }}@endif
         @if ($store->gstin)<br>GSTIN: {{ $store->gstin }}@endif
     </div>
-    <div class="c"><span class="doc">{{ $sale->is_tax_invoice ? 'TAX INVOICE' : 'BILL OF SUPPLY' }}</span></div>
+    @if ($composition)
+        <div class="c" style="font-size:.85em">Composition taxable person, not eligible to collect tax on supplies</div>
+    @endif
+    <div class="c"><span class="doc">{{ $creditNote ? 'CREDIT NOTE' : ($sale->is_tax_invoice ? 'TAX INVOICE' : 'BILL OF SUPPLY') }}</span></div>
 
     <table>
+        @if ($creditNote)
+            <tr><td style="white-space:nowrap">Credit note <span class="b">{{ $sale->credit_note_number }}</span></td><td class="r" style="white-space:nowrap">{{ $sale->credit_note_date->format('d-m-y') }}</td></tr>
+            <tr><td colspan="2">Against bill {{ $sale->number }} of {{ $sale->sale_date->format('d-m-y') }}</td></tr>
+            @if ($sale->cancel_reason)
+                <tr><td colspan="2" class="muted">Reason: {{ $sale->cancel_reason }}</td></tr>
+            @endif
+        @endif
         <tr><td style="white-space:nowrap">Bill <span class="b">{{ $sale->number }}</span></td><td class="r" style="white-space:nowrap">{{ $sale->sold_at->timezone(\App\Support\BusinessTime::ZONE)->format('d-m-y') }}</td></tr>
         <tr><td class="muted">{{ $counterName ?? 'Counter '.$sale->counter_code }}@if ($sale->createdBy && ! $public) · {{ $sale->createdBy->name }}@endif</td><td class="r muted" style="white-space:nowrap">{{ $sale->sold_at->timezone(\App\Support\BusinessTime::ZONE)->format('h:i A') }}</td></tr>
         @if ($sale->customer_name || $sale->customer_phone)
@@ -135,6 +147,15 @@
         </table>
     @endif
 
+    @if ($creditNote)
+        <hr>
+        <table>
+            <tr class="b"><td>Credit to customer</td><td class="r">₹{{ $money($sale->grand_total) }}</td></tr>
+            @if ((float) $sale->refunded_amount > 0)
+                <tr><td>Paid back</td><td class="r">{{ $money($sale->refunded_amount) }}</td></tr>
+            @endif
+        </table>
+    @else
     <hr>
     <table>
         @foreach ($sale->payments as $payment)
@@ -151,6 +172,7 @@
 
     @if ($upiSvg)
         <div class="c qr" style="margin-top:4px">{!! $upiSvg !!}<br><span class="muted">Scan to pay by UPI</span></div>
+    @endif
     @endif
 
     <hr>

@@ -108,7 +108,7 @@ th { text-align: left; border-bottom: 1px dashed #000; } .grand { font-size: 1.4
 </style></head><body><div class="paper">
 <h1>${esc(r.store.name)}</h1>${r.store.name_ta ? `<div class="c">${esc(r.store.name_ta)}</div>` : ''}
 <div class="c muted">${esc(r.store.address)}${r.store.phone ? `<br>Ph: ${esc(r.store.phone)}` : ''}${r.store.gstin ? `<br>GSTIN: ${esc(r.store.gstin)}` : ''}</div>
-<div class="c"><span class="doc">${r.store.is_tax_invoice ? 'TAX INVOICE' : 'BILL OF SUPPLY'}</span></div>
+${r.store.is_composition ? '<div class="c" style="font-size:.85em">Composition taxable person, not eligible to collect tax on supplies</div>' : ''}<div class="c"><span class="doc">${r.store.is_tax_invoice ? 'TAX INVOICE' : 'BILL OF SUPPLY'}</span></div>
 <table><tr><td>Bill <span class="b">${esc(r.number)}</span></td><td class="r">${date}</td></tr>
 <tr><td class="muted">Counter ${esc(r.counter)}${r.cashier ? ` · ${esc(r.cashier)}` : ''}</td><td class="r muted">${time}</td></tr>
 ${r.customer.name || r.customer.phone ? `<tr><td colspan="2">To: ${esc(r.customer.name ?? '')} ${esc(r.customer.phone ?? '')}</td></tr>` : ''}

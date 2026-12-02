@@ -100,6 +100,8 @@ const props = defineProps<{
             via_receipt: boolean;
         }[];
         print_url: string;
+        credit_note_number: string | null;
+        credit_note_url: string | null;
         share_url: string;
     };
     canCancel: boolean;
@@ -243,6 +245,23 @@ const shareText = () =>
             <template v-if="sale.cancel_reason">
                 — {{ sale.cancel_reason }}</template
             >
+            <template v-if="sale.credit_note_number && sale.credit_note_url">
+                <br />
+                {{
+                    t(
+                        'Credit note :number was made because the bill is from an earlier month.',
+                        { number: sale.credit_note_number },
+                    )
+                }}
+                <a
+                    :href="sale.credit_note_url"
+                    target="_blank"
+                    rel="noopener"
+                    class="font-medium underline"
+                    data-test="credit-note-link"
+                    >{{ t('Print credit note') }}</a
+                >
+            </template>
         </p>
 
         <div class="overflow-x-auto rounded-xl border bg-card shadow-xs">
