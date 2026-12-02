@@ -127,6 +127,8 @@ _Last updated: 2026-12-02 (Phase 10A built; Phase 10B e-invoices built in practi
 3. With an accountant or a real GSTIN: upload one GSTR-1 JSON on the portal and load one real GSTR-2B. Ask the accountant about DECISIONS #59 and #64.
 4. Production e-invoicing needs 1–4 Indian static server IPs, so it goes with Phase 11 (hosting). Do not start Phase 11 unasked.
 
+5. Owner is considering making Kallaa work for any kind of business (research done 2026-12-02, see [WORKLOG.md](WORKLOG.md)). Nothing is agreed or planned yet; the owner has to pick which trades come first and whether it stays India-only.
+
 ### Handoff notes (2026-12-02)
 
 - Phase 10B: migration `2026_12_02_000300` (einvoices, store e-invoice settings) ran locally; SK Supermarket has e-invoicing switched on and "above ₹5 crore" ticked; Lakshmi Mess got a GSTIN and address (also in the seeder).

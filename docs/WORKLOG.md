@@ -3,6 +3,14 @@
 > Append-only, newest entry at the top. One entry per working session or phase step: what was done, checks run, problems hit and how they were fixed, what is left.
 > Format: `## YYYY-MM-DD — short title`.
 
+## 2026-12-02 — Research: making Kallaa work for any kind of business
+
+- Owner asked whether the invoicing can be made universal, and what existing systems get wrong. Research only: no code, no migrations, no phase started.
+- Looked at review sites and vendor pages for Vyapar, myBillBook, TallyPrime, Zoho Books, Odoo, ERPNext and Petpooja. Findings were given to the owner in chat: generic apps are shallow and slow at the counter, ERPs need an implementer, single-trade apps stop at their trade.
+- Proposed direction (not agreed yet): keep one core and add switchable capabilities chosen by a business-type preset (services, document chain, returns, batch + expiry, serial numbers, variants, price lists, custom fields, print templates). Restaurants (tables / KOT) and other countries are separate, larger steps.
+- Today's gaps for other trades: one price and at most two units per product, no variants, no serial numbers, batch and expiry stored on purchases but not tracked in stock or sales, no quotation / order / challan, no sale returns, India GST only.
+- Waiting for the owner: which trades come first, and whether it stays India-only.
+
 ## 2026-12-02 — Phase 10B built: e-invoices in practice mode
 
 - Owner said "start 10B". Read the IRIS IRP public pages: sign-up as API Integrator, dummy GSTIN allowed on the sandbox, core APIs free, encrypted payloads, 6-hour token, IRN cancel until the end of the next day, error codes, production needs GST certificate + OTP + 1–4 Indian static IPs. Endpoint paths, headers and the encryption scheme are only inside the sandbox, so the real client was not written.
