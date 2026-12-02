@@ -168,9 +168,7 @@ onBeforeUnmount(() => stopGuard());
 <template>
     <Head :title="list.name" />
 
-    <div
-        class="mx-auto flex w-full max-w-4xl flex-col gap-5 p-4 pb-24 md:p-6 md:pb-24"
-    >
+    <div class="mx-auto flex w-full max-w-4xl flex-col gap-5 p-4 pb-24 md:p-6">
         <form
             class="grid gap-3 rounded-xl border bg-card p-4 shadow-xs sm:grid-cols-[1fr_12rem] sm:items-end"
             @submit.prevent="saveSettings"
@@ -386,28 +384,29 @@ onBeforeUnmount(() => stopGuard());
                 ><span v-else />
             </nav>
         </section>
-    </div>
-
-    <div
-        v-if="changed.length"
-        class="fixed inset-x-0 bottom-0 z-20 border-t bg-background/95 p-3 backdrop-blur"
-    >
-        <div class="mx-auto flex max-w-4xl items-center gap-3">
-            <span class="text-sm">{{
-                t(':count rates not saved', { count: changed.length })
-            }}</span>
-            <Button
-                variant="ghost"
-                class="ml-auto"
-                @click="Object.keys(typed).forEach((id) => delete typed[id])"
-                >{{ t('Undo') }}</Button
-            >
-            <Button
-                :disabled="rates.processing"
-                data-test="save-rates"
-                @click="saveRates"
-                >{{ t('Save rates') }}</Button
-            >
+        <div
+            v-if="changed.length"
+            class="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 rounded-xl border bg-card/95 p-3 shadow-lg backdrop-blur md:bottom-3"
+        >
+            <!-- Buttons on the left: pop-up messages appear bottom-right and would cover them. -->
+            <div class="flex flex-wrap items-center gap-3">
+                <Button
+                    :disabled="rates.processing"
+                    data-test="save-rates"
+                    @click="saveRates"
+                    >{{ t('Save rates') }}</Button
+                >
+                <Button
+                    variant="ghost"
+                    @click="
+                        Object.keys(typed).forEach((id) => delete typed[id])
+                    "
+                    >{{ t('Undo') }}</Button
+                >
+                <span class="text-sm text-muted-foreground">{{
+                    t(':count rates not saved', { count: changed.length })
+                }}</span>
+            </div>
         </div>
     </div>
 </template>
