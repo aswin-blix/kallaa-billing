@@ -3,6 +3,17 @@
 > Append-only, newest entry at the top. One entry per working session or phase step: what was done, checks run, problems hit and how they were fixed, what is left.
 > Format: `## YYYY-MM-DD — short title`.
 
+## 2026-12-02 — Phase 10A built: GST filing pack
+
+- Owner said yes to all three choices (10A first, IRIS IRP for 10B, credit notes) and "go ahead with 10A".
+- Built: GST settings per GSTIN, composition handling, credit notes for bills cancelled after their month, GSTR-1 builder with portal JSON and Excel workbook, checks before filing, GSTR-3B worksheet with credit set-off, CMP-08 figures, GSTR-2B upload and matching with purchases, "do not claim" mark, unpaid-180-days list, accountant pack, menu entry, Tamil texts. Two migrations. 15 new tests (`GstFilingTest`), 233 PHP tests in all.
+- Problems hit: BSD `sed` has no `\b` (used perl); `wayfinder:generate` without `--with-form` broke type-check; new Inertia pages need a build before feature tests; a prop named `itc` hid the route helper of the same name.
+- Browser check found a real bug: `SMT/2627/0412` did not match `SMT/2627/412` because punctuation was removed before the zeros. Fixed (zeros are dropped per number part first) and tested.
+- Demo GSTINs had wrong check characters; seeders and the local rows were corrected.
+- System diagram: "Reports + GST filing" box, re-pinned to the current commit, rebuilt and exported.
+- Official GST pages (statute, notifications, advisories) would not open from here; only the composition bill wording was confirmed at source (DECISIONS #66).
+- All six checks pass. Left: owner check; a real portal upload and a real GSTR-2B; Phase 10B.
+
 ## 2026-12-02 — Phase 10 started: GST rules and provider research
 
 - Owner said "Start Phase 10", asked to follow official GST rules and to add features so owners can file GST and claim input credit easily.

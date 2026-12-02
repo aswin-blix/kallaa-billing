@@ -396,7 +396,7 @@
             "id": "reports",
             "type": "backend",
             "label": "Reports + GST filing",
-            "sublabel": "13 reports, GST returns, 2B match",
+            "sublabel": "13 reports, GST returns",
             "sources": [
                 {
                     "path": "app/Http/Controllers/ReportController.php",
@@ -405,28 +405,10 @@
                     "label": "Excel + print"
                 },
                 {
-                    "path": "app/Support/Reports/ReportRegistry.php",
-                    "line": 21,
-                    "end_line": 38,
-                    "label": "report list"
-                },
-                {
-                    "path": "app/Http/Controllers/DashboardController.php",
-                    "line": 22,
-                    "end_line": 53,
-                    "label": "dashboard figures"
-                },
-                {
                     "path": "app/Http/Controllers/GstController.php",
                     "line": 54,
                     "end_line": 74,
                     "label": "GST overview"
-                },
-                {
-                    "path": "app/Support/Gst/Gstr1Builder.php",
-                    "line": 48,
-                    "end_line": 99,
-                    "label": "GSTR-1 from the bills"
                 },
                 {
                     "path": "app/Support/Gst/Gstr2bImporter.php",
@@ -461,12 +443,6 @@
                     "line": 284,
                     "end_line": 345,
                     "label": "stock out, payments, dues"
-                },
-                {
-                    "path": "app/Support/Sales/SaleService.php",
-                    "line": 470,
-                    "end_line": 492,
-                    "label": "credit note on a late cancel"
                 }
             ],
             "pos": [823, 622],
@@ -816,7 +792,8 @@
                 "Sessions, cache (login lockouts, import previews) and the jobs table: same PostgreSQL by default. No job is dispatched; Redis is installed but no code calls it.",
                 "Mail (log mailer; password reset only), 2FA and passkey settings pages.",
                 "localStorage (bill in progress, held bills), UPI apps (QR is made on the server, no call out).",
-                "Tests, CI workflow, Vite build and dev server."
+                "Tests, CI workflow, Vite build and dev server.",
+                "Dashboard figures: read-only queries on the same path as the reports box."
             ]
         }
     ]

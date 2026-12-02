@@ -118,6 +118,16 @@ Account (a business)  ──<  Store (a shop, login_code e.g. SKS1, invoice_pref
 - Raw SQL fragments are `literal-string` (phpstan checks it), so no user input can reach them; values always go in as bindings.
 - `DashboardController` builds the home page figures for the current store; `SalesTrendChart.vue` draws the 14-day bars at the card's real width.
 
+## GST filing (Phase 10A)
+
+- Code: `app/Support/Gst/*`, `GstController`, pages `resources/js/pages/gst/*`. Everything is worked out from bills and purchases on request; nothing is cached or "filed" in Kallaa.
+- `GstScope`: the current store plus the account's other stores with the same GSTIN that the login can reach (`hiddenStores` counts the rest). `GstPeriod`: a month, or the financial-year quarter for quarterly filers and composition shops.
+- `Store::gstStatus()` (regular / composition / unregistered) and `Store::chargesGst()` decide tax invoice vs bill of supply and whether purchases earn credit. Use them, never test `gstin` directly.
+- Which bills count for a period (`Gstr1Builder::invoicesIn` / `creditNotesIn`): tax invoices dated in it that are completed **or** carry a credit note; credit notes by `credit_note_date`. The older "GST on sales" and "HSN summary" reports leave cancelled bills out and so differ when credit notes exist.
+- `Gstr1Builder` → plain arrays; `GstSheets` turns them into tables for the screen and the Excel workbook; `Gstr1Json` into the portal file; `GstIssues` lists what to fix; `Gstr3bBuilder` does the credit set-off; `Cmp08Builder` the composition figures.
+- `gstr2b_entries` (store table, RLS): lines of an uploaded GSTR-2B, replaced per month. `ItcMatcher` matches them with posted purchases by supplier GSTIN + `Gstr2bImporter::key()`. `purchases.no_itc` is the owner's "do not claim" mark.
+- Money maths in this folder goes through `Gst\Num` (bc functions on values read with `StockLedger::dec`).
+
 ## Admin panel (Phase 8)
 
 - Routes `/admin/*` (`admin.` names) use `auth`, `platform.admin` (`EnsurePlatformAdmin`: 403 unless `is_platform_admin`, then runs the request inside `TenantContext::runAsSystem`) and `RequirePassword`. `EnsurePlatformAdmin` is in the middleware priority list before `SubstituteBindings`, so `{account}` / `{store}` bind inside the system context.

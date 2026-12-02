@@ -3,7 +3,7 @@
 > Update this file at the end of every working session and whenever a phase changes status.
 > Keep it short and current: it is the first thing the next agent reads after [README.md](README.md).
 
-_Last updated: 2026-12-02 (demo tunnel from the Mac added; nothing deployed; app features unchanged since the audit fixes of 2026-11-30)_
+_Last updated: 2026-12-02 (Phase 10A GST filing pack built, awaiting owner check; demo tunnel from the Mac; nothing deployed)_
 
 ## Where we are
 
@@ -15,13 +15,15 @@ _Last updated: 2026-12-02 (demo tunnel from the Mac added; nothing deployed; app
 
 - **Live demo link (2026-12-02):** the owner asked for a free way to show the app live. Chosen: a Cloudflare quick tunnel from this Mac (steps in [local-dev.md](local-dev.md#live-demo-link-tunnel-from-this-mac)). Added `config/trustedproxy.php` (reads `TRUSTED_PROXIES`, empty by default). Not a deployment; Phase 11 is untouched.
 
-- **Phase 10 started (2026-12-02), research step only:** the owner widened it to GST filing help and input tax credit claims. Rules and provider options were looked up; the proposed scope (10A filing pack, 10B e-invoice) is in [PLAN.md](PLAN.md). **Waiting for the owner** to choose the scope order, the e-invoice provider (suggested: IRIS IRP sandbox first, Adaequare as fallback; prices not yet confirmed with the providers) and whether credit notes are added. No code written.
+- **Phase 10A (GST filing pack) is built (2026-12-02), awaiting owner check.** Owner agreed: 10A first, IRIS IRP planned for 10B, credit notes included. Scope as built and what is left out: [PLAN.md](PLAN.md). How to try it: [local-dev.md](local-dev.md#trying-gst-filing-phase-10a). Opened in the browser at desktop and phone width as the SK Group owner (overview, GSTR-1 tables, GSTR-2B upload and match).
+- **Not proven yet:** the GSTR-1 JSON has not been uploaded to the real GST portal and no real GSTR-2B file has been loaded (no GSTIN login here). Most GST rules were taken from secondary sources (DECISIONS #66). An accountant should check before the first real filing.
+- **Phase 10B (e-invoice) is not started.** It waits for the owner, who must register on the IRIS IRP sandbox with a real GSTIN.
 
-## Last check results (after the last audit fix, 63d320e)
+## Last check results (after Phase 10A, 2026-12-02)
 
 | Check                                  | Result     |
 | -------------------------------------- | ---------- |
-| `php artisan test`                     | 218 passed |
+| `php artisan test`                     | 233 passed |
 | `npm test` (Vitest)                    | 260 passed |
 | `vendor/bin/phpstan analyse`           | 0 errors   |
 | `vendor/bin/pint --test`               | pass       |
@@ -120,9 +122,18 @@ _Last updated: 2026-12-02 (demo tunnel from the Mac added; nothing deployed; app
 
 ## Next up
 
-1. Every audit finding is fixed (see [AUDIT-2026-11-29.md](AUDIT-2026-11-29.md) §6). L1 is confirmed by the owner (a passcode login can only bill). M8 stays as built (IGST only for a customer with another state's GSTIN; see [DECISIONS.md](DECISIONS.md) #59); the owner may still ask an accountant about a registered buyer collecting at the counter.
-2. Owner checks Phases 4–9 locally (see the "Trying …" sections in [local-dev.md](local-dev.md)) and confirms or changes the list of 13 reports.
-3. Fix anything found, then wait for "Start Phase 10" (GST e-invoice).
+1. Owner tries Phase 10A (GST filing) and Phases 4–9 locally or through the demo link, and confirms or changes the list of 13 reports.
+2. With an accountant or a real GSTIN: upload one GSTR-1 JSON on the portal's "Prepare offline" page and load one real GSTR-2B; fix whatever the portal or the file shows. Ask the accountant about DECISIONS #59 (registered out-of-state buyer at the counter) and #64 (0% goods as exempt).
+3. Wait for the owner to start Phase 10B (e-invoice). Do not start it unasked.
+
+### Handoff notes (2026-12-02)
+
+- Migrations `2026_12_02_000100` (stores GST settings, sales credit notes) and `000200` (`gstr2b_entries`, `purchases.no_itc`) ran locally as owner.
+- `php artisan wayfinder:generate` needs `--with-form`, or every `.form` route helper disappears and type-check fails. The Vite build generates them correctly by itself.
+- Feature tests that render a new Inertia page need `npm run build` first (Vite manifest).
+- The system diagram was rebuilt for the GST box; a box may cite at most 3 sources and long sublabels fail the readability check.
+- The demo tunnel (see local-dev) was still running when this session ended; its address dies when the Mac sleeps or the processes stop.
+- Possible follow-ups the owner has not asked for: sale returns / partial credit notes, purchase returns, GSTR-2B from Excel, amendments tables, a GST rate-slab review of the catalogue (rates 12% and 28% were withdrawn for most goods in 2025).
 
 ### Handoff notes (2026-12-01)
 

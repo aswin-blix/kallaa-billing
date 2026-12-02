@@ -130,8 +130,20 @@ Local test data from the 2026-11-29 check: account Lakshmi Traders (store LT1, o
 
 Local test data from the 2026-11-29 check: offline bills SK1A/2627/0004–0005, online 0006, a flagged test bill 0008 (cancelled) and a discarded held bill.
 
+## Trying GST filing (Phase 10A)
+
+1. Log in as the SK Group owner and switch to **SK Supermarket** (the demo store with a GSTIN; SK Fresh and Murugan Stores have none, so they show "no GSTIN").
+2. **Reports → GST filing**: pick the return period (last month by default). The page shows what to fix, the GSTR-1 totals, input credit and the GSTR-3B worksheet. **File for the GST portal** downloads the GSTR-1 JSON; **Accountant pack** a zip.
+3. **Sales return (GSTR-1)** shows each table. To see B2B rows, add a customer with a GSTIN under Customers and bill them (a GSTIN of another state gives IGST).
+4. **Input credit** → load a GSTR-2B JSON. A real one comes from gst.gov.in; for a trial, save a file like this and load it (the GSTIN must be the store's, `rtnprd` is MMYYYY):
+   `{"data":{"gstin":"33ABCDE1234F1Z7","rtnprd":"112026","docdata":{"b2b":[{"ctin":"33AAAFS1234K1ZI","trdnm":"SRI MURUGAN TRADERS","inv":[{"inum":"SMT/2627/412","dt":"27-11-2026","val":8760,"itcavl":"Y","items":[{"txval":5771.52,"cgst":144.29,"sgst":144.29,"igst":0}]}]}]}}}`
+5. Credit note: cancel a bill dated in an earlier month → the bill page offers **Print credit note**. Composition: in **GST settings** choose Composition scheme → new bills are bills of supply and the page shows CMP-08 (switch back to Regular afterwards).
+
+Demo GSTINs were changed on 2026-12-02 to ones with a correct check character (store `33ABCDE1234F1Z7`, supplier `33AAAFS1234K1ZI`); the local database was updated by hand, a fresh seed has them already.
+Local test data from the 2026-12-02 check: a trial GSTR-2B for November 2026 with two lines (one matches purchase SK10/2627/0001, one is not in purchases).
+
 ## Bill numbers
 
 `{store prefix}{counter}/{financial year}/{number}`, e.g. `SK1A/2627/0123` — store SK1, counter A, FY 2026-27, bill 123.
 Each counter has its own series, so offline counters never clash, and numbers never exceed GST's 16-character limit.
-Back-office documents use series `0`: purchases `SK10/2627/0001`, receipts `R0001`, expenses `E0001`, stock counts / wastage `A0001`, processing `Y0001`, transfers `T0001` (the letter keeps them apart).
+Back-office documents use series `0`: purchases `SK10/2627/0001`, receipts `R0001`, credit notes `C0001`, expenses `E0001`, stock counts / wastage `A0001`, processing `Y0001`, transfers `T0001` (the letter keeps them apart).
