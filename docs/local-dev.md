@@ -43,6 +43,22 @@ After a deliberate change to the bill or purchase maths, regenerate the shared f
 UPDATE_PARITY_FIXTURE=1 php artisan test --filter=CalculatorParity && npm test
 ```
 
+## Live demo link (tunnel from this Mac)
+
+A free Cloudflare quick tunnel gives the local app a public HTTPS address. Nothing is deployed: the app and its data stay on this Mac, and the link works only while both commands below are running.
+
+```bash
+brew install cloudflared               # once
+npm run build
+TRUSTED_PROXIES=127.0.0.1 PHP_CLI_SERVER_WORKERS=4 php artisan serve --no-reload --host=127.0.0.1 --port=8000
+cloudflared tunnel --no-autoupdate --url http://127.0.0.1:8000    # second terminal; prints https://….trycloudflare.com
+```
+
+- `TRUSTED_PROXIES=127.0.0.1` lets Laravel believe the tunnel's "this came over HTTPS" header (`config/trustedproxy.php`); without it the page loads with no styles. `--no-reload` is needed so `artisan serve` passes that setting on.
+- The address is random and changes every time the tunnel starts. Stop both commands (Ctrl+C) to take the demo offline.
+- Anyone with the link reaches the login page, and the demo logins below all use one simple password: share the link only with the people you are showing, and stop the tunnel afterwards.
+- Counters are per browser: on the visitor's device a manager must **Register this browser** before billing works there.
+
 ## Demo logins (local only — password for all: `password`)
 
 | Who                                     | Login              | Sees                           |

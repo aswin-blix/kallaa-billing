@@ -3,6 +3,13 @@
 > Append-only, newest entry at the top. One entry per working session or phase step: what was done, checks run, problems hit and how they were fixed, what is left.
 > Format: `## YYYY-MM-DD — short title`.
 
+## 2026-12-02 — Live demo link through a tunnel
+
+- Owner asked whether the app can be shown live for free "like Vercel". Vercel does not fit (no proper PHP, no PostgreSQL); offered a tunnel from the Mac or a free cloud host. Owner chose the tunnel.
+- Installed `cloudflared` (Homebrew). Added `config/trustedproxy.php` so the app trusts the tunnel's HTTPS header only when `TRUSTED_PROXIES` is set; noted it in `.env.example`; steps and cautions in local-dev.md.
+- Checked through the public address: `/up` 200, login page assets and redirects are https, cookies are `secure`, `sw.js` served.
+- Nothing deployed; the link lives only while the tunnel runs.
+
 ## 2026-12-01 — L1 and M8 settled, Phases 4–9 smoke-checked
 
 - Owner confirmed L1 (passcode login = billing only). For M8 the owner asked what is right and how other apps do it: looked up IGST Act s.10(1)(a) / (ca), an advance ruling on ex-factory sales, and Vyapar / Tally / GoFrugal help pages. The built rule stands (DECISIONS #59); no code change. Open point for an accountant: a registered out-of-state buyer who collects at the counter.
