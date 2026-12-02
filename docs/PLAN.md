@@ -35,19 +35,19 @@ It uses the old HSBill app (https://sivatask.free.nf) as a **functional referenc
 
 ## Phases
 
-| #   | Phase                   | Status                  | Scope                                                                                                                                                                                          |
-| --- | ----------------------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | Foundation              | ✅ Done                 | Postgres + RLS, tenancy (accounts → stores), app shell (sidebar, mobile tabs, Ctrl+K), Kallaa theme, en/ta i18n, numbering, seed data, isolation tests                                         |
-| 2   | Auth, roles, devices    | ✅ Done                 | Owner email/mobile login, manager store-code login, cashier passcode on approved counters, roles & permissions, staff page, counters page, licences                                            |
-| 3   | Masters                 | ✅ Done                 | Products (shared catalogue + per-store price/stock settings), categories, brands, units, customers, suppliers, payment methods, expense categories, bulk edit, Excel/CSV import, price history |
-| 4   | Purchases & stock core  | 🔍 Awaiting owner check | See "Phase 4 scope" below                                                                                                                                                                      |
-| 5   | Billing                 | 🔍 Awaiting owner check | Simple / Quick / Expert billing screens, weighing-scale barcodes, split & UPI payments, Receive (customer payments), receipts, thermal print, WhatsApp share                                   |
-| 6   | Cash & stock operations | 🔍 Awaiting owner check | See "Phase 6 scope" below                                                                                                                                                                      |
-| 7   | Dashboard & reports     | 🔍 Awaiting owner check | See "Phase 7 scope" below                                                                                                                                                                      |
-| 8   | Admin panel             | 🔍 Awaiting owner check | See "Phase 8 scope" below                                                                                                                                                                      |
-| 9   | Offline PWA             | 🔍 Awaiting owner check | See "Phase 9 scope" below                                                                                                                                                                      |
-| 10  | GST e-invoice           | Not started             | IRN + QR for B2B invoices through a GSP sandbox, then live                                                                                                                                     |
-| 11  | Launch                  | Not started             | Hostinger KVM 1 setup, CloudPanel, Postgres/Redis tuning for 4 GB ([SIZING.md](SIZING.md)), backups, domain kallaa.in — only after the owner confirms                                          |
+| #   | Phase                    | Status                                                             | Scope                                                                                                                                                                                          |
+| --- | ------------------------ | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Foundation               | ✅ Done                                                            | Postgres + RLS, tenancy (accounts → stores), app shell (sidebar, mobile tabs, Ctrl+K), Kallaa theme, en/ta i18n, numbering, seed data, isolation tests                                         |
+| 2   | Auth, roles, devices     | ✅ Done                                                            | Owner email/mobile login, manager store-code login, cashier passcode on approved counters, roles & permissions, staff page, counters page, licences                                            |
+| 3   | Masters                  | ✅ Done                                                            | Products (shared catalogue + per-store price/stock settings), categories, brands, units, customers, suppliers, payment methods, expense categories, bulk edit, Excel/CSV import, price history |
+| 4   | Purchases & stock core   | 🔍 Awaiting owner check                                            | See "Phase 4 scope" below                                                                                                                                                                      |
+| 5   | Billing                  | 🔍 Awaiting owner check                                            | Simple / Quick / Expert billing screens, weighing-scale barcodes, split & UPI payments, Receive (customer payments), receipts, thermal print, WhatsApp share                                   |
+| 6   | Cash & stock operations  | 🔍 Awaiting owner check                                            | See "Phase 6 scope" below                                                                                                                                                                      |
+| 7   | Dashboard & reports      | 🔍 Awaiting owner check                                            | See "Phase 7 scope" below                                                                                                                                                                      |
+| 8   | Admin panel              | 🔍 Awaiting owner check                                            | See "Phase 8 scope" below                                                                                                                                                                      |
+| 9   | Offline PWA              | 🔍 Awaiting owner check                                            | See "Phase 9 scope" below                                                                                                                                                                      |
+| 10  | GST e-invoice and filing | 🚧 In progress (research done, owner to choose scope and provider) | See "Phase 10 scope" below                                                                                                                                                                     |
+| 11  | Launch                   | Not started                                                        | Hostinger KVM 1 setup, CloudPanel, Postgres/Redis tuning for 4 GB ([SIZING.md](SIZING.md)), backups, domain kallaa.in — only after the owner confirms                                          |
 
 Status values: `Not started`, `⏭ Next`, `🚧 In progress`, `🔍 Awaiting owner check`, `✅ Done`.
 
@@ -110,6 +110,20 @@ Status values: `Not started`, `⏭ Next`, `🚧 In progress`, `🔍 Awaiting own
 - **Offline bills to check** page (owner / manager): accept or discard held bills, mark flagged bills as checked.
 - Installable app (manifest) with a service worker: the billing page and its files are cached; other pages show an offline notice.
 - Not in this phase: logging in while offline (a cashier must be logged in before the internet goes), UPI QR on offline receipts, offline cancel / receive / purchases, WhatsApp share of offline bills, iPhone/iPad as counters (Safari may clear offline data).
+
+### Phase 10 scope (GST filing help and e-invoice) — proposed 2026-12-02, not yet agreed
+
+Owner asked (2026-12-02) to start Phase 10, to follow the official GST rules, and to add features that make GST filing and input tax credit claims easy for store owners. Nothing is built until the owner picks the scope and the provider.
+
+- **10A — GST filing pack (needs no outside provider):**
+    - GST setup per store: regular, composition or unregistered; monthly or quarterly (QRMP) filing; HSN digits by turnover.
+    - GSTR-1 for a period: B2B invoices, B2C by state and rate, exempt / nil sales, HSN summary split B2B / B2C (Table 12), documents issued with number ranges and cancelled counts (Table 13); a "fix these first" list (missing HSN, wrong GSTIN, missing state); Excel and a portal-ready JSON file.
+    - GSTR-3B worksheet: sales tax by type, input tax credit, tax to pay.
+    - Input tax credit: upload the GSTR-2B file from the GST portal and match it with purchases (matched, in books but not in 2B, in 2B but not in books, amounts differ); flags for supplier bills unpaid near 180 days, credit to reverse for exempt sales, and purchases with no credit allowed.
+    - Composition shops: quarterly turnover figure for CMP-08; no input credit.
+    - One "accountant pack" download per month.
+- **10B — E-invoice (IRN + QR) for B2B invoices:** sandbox first, then live. Required by law only for a business whose turnover crossed ₹5 crore in any year since 2017-18, so many small shops will never need it.
+- Open points: credit notes (today a bill can only be cancelled in full; a bill cancelled after its month was filed needs a credit note in GSTR-1); filing straight to the GST portal from Kallaa (needs a paid GSP and OTP login) is not proposed for now; e-way bills are not proposed.
 
 ## Verification for every phase
 

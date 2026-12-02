@@ -3,6 +3,14 @@
 > Append-only, newest entry at the top. One entry per working session or phase step: what was done, checks run, problems hit and how they were fixed, what is left.
 > Format: `## YYYY-MM-DD — short title`.
 
+## 2026-12-02 — Phase 10 started: GST rules and provider research
+
+- Owner said "Start Phase 10", asked to follow official GST rules and to add features so owners can file GST and claim input credit easily.
+- Looked up: e-invoice threshold (₹5 crore, Rule 48(4), Notification 10/2023-CT) and the 30-day reporting limit (₹10 crore and above); GSTR-1 Table 12 / 13 changes (May 2025); GSTR-3B sales tax locked to GSTR-1 from the July 2025 period (GSTN advisory 606); input credit limited to GSTR-2B (s.16(2)(aa)), 180-day payment rule (Rule 37), exempt-sales reversal (Rule 42); composition scheme (₹1.5 crore, CMP-08, GSTR-4). Most pages found were secondary; the primary text of each rule is to be read and cited in DECISIONS as that part is built.
+- E-invoice providers: IRIS IRP (government-authorised portal) says its core APIs are free after sandbox testing; Adaequare publishes low per-IRN prices; ClearTax, Masters India and Cygnet publish none. Prices are unconfirmed.
+- Checked the app's data: stores, customers and suppliers hold GSTIN and state code; products hold HSN and GST rate; purchases hold supplier invoice number, date and tax split. No composition setting and no credit notes yet.
+- Proposed scope written into PLAN.md. No code. Waiting for the owner's choices.
+
 ## 2026-12-02 — Live demo link through a tunnel
 
 - Owner asked whether the app can be shown live for free "like Vercel". Vercel does not fit (no proper PHP, no PostgreSQL); offered a tunnel from the Mac or a free cloud host. Owner chose the tunnel.

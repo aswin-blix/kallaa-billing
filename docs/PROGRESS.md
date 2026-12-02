@@ -15,6 +15,8 @@ _Last updated: 2026-12-02 (demo tunnel from the Mac added; nothing deployed; app
 
 - **Live demo link (2026-12-02):** the owner asked for a free way to show the app live. Chosen: a Cloudflare quick tunnel from this Mac (steps in [local-dev.md](local-dev.md#live-demo-link-tunnel-from-this-mac)). Added `config/trustedproxy.php` (reads `TRUSTED_PROXIES`, empty by default). Not a deployment; Phase 11 is untouched.
 
+- **Phase 10 started (2026-12-02), research step only:** the owner widened it to GST filing help and input tax credit claims. Rules and provider options were looked up; the proposed scope (10A filing pack, 10B e-invoice) is in [PLAN.md](PLAN.md). **Waiting for the owner** to choose the scope order, the e-invoice provider (suggested: IRIS IRP sandbox first, Adaequare as fallback; prices not yet confirmed with the providers) and whether credit notes are added. No code written.
+
 ## Last check results (after the last audit fix, 63d320e)
 
 | Check                                  | Result     |
