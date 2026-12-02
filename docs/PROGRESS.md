@@ -9,7 +9,7 @@ _Last updated: 2026-12-02 (Phase 12B built: price lists, awaiting owner check; 1
 
 - **Phases 1–9 are built locally.** Phase 9 (offline billing) passes all automated checks and was tested in the browser with the network switched off. Waiting for the owner to check Phases 4–9.
 - Phase 4 was clicked through too (purchases list, post draft with payment, record payment, cancel, stock balance, movements, opening stock).
-- Local server: `php artisan serve` on http://127.0.0.1:8000 (see [local-dev.md](local-dev.md)). This browser profile is registered as counter A of SK Supermarket.
+- Local server: `php artisan serve --port=8010` (port 8000 on this Mac is used by another app; see [local-dev.md](local-dev.md)). A browser needs to be registered as a counter (Store → Counters) before it can bill.
 - Git repo on `main` (first commits 2026-11-29, no remote). Commit regularly. Nothing deployed.
 - A one-page system diagram is at the top of [ARCHITECTURE.md](ARCHITECTURE.md); it must be updated with any change to a service, store, boundary or call path.
 
@@ -133,6 +133,8 @@ _Last updated: 2026-12-02 (Phase 12B built: price lists, awaiting owner check; 1
 5. Phase 12: 12A and 12B are built and wait for the owner's check. Next, when the owner asks: 12C office invoice, quotation, order and delivery challan. See [PLAN.md](PLAN.md) "Phase 12 proposal".
 
 ### Handoff notes (2026-12-02, Phase 12B)
+
+- **Session ended 2026-12-02; the owner continues in a new chat.** Start by reading README → PROGRESS → PLAN. Nothing is half-done: working tree clean, all six checks green. Next is the owner's check of 12A / 12B; 12C only when the owner asks.
 
 - Migration `2026_12_02_000500` (price_lists, price_list_items with RLS; customers.price_list_id; sales.price_list_name) ran locally as owner.
 - The rule lives in `App\Support\Sales\PriceLists::price` and `resources/js/lib/priceList.ts`; `tests/fixtures/price-list-parity.json` keeps the two in step.

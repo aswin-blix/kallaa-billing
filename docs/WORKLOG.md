@@ -13,6 +13,7 @@
 - Problem hit: a first version accepted any offline rate when the customer record had changed since the catalogue download, but a customer's "last changed" moves with every credit bill. Dropped: a rate from a list that changed while offline is held for a manager instead.
 - Browser check (Murugan Stores owner, port 8010): list made, rates saved, customer put on it, bill line moved ₹46 → ₹44 with the label; phone width and Tamil. Fixed two layout problems the check found (pop-up over the Save button; save bar under the phone menu and over the sidebar). Test list, counter and customer setting removed afterwards.
 - Left: owner check of 12A and 12B; then 12C when asked.
+- Session ended here; the owner will continue in a new chat.
 
 ## 2026-12-02 — Phase 12A built: business type and service items
 
