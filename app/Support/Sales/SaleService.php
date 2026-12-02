@@ -6,6 +6,7 @@ use App\Models\Customer;
 use App\Models\Device;
 use App\Models\Einvoice;
 use App\Models\PaymentMethod;
+use App\Models\PriceList;
 use App\Models\Product;
 use App\Models\Sale;
 use App\Models\StockMovement;
@@ -155,6 +156,16 @@ class SaleService
             $products = $products->union($missing); // union keeps the id keys (merge re-indexes)
         }
 
+        // The customer first (locked: credit is checked below), so their price list sets the expected rates.
+        // Nothing above takes a lock, so the order stays customer → document → stock.
+        $customer = null;
+        if (! empty($data['customer_id'])) {
+            /** @var Customer $customer */
+            $customer = Customer::query()->whereKey((string) $data['customer_id'])->lockForUpdate()->firstOrFail();
+        }
+        $priceList = PriceLists::of($customer);
+        $fixedPrices = $priceList ? PriceLists::fixedPrices($priceList, array_values(array_unique($ids))) : [];
+
         $lines = [];
         foreach ($input as $i => $line) {
             $product = $products->get((string) $line['product_id']);
@@ -163,14 +174,15 @@ class SaleService
             }
 
             $storePrice = StockLedger::dec((string) $product->getAttribute('store_price'), 2);
-            $rate = isset($line['rate']) && $line['rate'] !== '' ? StockLedger::dec((string) $line['rate'], 2) : $storePrice;
+            // The customer's rate: their price list's, or the store's selling price.
+            $expected = $priceList ? PriceLists::price($storePrice, (string) $priceList->discount_pct, $fixedPrices[$product->id] ?? null) : $storePrice;
+            $rate = isset($line['rate']) && $line['rate'] !== '' ? StockLedger::dec((string) $line['rate'], 2) : $expected;
             $pct = StockLedger::dec((string) ($line['discount_pct'] ?? 0), 2);
             $qty = StockLedger::dec((string) $line['qty'], 3);
-            $ignored = [];
 
-            if (! $canChangePrice && ! $trusted && bccomp($rate, $storePrice, 2) !== 0) {
-                if ($offline !== null && $this->wasPriceDuring($product, $store->id, $rate, $this->offlineTime($offline['sold_at'], $ignored), $offline['catalogue_at'])) {
-                    $issues[] = self::issue('price_changed', ':product was billed at :old; the price is now :new.', ['product' => $product->name, 'old' => $rate, 'new' => $storePrice]);
+            if (! $canChangePrice && ! $trusted && bccomp($rate, $expected, 2) !== 0) {
+                if ($offline !== null && $this->offlineRateWasRight($product, $store->id, $rate, $offline, $priceList, $fixedPrices[$product->id] ?? null)) {
+                    $issues[] = self::issue('price_changed', ':product was billed at :old; the price is now :new.', ['product' => $product->name, 'old' => $rate, 'new' => $expected]);
                 } else {
                     throw ValidationException::withMessages(["items.{$i}.rate" => __('Only a manager can change prices or give discounts.')]);
                 }
@@ -198,11 +210,6 @@ class SaleService
             throw ValidationException::withMessages(['bill_discount' => __('Only a manager can change prices or give discounts.')]);
         }
 
-        $customer = null;
-        if (! empty($data['customer_id'])) {
-            /** @var Customer $customer */
-            $customer = Customer::query()->whereKey((string) $data['customer_id'])->lockForUpdate()->firstOrFail();
-        }
         $isInterstate = self::isInterstate($store->state_code, $customer?->gstin, $customer?->state_code);
 
         try {
@@ -272,6 +279,7 @@ class SaleService
             'customer_name' => $customer->name ?? (($data['customer_name'] ?? null) ?: null),
             'customer_phone' => (($data['customer_phone'] ?? null) ?: null) ?? $customer?->phone,
             'customer_gstin' => $customer?->gstin,
+            'price_list_name' => $priceList?->name,
             'is_tax_invoice' => $isTaxInvoice,
             'is_interstate' => $isInterstate,
             ...$totals,
@@ -592,7 +600,32 @@ class SaleService
      *
      * @param  numeric-string  $rate
      */
-    private function wasPriceDuring(Product $product, string $storeId, string $rate, CarbonInterface $soldAt, ?string $catalogueAt): bool
+    /**
+     * An offline bill's rate differs from today's: was it right on the counter when the bill was made?
+     * Yes when it was that time's selling price (the counter may not have known of the customer's list
+     * yet), or that time's selling price under the customer's list rule. A rate from a list that was
+     * changed while the counter was offline can't be rebuilt, so that bill is held for a manager.
+     *
+     * @param  numeric-string  $rate
+     * @param  array{number: string, sold_at: string, trusted: bool, created_by: int|null, synced_by: int|null, issues: list<array{code: string, message: string}>, catalogue_at: string|null}  $offline
+     */
+    private function offlineRateWasRight(Product $product, string $storeId, string $rate, array $offline, ?PriceList $list, ?string $fixed): bool
+    {
+        $ignored = [];
+        $soldAt = $this->offlineTime($offline['sold_at'], $ignored);
+        if ($this->wasPriceDuring($product, $storeId, $rate, $soldAt, $offline['catalogue_at'])) {
+            return true;
+        }
+
+        return $list !== null && $fixed === null
+            && $this->wasPriceDuring($product, $storeId, $rate, $soldAt, $offline['catalogue_at'], fn (string $p) => PriceLists::price($p, (string) $list->discount_pct, null));
+    }
+
+    /**
+     * @param  numeric-string  $rate
+     * @param  (callable(numeric-string): numeric-string)|null  $asBilled  turns that time's selling price into the rate the counter would bill
+     */
+    private function wasPriceDuring(Product $product, string $storeId, string $rate, CarbonInterface $soldAt, ?string $catalogueAt, ?callable $asBilled = null): bool
     {
         $from = $soldAt;
         if ($catalogueAt !== null) {
@@ -627,7 +660,7 @@ class SaleService
         foreach ($moments as $moment) {
             $store = $this->priceAt($changes, $storeId, $moment, $current['store']);
             $price = $store ?? $this->priceAt($changes, null, $moment, $current['account']);
-            if ($price !== null && bccomp(StockLedger::dec($price, 2), $rate, 2) === 0) {
+            if ($price !== null && bccomp($asBilled ? $asBilled(StockLedger::dec($price, 2)) : StockLedger::dec($price, 2), $rate, 2) === 0) {
                 return true;
             }
         }

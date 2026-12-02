@@ -6,11 +6,13 @@ use App\Models\Category;
 use App\Models\Customer;
 use App\Models\Device;
 use App\Models\PaymentMethod;
+use App\Models\PriceList;
 use App\Models\Product;
 use App\Models\Store;
 use App\Models\User;
 use App\Support\Counters\CounterDevices;
 use App\Support\Einvoice\EinvoiceService;
+use App\Support\Sales\PriceLists;
 use App\Support\Sales\SaleService;
 use App\Support\Sales\ScaleBarcode;
 use App\Support\Sales\UpiQr;
@@ -127,9 +129,15 @@ class BillingController extends Controller
                 ->when(strlen($digits) >= 3, fn ($q) => $q->orWhere('phone', 'like', '%'.$digits.'%'))))
             ->orderBy('name')
             ->limit(15)
-            ->get(['id', 'code', 'name', 'phone', 'gstin', 'state_code', 'credit_limit', 'due_amount']);
+            ->get(['id', 'code', 'name', 'phone', 'gstin', 'state_code', 'credit_limit', 'due_amount', 'price_list_id']);
 
         return response()->json(['data' => $customers]);
+    }
+
+    /** A price list's rates, for a counter that has no offline catalogue. A switched-off list is "no list". */
+    public function priceList(PriceList $priceList): JsonResponse
+    {
+        return response()->json(['data' => $priceList->is_active ? PriceLists::present($priceList) : null]);
     }
 
     public function store(Request $request, EinvoiceService $einvoices): RedirectResponse

@@ -13,6 +13,7 @@ import {
     Printer,
     Search,
     ShoppingCart,
+    Tags,
     Trash2,
     UserPlus,
     UserRound,
@@ -45,11 +46,14 @@ import { printReceipt } from '@/lib/offline/receipt';
 import { keepBillingOffline } from '@/lib/offline/serviceWorker';
 import type { OfflineReceipt } from '@/lib/offline/receipt';
 import { round } from '@/lib/purchase';
+import { priceFor, reprice } from '@/lib/priceList';
+import type { PriceList } from '@/lib/priceList';
 import { calculateSale, uuidv7, whatsappLink } from '@/lib/sale';
 import {
     catalogue as catalogueRoute,
     customers as customersRoute,
     lookup,
+    priceList as priceListRoute,
     review as reviewRoute,
     store as storeSale,
     sync as syncRoute,
@@ -93,6 +97,7 @@ type Customer = {
     state_code: string | null;
     credit_limit: string;
     due_amount: string;
+    price_list_id?: string | null;
 };
 type Payment = { payment_method_id: string; amount: string; reference: string };
 type Method = { id: string; name: string; kind: string };
@@ -105,6 +110,8 @@ type Bill = {
     customerPhone: string;
     billDiscount: string;
     notes: string;
+    /** The customer's price list (wholesale / dealer rates), if they have one. */
+    priceList: PriceList | null;
 };
 type Held = Bill & { heldAt: string };
 type SavedSale = {
@@ -173,6 +180,7 @@ const blankBill = (): Bill => ({
     customerPhone: '',
     billDiscount: '',
     notes: '',
+    priceList: null,
 });
 const cartKey = () => `kallaa.billing.cart.${storeKey.value}`;
 const heldKey = () => `kallaa.billing.held.${storeKey.value}`;
@@ -221,6 +229,20 @@ function parseLine(v: unknown): Line | null {
     };
 }
 
+function parsePriceList(v: unknown): PriceList | null {
+    if (
+        !isObject(v) ||
+        typeof v.id !== 'string' ||
+        typeof v.name !== 'string' ||
+        typeof v.discount_pct !== 'string'
+    )
+        return null;
+    const prices = isObject(v.prices)
+        ? (v.prices as Record<string, string>)
+        : {};
+    return { id: v.id, name: v.name, discount_pct: v.discount_pct, prices };
+}
+
 function parseBill(v: unknown): Bill | null {
     if (!isObject(v) || !Array.isArray(v.lines)) return null;
     const customer =
@@ -237,6 +259,7 @@ function parseBill(v: unknown): Bill | null {
         customerPhone: text(v.customerPhone),
         billDiscount: text(v.billDiscount),
         notes: text(v.notes),
+        priceList: customer ? parsePriceList(v.priceList) : null,
     };
 }
 
@@ -302,7 +325,7 @@ function addItem(item: Item, qty?: string): void {
         key,
         item,
         qty: trim(round(addQty, 3)),
-        rate: trim(item.price),
+        rate: trim(priceFor(bill.value.priceList, item.id, item.price)),
         discount_pct: '',
     });
     flash(key);
@@ -504,6 +527,34 @@ function chooseCustomer(c: Customer | null): void {
         bill.value.customerPhone = c.phone ?? '';
     }
     customerOpen.value = false;
+    void applyPriceList(c);
+}
+
+/** Where the customer's price list comes from: the local catalogue, else the server. */
+async function findPriceList(id: string): Promise<PriceList | null> {
+    const cat = offline.catalogue.value;
+    const local = cat?.priceLists?.find((l) => l.id === id);
+    if (local) return local;
+    try {
+        const response = await fetch(priceListRoute.url(id), {
+            headers: { Accept: 'application/json' },
+        });
+        if (!response.ok) return null;
+        return ((await response.json()) as { data: PriceList | null }).data;
+    } catch {
+        return null;
+    }
+}
+
+/**
+ * Bill at the customer's rates: every line still at the old rate moves to the new one (a rate a
+ * manager typed in is left alone), and items added later get it too.
+ */
+async function applyPriceList(c: Customer | null): Promise<void> {
+    const list = c?.price_list_id ? await findPriceList(c.price_list_id) : null;
+    if (bill.value.customer?.id !== c?.id) return; // changed again meanwhile
+    reprice(bill.value.lines, bill.value.priceList, list);
+    bill.value.priceList = list;
 }
 
 /* ---------- Hold / resume ---------- */
@@ -1496,6 +1547,18 @@ const qtyText = (v: string | number, d: number) =>
                                     })
                                 }}</span></template
                             >
+                        </p>
+                        <p
+                            v-if="bill.priceList"
+                            class="mt-1 inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary"
+                            data-test="price-list-chip"
+                        >
+                            <Tags class="size-3" aria-hidden="true" />
+                            {{
+                                t(':list prices', {
+                                    list: bill.priceList.name,
+                                })
+                            }}
                         </p>
                     </div>
                     <Button

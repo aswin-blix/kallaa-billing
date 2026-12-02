@@ -1,4 +1,5 @@
 import { kvGet, kvSet } from '@/lib/offline/db';
+import type { PriceList } from '@/lib/priceList';
 
 /** Product as the billing screen uses it (same shape as billing/lookup). */
 export type CatalogueItem = {
@@ -32,6 +33,7 @@ export type CatalogueCustomer = {
     state_code: string | null;
     credit_limit: string;
     due_amount: string;
+    price_list_id?: string | null;
 };
 
 export type Numbering = {
@@ -68,6 +70,8 @@ export type Catalogue = {
     numbering: Numbering | null;
     products: CatalogueItem[];
     customers: CatalogueCustomer[];
+    /** Wholesale / dealer rates (absent in a catalogue saved before Phase 12B). */
+    priceLists?: PriceList[];
     paymentMethods: { id: string; name: string; kind: string }[];
     categories: { id: string; name: string; name_ta: string | null }[];
 };

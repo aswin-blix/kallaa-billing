@@ -74,6 +74,17 @@ export function toNumber(value: Dec): number {
     return Number(`${negative ? '-' : ''}${whole}.${fraction}`);
 }
 
+/** The value as fixed text with `places` decimals (rounded half away from zero), like bcmath's output. */
+export function toText(value: Dec, places = 2): string {
+    const rounded = round(value, places);
+    const negative = rounded < 0n;
+    const absolute = (negative ? -rounded : rounded) / pow10(SCALE - places);
+    const digits = String(absolute).padStart(places + 1, '0');
+    const whole = places > 0 ? digits.slice(0, -places) : digits;
+    const fraction = places > 0 ? `.${digits.slice(-places)}` : '';
+    return `${negative ? '-' : ''}${whole}${fraction}`;
+}
+
 /** Round a plain number half away from zero, without float surprises (1.005 → 1.01). */
 export const roundNumber = (value: number, places = 2): number =>
     toNumber(round(dec(value, SCALE), places));

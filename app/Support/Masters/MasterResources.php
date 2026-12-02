@@ -7,6 +7,7 @@ use App\Models\Category;
 use App\Models\Customer;
 use App\Models\ExpenseCategory;
 use App\Models\PaymentMethod;
+use App\Models\PriceList;
 use App\Models\Supplier;
 use App\Models\Unit;
 use App\Support\Tenancy\TenantContext;
@@ -200,6 +201,7 @@ class MasterResources
                 'pincode' => ['nullable', 'digits:6'],
                 'gstin' => ['nullable', 'string', 'size:15', 'regex:/^[0-9]{2}[A-Z0-9]{13}$/i'],
                 'credit_limit' => [$key === 'customers' ? 'nullable' : 'prohibited', 'numeric', 'min:0', 'max:99999999'],
+                'price_list_id' => [$key === 'customers' ? 'nullable' : 'prohibited', 'uuid', Rule::exists('price_lists', 'id')->where('account_id', $accountId)],
                 'opening_balance' => ['nullable', 'numeric', 'between:-99999999,99999999'],
                 'notes' => ['nullable', 'string', 'max:500'],
                 'is_active' => ['boolean'],
@@ -245,6 +247,7 @@ class MasterResources
                 ['key' => 'phone', 'label' => 'Phone'],
                 ['key' => 'city', 'label' => 'City'],
                 $isCustomer ? ['key' => 'credit_limit', 'label' => 'Credit limit', 'type' => 'money'] : null,
+                $isCustomer ? ['key' => 'price_list_name', 'label' => 'Price list'] : null,
                 ['key' => 'opening_balance', 'label' => $isCustomer ? 'Opening due' : 'Opening payable', 'type' => 'money'],
                 ['key' => 'is_active', 'label' => 'Active', 'type' => 'boolean'],
             ])),
@@ -259,11 +262,19 @@ class MasterResources
                 ['key' => 'pincode', 'label' => 'PIN code', 'type' => 'text', 'inputmode' => 'numeric'],
                 ['key' => 'state', 'label' => 'State', 'type' => 'text', 'default' => 'Tamil Nadu'],
                 $isCustomer ? ['key' => 'credit_limit', 'label' => 'Credit limit', 'type' => 'money', 'default' => '0', 'hint' => '0 means this customer must pay in full.'] : null,
+                $isCustomer ? ['key' => 'price_list_id', 'label' => 'Price list', 'type' => 'select', 'options' => $this->priceListOptions(), 'placeholder' => 'Normal prices', 'hint' => 'Wholesale or dealer rates. Bills for this customer use them by themselves.'] : null,
                 ['key' => 'opening_balance', 'label' => $isCustomer ? 'Opening due (they owe you)' : 'Opening payable (you owe them)', 'type' => 'money', 'default' => '0'],
                 ['key' => 'notes', 'label' => 'Notes', 'type' => 'textarea', 'wide' => true],
                 ['key' => 'is_active', 'label' => 'Active', 'type' => 'checkbox', 'default' => true],
             ])),
         ];
+    }
+
+    /** @return array<int, array{0: string, 1: string}> */
+    private function priceListOptions(): array
+    {
+        return PriceList::query()->orderByDesc('is_active')->orderBy('name')->get(['id', 'name', 'is_active'])
+            ->map(fn (PriceList $l) => [$l->id, $l->is_active ? $l->name : $l->name.' ('.__('switched off').')'])->values()->all();
     }
 
     /** @return array<int, array{0: string, 1: string}> */

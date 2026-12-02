@@ -76,6 +76,9 @@ class MasterController extends Controller
         if ($resource === 'categories') {
             $query->with('parent:id,name');
         }
+        if ($resource === 'customers') {
+            $query->with('priceList:id,name');
+        }
 
         $page = $query->paginate(50)->withQueryString()->through(fn (Model $row) => $this->present($resource, $row));
 
@@ -222,6 +225,11 @@ class MasterController extends Controller
         if ($resource === 'categories') {
             $data['parent_name'] = $row->getRelation('parent')?->getAttribute('name');
             unset($data['parent']);
+        }
+
+        if ($resource === 'customers') {
+            $data['price_list_name'] = $row->getRelation('priceList')?->getAttribute('name');
+            unset($data['price_list']);
         }
 
         if ($resource === 'units') {

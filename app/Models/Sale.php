@@ -63,11 +63,12 @@ use Illuminate\Support\Facades\URL;
  * @property list<array{code: string, message: string}>|null $sync_issues
  * @property Carbon|null $reviewed_at
  * @property int|null $reviewed_by
+ * @property string|null $price_list_name
  * @property-read numeric-string $balance_due
  */
 #[Fillable([
     'id', 'account_id', 'store_id', 'number', 'status', 'sale_date', 'sold_at', 'counter_code', 'device_id', 'mode',
-    'customer_id', 'customer_name', 'customer_phone', 'customer_gstin', 'is_tax_invoice', 'is_interstate',
+    'customer_id', 'customer_name', 'customer_phone', 'customer_gstin', 'price_list_name', 'is_tax_invoice', 'is_interstate',
     'item_count', 'total_qty', 'gross_amount', 'line_discount', 'bill_discount', 'taxable_amount', 'cgst_amount',
     'sgst_amount', 'igst_amount', 'round_off', 'grand_total', 'paid_amount', 'tendered_amount', 'change_returned',
     'refunded_amount', 'cost_amount', 'notes', 'created_by', 'cancelled_by', 'cancelled_at', 'cancel_reason',

@@ -62,6 +62,7 @@ const props = defineProps<{
         customer_name: string | null;
         customer_phone: string | null;
         customer_gstin: string | null;
+        price_list_name: string | null;
         is_tax_invoice: boolean;
         is_interstate: boolean;
         item_count: number;
@@ -455,6 +456,12 @@ const shareText = () =>
                     >
                     <template v-if="sale.customer_gstin">
                         · GSTIN {{ sale.customer_gstin }}</template
+                    >
+                    <template v-if="sale.price_list_name">
+                        ·
+                        {{
+                            t(':list prices', { list: sale.price_list_name })
+                        }}</template
                     >
                 </p>
                 <ul v-if="sale.payments.length" class="divide-y text-sm">

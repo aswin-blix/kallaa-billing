@@ -7,6 +7,7 @@ use App\Models\Customer;
 use App\Models\Device;
 use App\Models\Licence;
 use App\Models\PaymentMethod;
+use App\Models\PriceList;
 use App\Models\Sale;
 use App\Models\Store;
 use App\Models\SyncFailure;
@@ -14,6 +15,7 @@ use App\Models\User;
 use App\Support\Counters\CounterDevices;
 use App\Support\Numbering\DocumentNumber;
 use App\Support\Numbering\FiscalYear;
+use App\Support\Sales\PriceLists;
 use App\Support\Sales\SaleService;
 use App\Support\Stock\InsufficientStock;
 use App\Support\Stock\StockLedger;
@@ -125,7 +127,10 @@ class OfflineBillingController extends Controller
             ] : null,
             'products' => self::PRODUCTS_SLOT,
             'customers' => Customer::query()->where('is_active', true)->orderBy('name')->limit(self::MAX_CUSTOMERS)
-                ->get(['id', 'code', 'name', 'phone', 'gstin', 'state_code', 'credit_limit', 'due_amount']),
+                ->get(['id', 'code', 'name', 'phone', 'gstin', 'state_code', 'credit_limit', 'due_amount', 'price_list_id']),
+            // Wholesale / dealer rates, so a list customer gets their rate offline too.
+            'priceLists' => PriceList::query()->where('is_active', true)->orderBy('name')->get()
+                ->map(fn (PriceList $list) => PriceLists::present($list))->values(),
             'paymentMethods' => PaymentMethod::query()->where('is_active', true)->orderBy('sort')->get(['id', 'name', 'kind']),
             'categories' => Category::query()->where('is_active', true)->orderBy('name')->get(['id', 'name', 'name_ta']),
         ];

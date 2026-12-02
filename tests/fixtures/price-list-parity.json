@@ -1,0 +1,76 @@
+{
+    "cases": [
+        {
+            "storePrice": "100",
+            "discountPct": "10",
+            "fixed": null,
+            "expected": "90.00"
+        },
+        {
+            "storePrice": "99.99",
+            "discountPct": "7.5",
+            "fixed": null,
+            "expected": "92.49"
+        },
+        {
+            "storePrice": "10.05",
+            "discountPct": "5",
+            "fixed": null,
+            "expected": "9.55"
+        },
+        {
+            "storePrice": "1.10",
+            "discountPct": "50",
+            "fixed": null,
+            "expected": "0.55"
+        },
+        {
+            "storePrice": "0.01",
+            "discountPct": "50",
+            "fixed": null,
+            "expected": "0.01"
+        },
+        {
+            "storePrice": "3.30",
+            "discountPct": "15",
+            "fixed": null,
+            "expected": "2.81"
+        },
+        {
+            "storePrice": "45.5",
+            "discountPct": "12.5",
+            "fixed": "",
+            "expected": "39.81"
+        },
+        {
+            "storePrice": "1234.56",
+            "discountPct": "90",
+            "fixed": null,
+            "expected": "123.46"
+        },
+        {
+            "storePrice": "250",
+            "discountPct": "0",
+            "fixed": null,
+            "expected": "250.00"
+        },
+        {
+            "storePrice": "0",
+            "discountPct": "20",
+            "fixed": null,
+            "expected": "0.00"
+        },
+        {
+            "storePrice": "250",
+            "discountPct": "10",
+            "fixed": "199.5",
+            "expected": "199.50"
+        },
+        {
+            "storePrice": "250",
+            "discountPct": "0",
+            "fixed": "260",
+            "expected": "260.00"
+        }
+    ]
+}

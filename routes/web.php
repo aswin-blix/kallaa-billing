@@ -16,6 +16,7 @@ use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\GstController;
 use App\Http\Controllers\MasterController;
 use App\Http\Controllers\OfflineBillingController;
+use App\Http\Controllers\PriceListController;
 use App\Http\Controllers\ProcessingController;
 use App\Http\Controllers\ProductBulkController;
 use App\Http\Controllers\ProductController;
@@ -121,6 +122,13 @@ Route::middleware(['auth', 'shop'])->group(function () {
         Route::put('masters/{resource}/{id}', [MasterController::class, 'update'])->where('resource', $resources)->whereUuid('id')->name('masters.update');
         Route::delete('masters/{resource}/{id}', [MasterController::class, 'destroy'])->where('resource', $resources)->whereUuid('id')->name('masters.destroy');
         Route::post('masters/units/system/{systemUnit}', [MasterController::class, 'enableSystemUnit'])->whereNumber('systemUnit')->name('masters.units.enable-system');
+
+        Route::get('price-lists', [PriceListController::class, 'index'])->name('price-lists.index');
+        Route::post('price-lists', [PriceListController::class, 'store'])->name('price-lists.store');
+        Route::get('price-lists/{priceList}', [PriceListController::class, 'show'])->whereUuid('priceList')->name('price-lists.show');
+        Route::put('price-lists/{priceList}', [PriceListController::class, 'update'])->whereUuid('priceList')->name('price-lists.update');
+        Route::delete('price-lists/{priceList}', [PriceListController::class, 'destroy'])->whereUuid('priceList')->name('price-lists.destroy');
+        Route::put('price-lists/{priceList}/items', [PriceListController::class, 'saveItems'])->whereUuid('priceList')->name('price-lists.items');
     });
 
     Route::middleware('can:settings.store')->group(function () {
@@ -142,6 +150,7 @@ Route::middleware(['auth', 'shop'])->group(function () {
             Route::get('billing/lookup', [BillingController::class, 'lookup'])->name('billing.lookup');
             Route::get('billing/catalogue', [OfflineBillingController::class, 'catalogue'])->name('billing.catalogue');
             Route::get('billing/customers', [BillingController::class, 'customers'])->name('billing.customers');
+            Route::get('billing/price-lists/{priceList}', [BillingController::class, 'priceList'])->whereUuid('priceList')->name('billing.price-list');
             Route::get('billing/upi-qr', [BillingController::class, 'upiQr'])->name('billing.upi-qr');
 
             Route::get('sales', [SaleController::class, 'index'])->name('sales.index');

@@ -7,6 +7,7 @@ import {
     Plus,
     QrCode,
     ArrowLeftRight,
+    BadgePercent,
     Banknote,
     Boxes,
     ChartColumn,
@@ -49,6 +50,7 @@ import { index as countersIndex } from '@/routes/counters';
 import { index as dayClosingIndex } from '@/routes/day-closing';
 import { index as expensesIndex } from '@/routes/expenses';
 import { index as mastersIndex } from '@/routes/masters';
+import { index as priceListsIndex } from '@/routes/price-lists';
 import { index as processingIndex } from '@/routes/processing';
 import { index as productsIndex } from '@/routes/products';
 import { index as purchasesIndex } from '@/routes/purchases';
@@ -125,6 +127,13 @@ export const appNavigation: AppNavGroup[] = [
                 href: mastersIndex('customers'),
                 permission: masters,
                 keywords: 'credit outstanding party',
+            },
+            {
+                title: 'Price lists',
+                icon: BadgePercent,
+                href: priceListsIndex(),
+                permission: masters,
+                keywords: 'wholesale dealer rate special price discount',
             },
         ],
     },
