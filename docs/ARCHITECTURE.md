@@ -144,6 +144,14 @@ Account (a business)  ──<  Store (a shop, login_code e.g. SKS1, invoice_pref
 - `products.item_type` goods | service (`Product::isService()`); check constraint `item_type = 'goods' OR track_stock = false`. `ProductController::validated()` clears stock, MRP, barcode, scale code and second unit for services and checks SAC (99…) vs HSN. Every stock path already skips `track_stock = false`, so services need no special case there.
 - `sale_items.is_service` (set in `SaleService::store`) drives `Gstr1Builder::SERVICE_UQC` ("NA", quantity 0) and the e-invoice `IsServc`.
 
+## Price lists (Phase 12B)
+
+- Tables: `price_lists` (account, name unique per account, `discount_pct` 0–90, `is_active`) and `price_list_items` (one fixed `price` per list and product); both account RLS with composite FKs. `customers.price_list_id` (FK restrict, so a list in use can't be deleted); `sales.price_list_name` snapshot.
+- Rule: `App\Support\Sales\PriceLists::price(storePrice, pct, fixed)`, mirrored by `listPrice()` / `priceFor()` in `resources/js/lib/priceList.ts`; `tests/fixtures/price-list-parity.json` is checked by `PriceListParityTest` and `priceList.test.ts`. `PriceLists::of($customer)` returns the active list or null.
+- `SaleService::store` loads and locks the customer before the lines loop (nothing before it locks, so the order stays customer → document → stock), works out each line's expected rate from the list, and compares a cashier's rate with that. Offline: `offlineRateWasRight()` = `wasPriceDuring()` on the normal price, or on the list rule applied to that time's price (`$asBilled` callback).
+- Billing screen: customers carry `price_list_id`; the list comes from the offline catalogue (`priceLists`) or `GET billing/price-lists/{priceList}` (`billing.price-list`). `Bill.priceList` is kept in localStorage with the cart; `reprice()` moves lines still at the old rate.
+- Back office: `PriceListController` (`price-lists.*` under `masters.manage`): index, show (sellable products of the current store with rule and fixed rate, 50 a page), update, destroy, `saveItems` (up to 200 rows, empty = remove, MRP check). Customer field in `MasterResources::party()`.
+
 ## Admin panel (Phase 8)
 
 - Routes `/admin/*` (`admin.` names) use `auth`, `platform.admin` (`EnsurePlatformAdmin`: 403 unless `is_platform_admin`, then runs the request inside `TenantContext::runAsSystem`) and `RequirePassword`. `EnsurePlatformAdmin` is in the middleware priority list before `SubstituteBindings`, so `{account}` / `{store}` bind inside the system context.

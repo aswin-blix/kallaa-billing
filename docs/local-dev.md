@@ -161,6 +161,15 @@ Local test data from the 2026-12-02 check: bills SK1A/2627/0009 and 0010 to Laks
 
 Local data: Murugan Stores is back to "not answered" after the 2026-12-02 check. Port 8000 may be taken by another app on this Mac; use `php artisan serve --port=8010`.
 
+## Trying price lists (Phase 12B)
+
+1. Log in as a store owner or manager → **Billing → Price lists** → add "Wholesale" at 5% below the selling price. The rates page shows every item's rate by the rule; type your own rate for one item and **Save rates** (a rate above the MRP is refused).
+2. **Customers** → edit a customer → **Price list: Wholesale**.
+3. On a counter, add items, then choose that customer: the rates change and "Wholesale prices" shows under the name. Remove the customer and they go back.
+4. Log in as a cashier: bills for that customer can only be made at the list rate; a walk-in can't get it.
+
+Local data: no price list is set up in the demo data (the test list from the 2026-12-02 check was removed).
+
 ## Bill numbers
 
 `{store prefix}{counter}/{financial year}/{number}`, e.g. `SK1A/2627/0123` — store SK1, counter A, FY 2026-27, bill 123.

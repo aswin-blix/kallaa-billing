@@ -48,7 +48,7 @@ It uses the old HSBill app (https://sivatask.free.nf) as a **functional referenc
 | 9   | Offline PWA              | 🔍 Awaiting owner check                                                                         | See "Phase 9 scope" below                                                                                                                                                                      |
 | 10  | GST filing and e-invoice | 🔍 10A awaiting owner check · 10B built in practice mode, IRIS connection waits for credentials | See "Phase 10 scope" below                                                                                                                                                                     |
 | 11  | Launch                   | Not started                                                                                     | Hostinger KVM 1 setup, CloudPanel, Postgres/Redis tuning for 4 GB ([SIZING.md](SIZING.md)), backups, domain kallaa.in — only after the owner confirms                                          |
-| 12  | Other trades (India)     | 🔍 12A awaiting owner check · 12B–12E not started                                               | Wholesale, services and medical stores on the same core. See "Phase 12 proposal" below                                                                                                         |
+| 12  | Other trades (India)     | 🔍 12A, 12B awaiting owner check · 12C–12E not started                                          | Wholesale, services and medical stores on the same core. See "Phase 12 proposal" below                                                                                                         |
 
 Status values: `Not started`, `⏭ Next`, `🚧 In progress`, `🔍 Awaiting owner check`, `✅ Done`.
 
@@ -143,7 +143,7 @@ Owner's choices (2026-12-02): build 10A first, then 10B; plan 10B for the IRIS I
 
 ### Phase 12 proposal (wholesale, services, medical stores)
 
-Owner's choices (2026-12-02): India only; wholesale and services first, medical stores as an example customer. Order agreed: 12A → 12B → 12C → 12D → 12E. 12A built 2026-12-02 (see "12A as built" below); the others are not started. The owner asked for the plan to be confirmed against the code before any building, and for it to stay easy to use. Checked by reading the code, not by building; sizes are rough.
+Owner's choices (2026-12-02): India only; wholesale and services first, medical stores as an example customer. Order agreed: 12A → 12B → 12C → 12D → 12E. 12A and 12B built 2026-12-02 (see "as built" below); the others are not started. The owner asked for the plan to be confirmed against the code before any building, and for it to stay easy to use. Checked by reading the code, not by building; sizes are rough.
 
 | Step | What                                                  | Checked against the code                                                                                                                                                                            | Size   |
 | ---- | ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
@@ -170,6 +170,17 @@ Open questions: whether a delivery challan takes stock out before the bill; refu
 - **Bills and GST**: bill lines remember whether they were a service. GSTR-1 HSN summary reports services with unit "NA" and quantity 0; e-invoices send `IsServc = Y`. A4 bills and the HSN report say "HSN/SAC".
 - **Product list and import**: Service badge and a goods / services filter; the import reads a `type` column (or a 99… code, or the business type when both are empty) and a `sac` header.
 - Not in 12A: a separate billing screen layout for services, appointment booking, staff commission, recurring bills, a SAC code list to pick from.
+
+**12B — price lists (wholesale and dealer rates per customer) — as built (2026-12-02)**:
+
+- **Billing → Price lists** (anyone who manages masters): a list has a name ("Wholesale", "Dealer") and one simple rule, "X% below the selling price" (0–90%). Any item can have its own fixed rate in the list instead; a fixed rate can't be above the item's MRP. Lists are shared by all stores of the account; the rule works on each store's own selling price.
+- **Customers**: a "Price list" choice on the customer form ("Normal prices" by default). The customers list shows each customer's list.
+- **At the counter nothing extra to do**: choosing the customer moves the bill's lines to their rates (rates a manager typed by hand stay), new items come in at their rate, and a "Wholesale prices" label shows under the customer. Taking the customer off moves the lines back.
+- **Cashier price lock**: a cashier's rate must be the customer's rate (or the normal price for a walk-in), so a cashier can neither give the wholesale rate to someone else nor charge a list customer the normal price. Managers can still type any rate.
+- **Offline**: lists come down with the catalogue. A bill made offline is kept when its rate was that time's normal price (the counter may not have known about the list yet, flagged) or that time's price under the list rule; a rate from a list that changed while the counter was offline is held for a manager.
+- **Bill**: remembers which list was used (`sales.price_list_name`) and shows it on the bill page.
+- A switched-off list means normal prices. A list that customers are on can't be deleted, only switched off.
+- Not in 12B: quantity breaks (cheaper from 10 pieces), lists with start / end dates, per-store fixed rates, a list per store or counter, putting many customers on a list at once, printing a rate card. Weighing-scale labels that carry a price still divide by the normal price.
 
 ## Verification for every phase
 

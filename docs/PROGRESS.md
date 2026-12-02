@@ -3,7 +3,7 @@
 > Update this file at the end of every working session and whenever a phase changes status.
 > Keep it short and current: it is the first thing the next agent reads after [README.md](README.md).
 
-_Last updated: 2026-12-02 (Phase 12A built: business type and service items, awaiting owner check; 10A / 10B awaiting owner check; nothing deployed)_
+_Last updated: 2026-12-02 (Phase 12B built: price lists, awaiting owner check; 12A, 10A / 10B awaiting owner check; nothing deployed)_
 
 ## Where we are
 
@@ -20,13 +20,14 @@ _Last updated: 2026-12-02 (Phase 12A built: business type and service items, awa
 - **Phase 10B (e-invoice) is built in practice mode (2026-12-02), awaiting owner check.** Bills and credit notes to GST customers get an e-invoice row, IRN, acknowledgement and QR (worked out locally, printed as "practice"); retry, cancel and credit-note rules are in place. **Not connected to IRIS IRP**: its API paths, headers and encryption are only shown inside the sandbox. Next step is the owner's sandbox sign-up (see [PLAN.md](PLAN.md) "To go live").
 
 - **Phase 12A (business type and service items) is built (2026-12-02), awaiting owner check.** Owner chose India only, wholesale and services first, and the order 12A → 12E. How to try it: [local-dev.md](local-dev.md#trying-business-type-and-services-phase-12a). Clicked through as the Murugan Stores owner at desktop and phone width, in English and Tamil; the demo account was then put back to "not answered".
+- **Phase 12B (price lists: wholesale and dealer rates per customer) is built (2026-12-02), awaiting owner check.** What it does: [PLAN.md](PLAN.md) "12B as built". How to try it: [local-dev.md](local-dev.md#trying-price-lists-phase-12b). Clicked through as the Murugan Stores owner at desktop and phone width, in English and Tamil (list, rates, customer, bill screen); the test list, test counter and customer setting were removed afterwards.
 
-## Last check results (after Phase 12A, 2026-12-02)
+## Last check results (after Phase 12B, 2026-12-02)
 
 | Check                                  | Result     |
 | -------------------------------------- | ---------- |
-| `php artisan test`                     | 253 passed |
-| `npm test` (Vitest)                    | 263 passed |
+| `php artisan test`                     | 261 passed |
+| `npm test` (Vitest)                    | 279 passed |
 | `vendor/bin/phpstan analyse`           | 0 errors   |
 | `vendor/bin/pint --test`               | pass       |
 | `npm run types:check && npm run check` | pass       |
@@ -129,7 +130,14 @@ _Last updated: 2026-12-02 (Phase 12A built: business type and service items, awa
 3. With an accountant or a real GSTIN: upload one GSTR-1 JSON on the portal and load one real GSTR-2B. Ask the accountant about DECISIONS #59 and #64.
 4. Production e-invoicing needs 1–4 Indian static server IPs, so it goes with Phase 11 (hosting). Do not start Phase 11 unasked.
 
-5. Phase 12: 12A is built and waits for the owner's check. Next, when the owner asks: 12B price lists (wholesale / dealer rates per customer). See [PLAN.md](PLAN.md) "Phase 12 proposal".
+5. Phase 12: 12A and 12B are built and wait for the owner's check. Next, when the owner asks: 12C office invoice, quotation, order and delivery challan. See [PLAN.md](PLAN.md) "Phase 12 proposal".
+
+### Handoff notes (2026-12-02, Phase 12B)
+
+- Migration `2026_12_02_000500` (price_lists, price_list_items with RLS; customers.price_list_id; sales.price_list_name) ran locally as owner.
+- The rule lives in `App\Support\Sales\PriceLists::price` and `resources/js/lib/priceList.ts`; `tests/fixtures/price-list-parity.json` keeps the two in step.
+- The browser check found the "Rates saved" pop-up covering the Save button and the phone menu covering the save bar; both fixed (sticky bar inside the page, buttons on the left).
+- The system diagram was not changed: price lists sit inside the existing masters, billing and database boxes; the new `GET billing/price-lists/{id}` is on the existing billing path.
 
 ### Handoff notes (2026-12-02, Phase 12A)
 

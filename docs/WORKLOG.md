@@ -3,6 +3,17 @@
 > Append-only, newest entry at the top. One entry per working session or phase step: what was done, checks run, problems hit and how they were fixed, what is left.
 > Format: `## YYYY-MM-DD — short title`.
 
+## 2026-12-02 — Phase 12B built: price lists
+
+- Owner said "go ahead with 12B".
+- Built: `price_lists` and `price_list_items` (account tables with RLS), a price list on the customer, the list's name on the bill. One rule on the server and the browser (fixed rate, else X% below the selling price, rounded half up to the paisa, else the selling price), checked by a shared fixture. Migration `000500`.
+- Billing: the customer is now loaded (and locked) before the lines, so their rate is what a cashier must bill; offline bills accept that time's normal price (flagged) or that time's price under the list rule. Lists go into the offline catalogue; `GET billing/price-lists/{id}` for counters without one. The billing screen re-prices lines when the customer changes and shows "Wholesale prices".
+- Back office: **Billing → Price lists** (list rule, per-item rates with MRP cap, search, "only items with their own rate"), Price list field on the customer form and column in the list. Tamil texts.
+- Tests: 8 new PHP tests (`PriceListsTest`, `PriceListParityTest`), 16 Vitest (`priceList.test.ts`). 261 PHP and 279 Vitest in all; all six checks pass.
+- Problem hit: a first version accepted any offline rate when the customer record had changed since the catalogue download, but a customer's "last changed" moves with every credit bill. Dropped: a rate from a list that changed while offline is held for a manager instead.
+- Browser check (Murugan Stores owner, port 8010): list made, rates saved, customer put on it, bill line moved ₹46 → ₹44 with the label; phone width and Tamil. Fixed two layout problems the check found (pop-up over the Save button; save bar under the phone menu and over the sidebar). Test list, counter and customer setting removed afterwards.
+- Left: owner check of 12A and 12B; then 12C when asked.
+
 ## 2026-12-02 — Phase 12A built: business type and service items
 
 - Owner said "go ahead with 12A, keep your order".
