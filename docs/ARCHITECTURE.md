@@ -128,6 +128,15 @@ Account (a business)  ──<  Store (a shop, login_code e.g. SKS1, invoice_pref
 - `gstr2b_entries` (store table, RLS): lines of an uploaded GSTR-2B, replaced per month. `ItcMatcher` matches them with posted purchases by supplier GSTIN + `Gstr2bImporter::key()`. `purchases.no_itc` is the owner's "do not claim" mark.
 - Money maths in this folder goes through `Gst\Num` (bc functions on values read with `StockLedger::dec`).
 
+## E-invoices (Phase 10B)
+
+- Code: `app/Support/Einvoice/*`, `EinvoiceController`, `resources/js/pages/einvoices/Index.vue`, panel in `sales/Show.vue`, block in `receipts/bill.blade.php`.
+- `einvoices` (store table, RLS, DELETE revoked from `kallaa_app`): one row per document (`INV` bill / `CRN` credit note) with status pending → generated | failed → cancelled, IRN, ack and the signed QR text.
+- `EinvoiceService::queue()` runs inside `SaleService::store()` (and `onCancel()` inside `cancel()`); `sendFor()` / `send()` run after the transaction. Never call a provider inside a database transaction that also writes the bill.
+- `EinvoicePayload` builds the INV-01 v1.1 JSON and `check()` turns what the portal would refuse into plain messages (`EinvoiceNotReady`). Provider errors are `EinvoiceRejected`.
+- `EinvoiceProvider` interface; `config/einvoice.php` picks one (`EINVOICE_PROVIDER`, default `practice`). `PracticeProvider` computes the IRN (`Irn::compute`, SHA-256 of GSTIN + FY + type + number) and sends nothing.
+- `Einvoice::canCancelOnPortal()`: until the end of the day after the acknowledgement, IST.
+
 ## Admin panel (Phase 8)
 
 - Routes `/admin/*` (`admin.` names) use `auth`, `platform.admin` (`EnsurePlatformAdmin`: 403 unless `is_platform_admin`, then runs the request inside `TenantContext::runAsSystem`) and `RequirePassword`. `EnsurePlatformAdmin` is in the middleware priority list before `SubstituteBindings`, so `{account}` / `{store}` bind inside the system context.

@@ -8,7 +8,7 @@
         "locale": "en",
         "repository": {
             "url": "git@example.invalid:kallaa/kallaa-billing.git",
-            "revision": "42ad12417f61ac693d7b752b07677b207214f01c",
+            "revision": "d92dc6f2675e227157bc8cd2202637d66e7a4e90",
             "link_mode": "local-only"
         }
     },
@@ -22,8 +22,8 @@
             "sources": [
                 {
                     "path": "routes/web.php",
-                    "line": 40,
-                    "end_line": 44,
+                    "line": 41,
+                    "end_line": 45,
                     "label": "signed public route"
                 }
             ],
@@ -119,8 +119,8 @@
             "sources": [
                 {
                     "path": "routes/web.php",
-                    "line": 61,
-                    "end_line": 77,
+                    "line": 62,
+                    "end_line": 78,
                     "label": "admin routes"
                 },
                 {
@@ -246,8 +246,8 @@
                 },
                 {
                     "path": "resources/js/pages/sales/Show.vue",
-                    "line": 207,
-                    "end_line": 207
+                    "line": 225,
+                    "end_line": 225
                 }
             ],
             "pos": [155, 600],
@@ -289,8 +289,8 @@
             "sources": [
                 {
                     "path": "app/Http/Controllers/SaleController.php",
-                    "line": 146,
-                    "end_line": 157,
+                    "line": 162,
+                    "end_line": 173,
                     "label": "find as system, render as store"
                 },
                 {
@@ -301,8 +301,8 @@
                 },
                 {
                     "path": "routes/web.php",
-                    "line": 40,
-                    "end_line": 44
+                    "line": 41,
+                    "end_line": 45
                 }
             ],
             "pos": [823, 160],
@@ -406,8 +406,8 @@
                 },
                 {
                     "path": "app/Http/Controllers/GstController.php",
-                    "line": 54,
-                    "end_line": 74,
+                    "line": 56,
+                    "end_line": 76,
                     "label": "GST overview"
                 },
                 {
@@ -428,9 +428,9 @@
             "sources": [
                 {
                     "path": "app/Http/Controllers/BillingController.php",
-                    "line": 159,
-                    "end_line": 185,
-                    "label": "POST /billing"
+                    "line": 163,
+                    "end_line": 190,
+                    "label": "POST /billing, then e-invoice"
                 },
                 {
                     "path": "app/Http/Controllers/OfflineBillingController.php",
@@ -496,8 +496,8 @@
                 },
                 {
                     "path": "routes/web.php",
-                    "line": 87,
-                    "end_line": 127,
+                    "line": 88,
+                    "end_line": 128,
                     "label": "staff, counters, masters routes"
                 }
             ],

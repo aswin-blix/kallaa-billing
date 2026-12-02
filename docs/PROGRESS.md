@@ -3,7 +3,7 @@
 > Update this file at the end of every working session and whenever a phase changes status.
 > Keep it short and current: it is the first thing the next agent reads after [README.md](README.md).
 
-_Last updated: 2026-12-02 (Phase 10A GST filing pack built, awaiting owner check; demo tunnel from the Mac; nothing deployed)_
+_Last updated: 2026-12-02 (Phase 10A built; Phase 10B e-invoices built in practice mode; both awaiting owner check; nothing deployed)_
 
 ## Where we are
 
@@ -17,13 +17,13 @@ _Last updated: 2026-12-02 (Phase 10A GST filing pack built, awaiting owner check
 
 - **Phase 10A (GST filing pack) is built (2026-12-02), awaiting owner check.** Owner agreed: 10A first, IRIS IRP planned for 10B, credit notes included. Scope as built and what is left out: [PLAN.md](PLAN.md). How to try it: [local-dev.md](local-dev.md#trying-gst-filing-phase-10a). Opened in the browser at desktop and phone width as the SK Group owner (overview, GSTR-1 tables, GSTR-2B upload and match).
 - **Not proven yet:** the GSTR-1 JSON has not been uploaded to the real GST portal and no real GSTR-2B file has been loaded (no GSTIN login here). Most GST rules were taken from secondary sources (DECISIONS #66). An accountant should check before the first real filing.
-- **Phase 10B (e-invoice) is not started.** It waits for the owner, who must register on the IRIS IRP sandbox with a real GSTIN.
+- **Phase 10B (e-invoice) is built in practice mode (2026-12-02), awaiting owner check.** Bills and credit notes to GST customers get an e-invoice row, IRN, acknowledgement and QR (worked out locally, printed as "practice"); retry, cancel and credit-note rules are in place. **Not connected to IRIS IRP**: its API paths, headers and encryption are only shown inside the sandbox. Next step is the owner's sandbox sign-up (see [PLAN.md](PLAN.md) "To go live").
 
-## Last check results (after Phase 10A, 2026-12-02)
+## Last check results (after Phase 10B, 2026-12-02)
 
 | Check                                  | Result     |
 | -------------------------------------- | ---------- |
-| `php artisan test`                     | 233 passed |
+| `php artisan test`                     | 243 passed |
 | `npm test` (Vitest)                    | 260 passed |
 | `vendor/bin/phpstan analyse`           | 0 errors   |
 | `vendor/bin/pint --test`               | pass       |
@@ -122,11 +122,15 @@ _Last updated: 2026-12-02 (Phase 10A GST filing pack built, awaiting owner check
 
 ## Next up
 
-1. Owner tries Phase 10A (GST filing) and Phases 4–9 locally or through the demo link, and confirms or changes the list of 13 reports.
-2. With an accountant or a real GSTIN: upload one GSTR-1 JSON on the portal's "Prepare offline" page and load one real GSTR-2B; fix whatever the portal or the file shows. Ask the accountant about DECISIONS #59 (registered out-of-state buyer at the counter) and #64 (0% goods as exempt).
-3. Wait for the owner to start Phase 10B (e-invoice). Do not start it unasked.
+1. Owner tries Phase 10A (GST filing), 10B (e-invoices, practice mode) and Phases 4–9 locally or through the demo link, and confirms or changes the list of 13 reports.
+2. Owner signs up on the IRIS IRP sandbox (sandbox.einvoice6.gst.gov.in, user type "API Integrator") and shares the API documentation and sandbox credentials (in `.env`, not in chat). Then: write the IRIS provider and pass the sandbox test cases.
+3. With an accountant or a real GSTIN: upload one GSTR-1 JSON on the portal and load one real GSTR-2B. Ask the accountant about DECISIONS #59 and #64.
+4. Production e-invoicing needs 1–4 Indian static server IPs, so it goes with Phase 11 (hosting). Do not start Phase 11 unasked.
 
 ### Handoff notes (2026-12-02)
+
+- Phase 10B: migration `2026_12_02_000300` (einvoices, store e-invoice settings) ran locally; SK Supermarket has e-invoicing switched on and "above ₹5 crore" ticked; Lakshmi Mess got a GSTIN and address (also in the seeder).
+- `php artisan tinker <file>` opens an interactive shell and hangs; use `--execute="$(tail -n +2 file)" < /dev/null`.
 
 - Migrations `2026_12_02_000100` (stores GST settings, sales credit notes) and `000200` (`gstr2b_entries`, `purchases.no_itc`) ran locally as owner.
 - `php artisan wayfinder:generate` needs `--with-form`, or every `.form` route helper disappears and type-check fails. The Vite build generates them correctly by itself.

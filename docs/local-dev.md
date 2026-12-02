@@ -142,6 +142,16 @@ Local test data from the 2026-11-29 check: offline bills SK1A/2627/0004–0005, 
 Demo GSTINs were changed on 2026-12-02 to ones with a correct check character (store `33ABCDE1234F1Z7`, supplier `33AAAFS1234K1ZI`); the local database was updated by hand, a fresh seed has them already.
 Local test data from the 2026-12-02 check: a trial GSTR-2B for November 2026 with two lines (one matches purchase SK10/2627/0001, one is not in purchases).
 
+## Trying e-invoices (Phase 10B, practice mode)
+
+1. As the SK Group owner in **SK Supermarket**: **Reports → GST filing → GST settings**, tick "Turnover was above ₹5 crore" and **E-invoicing (IRN)**, save. (Already switched on in the local database since the 2026-12-02 check.)
+2. Make a bill to **Lakshmi Mess** (demo customer with a GSTIN and address). The bill page shows the e-invoice as Registered · practice; **Print** shows the IRN, Ack no and QR marked "PRACTICE".
+3. Bill a customer without an address, or an item with a 4-digit HSN: the bill saves and the e-invoice says what to fix. Fix it, then **Send again** (bill page) or **E-invoices → Send all waiting**.
+4. Cancel a bill the same or next day → its IRN is cancelled. Later → a credit note is made and registered.
+
+Nothing is sent anywhere: `EINVOICE_PROVIDER=practice` (the default).
+Local test data from the 2026-12-02 check: bills SK1A/2627/0009 and 0010 to Lakshmi Mess with practice IRNs.
+
 ## Bill numbers
 
 `{store prefix}{counter}/{financial year}/{number}`, e.g. `SK1A/2627/0123` — store SK1, counter A, FY 2026-27, bill 123.

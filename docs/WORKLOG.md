@@ -3,6 +3,14 @@
 > Append-only, newest entry at the top. One entry per working session or phase step: what was done, checks run, problems hit and how they were fixed, what is left.
 > Format: `## YYYY-MM-DD — short title`.
 
+## 2026-12-02 — Phase 10B built: e-invoices in practice mode
+
+- Owner said "start 10B". Read the IRIS IRP public pages: sign-up as API Integrator, dummy GSTIN allowed on the sandbox, core APIs free, encrypted payloads, 6-hour token, IRN cancel until the end of the next day, error codes, production needs GST certificate + OTP + 1–4 Indian static IPs. Endpoint paths, headers and the encryption scheme are only inside the sandbox, so the real client was not written.
+- Built: `einvoices` table (RLS, no delete), store e-invoice switch and legal name, INV-01 JSON builder with plain-language checks, queue-in-transaction / send-after flow with retry, cancel-or-credit-note rule, IRN + QR on printed bills and credit notes, bill-page panel, E-invoices page, GST filing warnings, practice provider, Tamil texts. 10 new tests (`EinvoiceTest`), 243 PHP tests in all.
+- Browser check as the owner: switched e-invoicing on, billed Lakshmi Mess, saw the panel, the list and the printed IRN/QR. Demo customer Lakshmi Mess got a GSTIN and address.
+- System diagram: billing box now covers e-invoices; re-pinned and rebuilt.
+- All six checks pass. Left: owner check; IRIS sandbox sign-up by the owner; the real provider.
+
 ## 2026-12-02 — Phase 10A built: GST filing pack
 
 - Owner said yes to all three choices (10A first, IRIS IRP for 10B, credit notes) and "go ahead with 10A".
