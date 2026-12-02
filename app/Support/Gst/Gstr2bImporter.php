@@ -67,8 +67,9 @@ class Gstr2bImporter
      */
     public static function key(?string $number): string
     {
-        $key = (string) preg_replace('/[^A-Z0-9]/', '', strtoupper((string) $number));
-        $key = (string) preg_replace('/(?<![0-9])0+(?=[0-9])/', '', $key);
+        // Zeros go first, while "/" and "-" still keep the parts apart: SMT/2627/0412 → SMT/2627/412.
+        $key = (string) preg_replace('/(?<![0-9])0+(?=[0-9])/', '', strtoupper((string) $number));
+        $key = (string) preg_replace('/[^A-Z0-9]/', '', $key);
 
         return substr($key === '' ? '0' : $key, 0, 40);
     }

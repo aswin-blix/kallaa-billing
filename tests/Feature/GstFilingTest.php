@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Support\Gst\Gstin;
 use App\Support\Gst\GstPeriod;
 use App\Support\Gst\Gstr1Builder;
+use App\Support\Gst\Gstr2bImporter;
 use App\Support\Gst\Gstr3bBuilder;
 use App\Support\Gst\GstScope;
 use App\Support\Tenancy\TenantContext;
@@ -324,6 +325,16 @@ class GstFilingTest extends TestCase
         $this->assertSame(['num' => 1, 'hsn_sc' => '1006', 'uqc' => 'PCS', 'qty' => 4, 'rt' => 5, 'txval' => 200, 'iamt' => 10, 'camt' => 0, 'samt' => 0, 'csamt' => 0], $json['hsn']['hsn_b2b'][0]);
         $this->assertCount(2, $json['hsn']['hsn_b2c']);
         $this->assertSame([['doc_num' => 1, 'docs' => [['num' => 1, 'from' => 'SK1A/2627/0001', 'to' => 'SK1A/2627/0002', 'totnum' => 2, 'cancel' => 0, 'net_issue' => 2]]]], $json['doc_issue']['doc_det']);
+    }
+
+    public function test_bill_numbers_match_whatever_the_punctuation_or_leading_zeros(): void
+    {
+        $key = Gstr2bImporter::key(...);
+        $this->assertSame($key('SMT/2627/0412'), $key('smt-2627-412'));
+        $this->assertSame($key('INV 0012'), $key('INV/12'));
+        $this->assertSame($key('000123'), $key('123'));
+        $this->assertNotSame($key('A/101'), $key('A/1010'));
+        $this->assertSame('0', $key(''));
     }
 
     public function test_gstr2b_is_matched_with_purchases(): void
