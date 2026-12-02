@@ -48,6 +48,7 @@ It uses the old HSBill app (https://sivatask.free.nf) as a **functional referenc
 | 9   | Offline PWA              | 🔍 Awaiting owner check                                                                         | See "Phase 9 scope" below                                                                                                                                                                      |
 | 10  | GST filing and e-invoice | 🔍 10A awaiting owner check · 10B built in practice mode, IRIS connection waits for credentials | See "Phase 10 scope" below                                                                                                                                                                     |
 | 11  | Launch                   | Not started                                                                                     | Hostinger KVM 1 setup, CloudPanel, Postgres/Redis tuning for 4 GB ([SIZING.md](SIZING.md)), backups, domain kallaa.in — only after the owner confirms                                          |
+| 12  | Other trades (India)     | Proposed, not started: owner wants the plan confirmed first                                     | Wholesale, services and medical stores on the same core. See "Phase 12 proposal" below                                                                                                         |
 
 Status values: `Not started`, `⏭ Next`, `🚧 In progress`, `🔍 Awaiting owner check`, `✅ Done`.
 
@@ -139,6 +140,27 @@ Owner's choices (2026-12-02): build 10A first, then 10B; plan 10B for the IRIS I
 - **Practice mode only**: Kallaa works the IRN out with the official formula and prints "PRACTICE E-INVOICE · NOT REGISTERED WITH GST"; nothing is sent. IRIS IRP publishes its API paths, headers and encryption only inside its sandbox, so the real client is written once the owner has sandbox access.
 - **To go live**: (1) the owner signs up at sandbox.einvoice6.gst.gov.in as "API Integrator" (a dummy GSTIN is allowed on the sandbox) and shares the API documentation and sandbox client ID / secret (in `.env`, never in the repo or chat); (2) Kallaa adds the IRIS provider and passes the sandbox test cases; (3) production access needs the business's GST certificate, an authorised signatory's OTP and 1–4 Indian static IP addresses of the server, so it comes with Phase 11 (hosting).
 - Not in 10B: e-way bills, offline bills getting an IRN at the counter (they are registered when they reach the server), B2C dynamic QR (only above ₹500 crore), export / SEZ invoices, reverse charge.
+
+### Phase 12 proposal (wholesale, services, medical stores) — not started
+
+Owner's choices (2026-12-02): India only; wholesale and services first, medical stores as an example customer. The owner asked for the plan to be confirmed against the code before any building, and for it to stay easy to use. Checked by reading the code, not by building; sizes are rough.
+
+| Step | What                                                  | Checked against the code                                                                                                                                                                            | Size   |
+| ---- | ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| 12A  | Business type and service items                       | Items without stock already bill correctly (`products.track_stock`). Missing: an item type, SAC wording, units such as hour / visit / job, the e-invoice service flag (fixed to "N" today).         | Small  |
+| 12B  | Price lists (wholesale and dealer rates per customer) | One price per store today. The cashier price lock compares with the store price, so it must compare with the customer's price; offline counters must download the lists.                            | Medium |
+| 12C  | Office invoice, quotation, order, delivery challan    | Bills can only be made at an approved counter and are paid on the spot. `SaleService` and numbering (mark letters) can be reused for an office invoice form with a due date.                        | Large  |
+| 12D  | Sale returns (part of a bill) and purchase returns    | Only a whole bill can be cancelled; the credit note is two columns on the bill. Returns need their own document with lines, and reports, GSTR-1 and e-invoices must count them.                     | Large  |
+| 12E  | Batch and expiry (medical stores)                     | Batch and expiry are already saved on purchase lines and stock movements, but stock is one quantity per product. Needs stock per batch, oldest expiry sold first, expiry alerts, batch on the bill. | Large  |
+
+Ease-of-use rules for every step:
+
+- One question at setup ("What kind of business is this?") switches the right things on; a grocery shop sees nothing new.
+- Nothing extra for the cashier: the customer's price is filled in by itself, and the batch with the nearest expiry is picked by itself.
+- Follow-on documents start from the earlier one: "Make bill" on a quotation, "Return items" on a bill.
+- Plain words, English and Tamil, checked at phone width.
+
+Open questions: whether a delivery challan takes stock out before the bill; refunds on a return (cash back or reduce the due); medical-store legal needs (drug licence number on bills, Schedule H register) need checking with a pharmacist or accountant; returns, quotations and batch choice stay online-only at first.
 
 ## Verification for every phase
 

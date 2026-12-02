@@ -3,6 +3,13 @@
 > Append-only, newest entry at the top. One entry per working session or phase step: what was done, checks run, problems hit and how they were fixed, what is left.
 > Format: `## YYYY-MM-DD — short title`.
 
+## 2026-12-02 — Phase 12 proposal checked against the code
+
+- Owner chose India only, wholesale and services first (medical store as an example), then asked to confirm the plan works before starting and to keep it easy to use. No app code written.
+- Read the billing, product, stock, purchase, GST and offline code. All five steps are possible on the present core; three are large (office invoice and quotations, returns, batch and expiry). Findings and sizes are in PLAN "Phase 12 proposal".
+- Main findings: services mostly work already through `track_stock`; bills can only be made at a counter and paid on the spot; only whole bills can be cancelled; batch and expiry are stored but stock is not kept per batch.
+- Waiting for the owner's go-ahead and the order of steps.
+
 ## 2026-12-02 — Research: making Kallaa work for any kind of business
 
 - Owner asked whether the invoicing can be made universal, and what existing systems get wrong. Research only: no code, no migrations, no phase started.
