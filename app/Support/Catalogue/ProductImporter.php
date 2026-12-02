@@ -2,10 +2,12 @@
 
 namespace App\Support\Catalogue;
 
+use App\Models\Account;
 use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Product;
 use App\Models\Unit;
+use App\Support\Business\BusinessType;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\UploadedFile;
@@ -34,6 +36,7 @@ class ProductImporter
         'code' => ['code', 'productcode', 'itemcode', 'sku'],
         'name' => ['name', 'productname', 'itemname', 'product'],
         'name_ta' => ['nameta', 'tamilname', 'nameintamil'],
+        'item_type' => ['type', 'itemtype', 'goodsorservice', 'kind'],
         'category' => ['category', 'categoryname'],
         'brand' => ['brand', 'brandname'],
         'unit' => ['unit', 'uom'],
@@ -41,13 +44,19 @@ class ProductImporter
         'selling_price' => ['sellingprice', 'price', 'salesprice', 'rate', 'salerate'],
         'mrp' => ['mrp'],
         'gst_rate' => ['gstrate', 'gst', 'tax', 'taxrate', 'gst%'],
-        'hsn' => ['hsn', 'hsncode'],
+        'hsn' => ['hsn', 'hsncode', 'sac', 'saccode', 'hsnsac', 'hsn/sac'],
         'barcode' => ['barcode', 'ean'],
         'min_stock' => ['minstock', 'minimumstock', 'reorderlevel'],
         'track_stock' => ['trackstock', 'maintainstock'],
         'highlighted' => ['highlighted', 'showinhighlights', 'quickbill'],
         'active' => ['active', 'isactive', 'status'],
     ];
+
+    /** What a row without a type becomes: the account's kind of business decides (BusinessType). */
+    private string $defaultType = Product::GOODS;
+
+    /** @var array<string, true> products that still have stock somewhere: they can't become services */
+    private array $stocked = [];
 
     public function __construct(private readonly PriceHistory $history) {}
 
@@ -60,6 +69,8 @@ class ProductImporter
         $map = $this->mapHeaders($headers);
 
         $units = Unit::query()->where('is_active', true)->get();
+        $this->defaultType = BusinessType::defaultItemType(Account::query()->find($accountId));
+        $this->stocked = array_fill_keys(DB::table('product_stocks')->where('qty', '<>', 0)->distinct()->pluck('product_id')->all(), true);
         $existingByCode = Product::query()->pluck('id', 'code')->all();
         $existingByBarcode = Product::query()->whereNotNull('barcode')->pluck('id', 'barcode')->all();
         $seenCodes = [];
@@ -166,6 +177,7 @@ class ProductImporter
             'category_id' => $categoryId,
             'brand_id' => $brandId,
             'unit_id' => $data['unit_id'],
+            'item_type' => $data['item_type'] ?? null,
             'purchase_price' => $data['purchase_price'],
             'selling_price' => $data['selling_price'],
             'mrp' => $data['mrp'],
@@ -203,9 +215,10 @@ class ProductImporter
     public function template(): string
     {
         $lines = [
-            ['code', 'name', 'name_ta', 'category', 'brand', 'unit', 'purchase_price', 'selling_price', 'mrp', 'gst_rate', 'hsn', 'barcode', 'min_stock', 'track_stock', 'highlighted', 'active'],
-            ['', 'TOOR DAL', 'துவரம் பருப்பு', 'Pulses', '', 'KG', '140', '160', '', '0', '07136000', '', '5', 'yes', 'no', 'yes'],
-            ['P-0101', 'GINGELLY OIL 1L', 'நல்லெண்ணெய் 1 லி', 'Oils', 'Idhayam', 'PCS', '310', '340', '360', '5', '15155091', '8901234567897', '6', 'yes', 'yes', 'yes'],
+            ['code', 'type', 'name', 'name_ta', 'category', 'brand', 'unit', 'purchase_price', 'selling_price', 'mrp', 'gst_rate', 'hsn', 'barcode', 'min_stock', 'track_stock', 'highlighted', 'active'],
+            ['', 'goods', 'TOOR DAL', 'துவரம் பருப்பு', 'Pulses', '', 'KG', '140', '160', '', '0', '07136000', '', '5', 'yes', 'no', 'yes'],
+            ['P-0101', 'goods', 'GINGELLY OIL 1L', 'நல்லெண்ணெய் 1 லி', 'Oils', 'Idhayam', 'PCS', '310', '340', '360', '5', '15155091', '8901234567897', '6', 'yes', 'yes', 'yes'],
+            ['', 'service', 'DOOR DELIVERY', 'வீட்டு டெலிவரி', 'Services', '', 'PCS', '0', '30', '', '18', '996813', '', '', 'no', 'no', 'yes'],
         ];
 
         $out = fopen('php://temp', 'r+');
@@ -301,6 +314,24 @@ class ProductImporter
             $errors[] = __('HSN ":value" should be 4 to 8 digits.', ['value' => $get('hsn')]);
         }
 
+        // Goods or service: said in the file, else a 99… code means a service, else the kind of business decides.
+        $typeText = mb_strtolower(trim($get('item_type')));
+        $isSac = str_starts_with($get('hsn'), '99');
+        $type = match (true) {
+            in_array($typeText, ['service', 'services', 's', 'sac', 'சேவை'], true) => Product::SERVICE,
+            in_array($typeText, ['goods', 'good', 'g', 'product', 'item', 'hsn', 'பொருள்'], true) => Product::GOODS,
+            $typeText === '' => $get('hsn') !== '' ? ($isSac ? Product::SERVICE : Product::GOODS) : $this->defaultType,
+            default => null,
+        };
+        if ($type === null) {
+            $errors[] = __('Type ":value" should be goods or service.', ['value' => $get('item_type')]);
+        } elseif ($type === Product::SERVICE && $get('hsn') !== '' && ! $isSac) {
+            $errors[] = __('A service code (SAC) starts with 99, like 998729 for repairs.');
+        } elseif ($type === Product::GOODS && $isSac) {
+            $errors[] = __('Codes starting with 99 are for services. Mark this item as a service, or use its HSN code.');
+        }
+        $isService = $type === Product::SERVICE;
+
         if ($code !== '') {
             if (isset($seenCodes[$code])) {
                 $errors[] = __('Code :code also appears on line :line.', ['code' => $code, 'line' => $seenCodes[$code]]);
@@ -320,6 +351,9 @@ class ProductImporter
         if ($productId && $barcode !== '' && isset($existingByBarcode[$barcode]) && $existingByBarcode[$barcode] !== $productId) {
             $errors[] = __('Barcode is already used by another product.');
         }
+        if ($productId && $isService && isset($this->stocked[$productId])) {
+            $errors[] = __('This item still has stock. Bring its stock to zero (stock count or wastage) before making it a service.');
+        }
 
         return [
             'line' => $line,
@@ -336,12 +370,13 @@ class ProductImporter
                 'unit_id' => $unit?->id,
                 'purchase_price' => $purchase,
                 'selling_price' => $selling,
-                'mrp' => $mrp,
+                'item_type' => $type ?? Product::GOODS,
+                'mrp' => $isService ? null : $mrp,
                 'gst_rate' => $gst,
                 'hsn' => $get('hsn'),
-                'barcode' => $barcode,
-                'min_stock' => $minStock ?? '0',
-                'track_stock' => self::yes($get('track_stock'), true),
+                'barcode' => $isService ? '' : $barcode,
+                'min_stock' => $isService ? '0' : ($minStock ?? '0'),
+                'track_stock' => ! $isService && self::yes($get('track_stock'), true),
                 'highlighted' => self::yes($get('highlighted'), false),
                 'active' => self::yes($get('active'), true),
             ],

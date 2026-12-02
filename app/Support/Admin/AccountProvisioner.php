@@ -6,6 +6,7 @@ use App\Models\Account;
 use App\Models\Licence;
 use App\Models\Store;
 use App\Models\User;
+use App\Support\Business\BusinessType;
 use App\Support\Catalogue\AccountDefaults;
 use Illuminate\Support\Facades\DB;
 
@@ -31,6 +32,9 @@ class AccountProvisioner
         return DB::transaction(function () use ($account, $store, $owner, $licence): Account {
             $model = Account::query()->create([...$account, 'status' => 'active']);
             $this->defaults->apply($model->id);
+            if ($model->business_type !== null) {
+                BusinessType::apply($model, $model->business_type, $this->defaults);
+            }
 
             $firstStore = $this->addStore($model, $store, $licence, audit: false);
 

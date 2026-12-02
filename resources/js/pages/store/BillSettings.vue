@@ -4,6 +4,7 @@ import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { useBusiness } from '@/composables/useBusiness';
 import { useTrans } from '@/composables/useTrans';
 import { edit, update } from '@/routes/bill-settings';
 
@@ -25,6 +26,7 @@ defineOptions({
 });
 
 const { t } = useTrans();
+const { has } = useBusiness();
 const form = useForm({
     upi_id: props.settings.upi_id ?? '',
     receipt_width: props.settings.receipt_width,
@@ -114,6 +116,7 @@ function save(): void {
         </section>
 
         <section
+            v-if="has('scale')"
             class="grid gap-4 rounded-xl border bg-card p-5 shadow-xs sm:grid-cols-3"
         >
             <div class="sm:col-span-3">

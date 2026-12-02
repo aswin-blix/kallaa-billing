@@ -17,7 +17,8 @@ import {
     Truck,
 } from '@lucide/vue';
 import type { LucideIcon } from '@lucide/vue';
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
+import BusinessTypePicker from '@/components/BusinessTypePicker.vue';
 import SalesTrendChart from '@/components/SalesTrendChart.vue';
 import { Button } from '@/components/ui/button';
 import { useTrans } from '@/composables/useTrans';
@@ -32,7 +33,9 @@ import { index as reorderIndex } from '@/routes/reorder';
 import { index as reportsIndex } from '@/routes/reports';
 import { index as stockIndex } from '@/routes/stock';
 import { switchMethod } from '@/routes/stores';
+import { update as saveBusinessType } from '@/routes/business-type';
 import { index as transfersIndex } from '@/routes/transfers';
+import type { BusinessTypeOption } from '@/types/tenant';
 
 type Period = { sales: string; bills: number; profit: string; average: string };
 type Stats = {
@@ -63,6 +66,8 @@ type Stats = {
 const props = defineProps<{
     stats: Stats | null;
     storeLoginCode: string | null;
+    /** Only for the owner, until "What kind of business is this?" is answered. */
+    businessTypeOptions?: BusinessTypeOption[] | null;
 }>();
 
 defineOptions({
@@ -83,6 +88,22 @@ const can = (p: string) => permissions.value.includes(p);
 const tenant = computed(() => page.props.tenant);
 const store = computed(() => tenant.value?.currentStore ?? null);
 const licence = computed(() => tenant.value?.licence ?? null);
+
+// ---- one-time question: what kind of business is this? ----
+const businessType = ref<string | null>(null);
+const savingType = ref(false);
+function answerBusinessType(): void {
+    if (!businessType.value) return;
+    router.put(
+        saveBusinessType().url,
+        { business_type: businessType.value },
+        {
+            preserveScroll: true,
+            onStart: () => (savingType.value = true),
+            onFinish: () => (savingType.value = false),
+        },
+    );
+}
 
 const greeting = computed(() => {
     const hour = new Date().getHours();
@@ -259,6 +280,37 @@ const topMax = computed(() =>
                         ><ChartColumn class="size-4" />{{ t('Reports') }}</Link
                     >
                 </Button>
+            </div>
+        </section>
+
+        <section
+            v-if="businessTypeOptions"
+            class="flex flex-col gap-4 rounded-xl border-2 border-primary/40 bg-card p-5 shadow-xs"
+            data-test="business-type-question"
+        >
+            <div>
+                <h2 class="text-lg font-bold">
+                    {{ t('What kind of business is this?') }}
+                </h2>
+                <p class="text-sm text-muted-foreground">
+                    {{
+                        t(
+                            'One question, so Kallaa shows what you need and hides the rest. You can change it later under Business type.',
+                        )
+                    }}
+                </p>
+            </div>
+            <BusinessTypePicker
+                v-model="businessType"
+                :options="businessTypeOptions"
+            />
+            <div>
+                <Button
+                    :disabled="!businessType || savingType"
+                    data-test="answer-business-type"
+                    @click="answerBusinessType"
+                    >{{ t('Save') }}</Button
+                >
             </div>
         </section>
 

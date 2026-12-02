@@ -19,6 +19,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -37,6 +38,7 @@ class ProductController extends Controller
             'brand' => $request->query('brand'),
             'status' => $request->query('status', 'active'),
             'highlighted' => $request->boolean('highlighted'),
+            'type' => in_array($request->query('type'), Product::ITEM_TYPES, true) ? $request->query('type') : null,
         ];
 
         $products = $this->listQuery($filters)
@@ -188,6 +190,7 @@ class ProductController extends Controller
             ->when(($filters['status'] ?? 'active') === 'active', fn (Builder $q) => $q->where('products.is_active', true))
             ->when(($filters['status'] ?? null) === 'inactive', fn (Builder $q) => $q->where('products.is_active', false))
             ->when($filters['highlighted'] ?? false, fn (Builder $q) => $q->where('products.is_highlighted', true))
+            ->when($filters['type'] ?? null, fn (Builder $q, $type) => $q->where('products.item_type', $type))
             ->orderBy('products.name');
     }
 
@@ -210,6 +213,7 @@ class ProductController extends Controller
             'gst_rate' => $p->gst_rate,
             'barcode' => $p->barcode,
             'track_stock' => $p->track_stock,
+            'item_type' => $p->item_type,
             'is_highlighted' => $p->is_highlighted,
             'is_active' => $p->is_active,
         ];
@@ -231,6 +235,8 @@ class ProductController extends Controller
     {
         $accountId = $this->context->requireAccountId();
         $inAccount = fn (string $table) => Rule::exists($table, 'id')->where('account_id', $accountId);
+        // Not sent: keep what the item is (a new item is goods).
+        $type = $request->input('item_type') ?? $product->item_type ?? Product::GOODS;
 
         $data = $request->validate([
             'name' => ['required', 'string', 'max:120'],
@@ -238,15 +244,24 @@ class ProductController extends Controller
             'code' => ['nullable', 'string', 'max:20', Rule::unique('products', 'code')->where('account_id', $accountId)->ignore($product?->id)],
             'category_id' => ['nullable', 'uuid', $inAccount('categories')],
             'brand_id' => ['nullable', 'uuid', $inAccount('brands')],
+            'item_type' => ['nullable', Rule::in(Product::ITEM_TYPES)],
             'unit_id' => ['required', 'uuid', $inAccount('units')],
             'secondary_unit_id' => ['nullable', 'uuid', 'different:unit_id', $inAccount('units')],
             'secondary_unit_factor' => ['nullable', 'required_with:secondary_unit_id', 'numeric', 'gt:0', 'max:100000'],
-            'purchase_price' => ['required', 'numeric', 'min:0', 'max:9999999'],
+            'purchase_price' => ['nullable', 'numeric', 'min:0', 'max:9999999'],
             'selling_price' => ['required', 'numeric', 'min:0', 'max:9999999'],
             'mrp' => ['nullable', 'numeric', 'min:0', 'max:9999999', 'gte:selling_price'],
             'gst_rate' => ['required', Rule::in(Product::GST_RATES)],
             'price_includes_tax' => ['boolean'],
-            'hsn' => ['nullable', 'regex:/^[0-9]{4,8}$/'],
+            // Services carry a SAC code (chapter 99); goods an HSN code, which never starts with 99.
+            'hsn' => ['nullable', 'regex:/^[0-9]{4,8}$/', function (string $attribute, mixed $value, \Closure $fail) use ($type): void {
+                $isSac = str_starts_with((string) $value, '99');
+                if ($type === Product::SERVICE && ! $isSac) {
+                    $fail(__('A service code (SAC) starts with 99, like 998729 for repairs.'));
+                } elseif ($type !== Product::SERVICE && $isSac) {
+                    $fail(__('Codes starting with 99 are for services. Mark this item as a service, or use its HSN code.'));
+                }
+            }],
             'barcode' => ['nullable', 'string', 'max:32', Rule::unique('products', 'barcode')->where('account_id', $accountId)->ignore($product?->id)],
             // "0123" and "123" are the same code on a scale label, so compare without leading zeros.
             'scale_code' => ['nullable', 'regex:/^[0-9]{4,6}$/', function (string $attribute, mixed $value, \Closure $fail) use ($product): void {
@@ -265,7 +280,7 @@ class ProductController extends Controller
             'remove_image' => ['boolean'],
         ], [
             'mrp.gte' => __('MRP can\'t be lower than the selling price. Shops may not sell above MRP.'),
-            'hsn.regex' => __('HSN is 4 to 8 digits.'),
+            'hsn.regex' => $type === Product::SERVICE ? __('SAC is 4 to 8 digits.') : __('HSN is 4 to 8 digits.'),
             'barcode.unique' => __('Another product already has this barcode.'),
             'scale_code.regex' => __('Scale code is 4 to 6 digits, as set in the weighing scale.'),
             'scale_code.unique' => __('Another product already uses this scale code.'),
@@ -280,7 +295,19 @@ class ProductController extends Controller
             unset($data['code']);
         }
         $data['name'] = trim($data['name']);
+        $data['item_type'] = $type;
+        if ($product && $data['item_type'] === Product::SERVICE && ! $product->isService()
+            && DB::table('product_stocks')->where('product_id', $product->id)->where('qty', '<>', 0)->exists()) {
+            throw ValidationException::withMessages(['item_type' => __('This item still has stock. Bring its stock to zero (stock count or wastage) before making it a service.')]);
+        }
+
         $data['min_stock'] ??= 0;
+        $data['purchase_price'] ??= 0;
+        if ($data['item_type'] === Product::SERVICE) {
+            // Work, not goods: nothing to count, weigh, scan or print an MRP for.
+            $data = [...$data, 'track_stock' => false, 'allow_negative_stock' => false, 'min_stock' => 0,
+                'mrp' => null, 'barcode' => null, 'scale_code' => null, 'secondary_unit_id' => null];
+        }
         $data['secondary_unit_factor'] = $data['secondary_unit_id'] ?? null ? $data['secondary_unit_factor'] : null;
         unset($data['image'], $data['remove_image']);
 

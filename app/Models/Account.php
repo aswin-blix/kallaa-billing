@@ -19,8 +19,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $contact_email
  * @property string|null $contact_phone
  * @property string $status
+ * @property string|null $business_type see App\Support\Business\BusinessType (null = not answered yet)
  */
-#[Fillable(['name', 'contact_name', 'contact_email', 'contact_phone', 'status'])]
+#[Fillable(['name', 'contact_name', 'contact_email', 'contact_phone', 'status', 'business_type'])]
 class Account extends Model
 {
     use BelongsToAccount, HasUuids;

@@ -39,7 +39,7 @@ class HsnSummary extends Report
     {
         return $this->cols([
             $this->storeColumn($filters),
-            Column::text('hsn', 'HSN'),
+            Column::text('hsn', 'HSN / SAC'),
             Column::text('unit', 'Unit'),
             Column::pct('rate', 'GST %'),
             Column::qty('qty', 'Qty', false),

@@ -26,6 +26,7 @@ const navigation = computed(() =>
     visibleNavigation(
         page.props.auth.permissions ?? [],
         !!page.props.auth.user?.is_platform_admin,
+        page.props.tenant?.business.features ?? null,
     ),
 );
 const licenceOk = computed(

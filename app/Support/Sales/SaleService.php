@@ -324,6 +324,7 @@ class SaleService
                 'name' => $product->name,
                 'name_ta' => $product->name_ta,
                 'hsn' => $product->hsn,
+                'is_service' => $product->isService(),
                 'mrp' => $product->getAttribute('store_mrp'),
                 'unit_cost' => $unitCost,
                 ...array_diff_key($calculated, ['gross_amount' => true]),

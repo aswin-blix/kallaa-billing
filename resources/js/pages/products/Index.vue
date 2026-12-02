@@ -37,6 +37,7 @@ type ProductRow = {
     gst_rate: string;
     barcode: string | null;
     track_stock: boolean;
+    item_type: 'goods' | 'service';
     is_highlighted: boolean;
     is_active: boolean;
 };
@@ -54,6 +55,7 @@ const props = defineProps<{
         brand: string | null;
         status: 'active' | 'inactive' | 'all';
         highlighted: boolean;
+        type: 'goods' | 'service' | null;
     };
     categories: { id: string; name: string }[];
     brands: { id: string; name: string }[];
@@ -70,13 +72,14 @@ const category = ref(props.filters.category ?? '');
 const brand = ref(props.filters.brand ?? '');
 const status = ref(props.filters.status);
 const highlighted = ref(props.filters.highlighted);
+const type = ref(props.filters.type ?? '');
 
 let timer: ReturnType<typeof setTimeout> | undefined;
 watch(search, () => {
     clearTimeout(timer);
     timer = setTimeout(reload, 300);
 });
-watch([category, brand, status, highlighted], reload);
+watch([category, brand, status, highlighted, type], reload);
 
 function reload(): void {
     router.get(
@@ -87,6 +90,7 @@ function reload(): void {
             brand: brand.value || undefined,
             status: status.value,
             highlighted: highlighted.value ? 1 : undefined,
+            type: type.value || undefined,
         },
         { preserveState: true, preserveScroll: true, replace: true },
     );
@@ -183,6 +187,16 @@ function displayName(p: ProductRow): string {
                 <option value="inactive">{{ t('Switched off') }}</option>
                 <option value="all">{{ t('All') }}</option>
             </select>
+            <select
+                id="filter-type"
+                v-model="type"
+                class="h-9 rounded-md border border-input bg-card px-3 text-sm"
+                :aria-label="t('Goods or services')"
+            >
+                <option value="">{{ t('Goods and services') }}</option>
+                <option value="goods">{{ t('Goods only') }}</option>
+                <option value="service">{{ t('Services only') }}</option>
+            </select>
             <label class="flex items-center gap-2 text-sm"
                 ><input
                     v-model="highlighted"
@@ -253,6 +267,11 @@ function displayName(p: ProductRow): string {
                                         {{ p.code
                                         }}<template v-if="p.brand">
                                             · {{ p.brand }}</template
+                                        >
+                                        <span
+                                            v-if="p.item_type === 'service'"
+                                            class="rounded bg-primary/10 px-1.5 py-px font-semibold text-primary"
+                                            >{{ t('Service') }}</span
                                         >
                                         <Sparkles
                                             v-if="p.is_highlighted"

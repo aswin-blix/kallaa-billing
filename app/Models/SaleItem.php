@@ -32,11 +32,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property numeric-string $tax_amount
  * @property numeric-string $line_total
  * @property numeric-string $unit_cost
+ * @property bool $is_service sold as a service (SAC code): GSTR-1 unit NA, e-invoice IsServc
  */
 #[Fillable([
     'account_id', 'store_id', 'sale_id', 'product_id', 'line_no', 'name', 'name_ta', 'hsn', 'qty', 'rate', 'mrp',
     'price_includes_tax', 'discount_pct', 'discount_amount', 'bill_discount_share', 'gst_rate', 'taxable_amount',
-    'tax_amount', 'line_total', 'unit_cost',
+    'tax_amount', 'line_total', 'unit_cost', 'is_service',
 ])]
 class SaleItem extends Model
 {
@@ -46,6 +47,7 @@ class SaleItem extends Model
     {
         return [
             'line_no' => 'integer',
+            'is_service' => 'boolean',
             'qty' => 'decimal:3',
             'rate' => 'decimal:2',
             'mrp' => 'decimal:2',

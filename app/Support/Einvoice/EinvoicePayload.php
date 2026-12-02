@@ -53,7 +53,7 @@ class EinvoicePayload
             $items[] = [
                 'SlNo' => (string) ($i + 1),
                 'PrdDesc' => mb_substr($item->name, 0, 300),
-                'IsServc' => 'N',
+                'IsServc' => $item->is_service ? 'Y' : 'N',
                 'HsnCd' => (string) $item->hsn,
                 'Qty' => (float) $qty,
                 'Unit' => Gstr1Builder::UQC[$unit] ?? 'OTH',

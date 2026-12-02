@@ -12,7 +12,11 @@ import { useTrans } from '@/composables/useTrans';
 import { emptyStore, randomPassword } from '@/lib/admin';
 import { create, index, store } from '@/routes/admin/accounts';
 
-const props = defineProps<{ plans: string[]; months: number[] }>();
+const props = defineProps<{
+    plans: string[];
+    months: number[];
+    businessTypes: { value: string; label: string; hint: string }[];
+}>();
 
 defineOptions({
     layout: {
@@ -30,6 +34,7 @@ const form = useForm({
         contact_name: '',
         contact_email: '',
         contact_phone: '',
+        business_type: '',
     },
     store: emptyStore(),
     owner: { name: '', email: '', phone: '', password: randomPassword() },
@@ -48,7 +53,13 @@ function copyName(): void {
 }
 
 function save(): void {
-    form.post(store().url, { preserveScroll: true });
+    form.transform((d) => ({
+        ...d,
+        account: {
+            ...d.account,
+            business_type: d.account.business_type || null,
+        },
+    })).post(store().url, { preserveScroll: true });
 }
 </script>
 
@@ -112,6 +123,28 @@ function save(): void {
                         @blur="copyName"
                     />
                     <InputError :message="errors['account.contact_email']" />
+                </div>
+                <div class="grid gap-1.5 sm:col-span-2">
+                    <Label for="business-type">{{
+                        t('Kind of business')
+                    }}</Label>
+                    <select
+                        id="business-type"
+                        v-model="form.account.business_type"
+                        class="h-9 rounded-md border border-input bg-card px-3 text-sm"
+                    >
+                        <option value="">
+                            {{ t('Not chosen yet (the owner is asked)') }}
+                        </option>
+                        <option
+                            v-for="o in businessTypes"
+                            :key="o.value"
+                            :value="o.value"
+                        >
+                            {{ o.label }}
+                        </option>
+                    </select>
+                    <InputError :message="errors['account.business_type']" />
                 </div>
             </div>
         </section>

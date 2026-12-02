@@ -24,6 +24,7 @@ import {
     ReceiptText,
     Ruler,
     ShoppingCart,
+    Store,
     Tag,
     Tags,
     Trash2,
@@ -39,6 +40,7 @@ import {
     index as adminAccounts,
 } from '@/routes/admin/accounts';
 import { edit as billSettingsEdit } from '@/routes/bill-settings';
+import { edit as businessTypeEdit } from '@/routes/business-type';
 import {
     create as billingCreate,
     review as billingReview,
@@ -63,6 +65,7 @@ import {
 } from '@/routes/stock';
 import { index as adjustmentsIndex } from '@/routes/stock/adjustments';
 import { index as transfersIndex } from '@/routes/transfers';
+import type { BusinessFeature } from '@/types/tenant';
 
 export type AppNavItem = {
     /** English label; translated with useTrans().t() */
@@ -75,6 +78,8 @@ export type AppNavItem = {
     keywords?: string;
     /** Ability from config/permissions.php; hidden when the user lacks it. */
     permission?: string;
+    /** Shown only to kinds of business that need it (BusinessType features). */
+    feature?: BusinessFeature;
 };
 
 export type AppNavGroup = {
@@ -138,6 +143,7 @@ export const appNavigation: AppNavGroup[] = [
                 icon: Boxes,
                 href: stockIndex(),
                 permission: 'stock.manage',
+                feature: 'stock',
                 keywords: 'inventory low stock',
             },
             {
@@ -145,6 +151,7 @@ export const appNavigation: AppNavGroup[] = [
                 icon: History,
                 href: stockMovements(),
                 permission: 'stock.manage',
+                feature: 'stock',
                 keywords: 'ledger history in out',
             },
             {
@@ -159,6 +166,7 @@ export const appNavigation: AppNavGroup[] = [
                 icon: ClipboardCheck,
                 href: adjustmentsIndex({ query: { kind: 'count' } }),
                 permission: 'stock.manage',
+                feature: 'stock',
                 keywords: 'physical count audit shelf adjust correct',
             },
             {
@@ -166,6 +174,7 @@ export const appNavigation: AppNavGroup[] = [
                 icon: ShoppingCart,
                 href: reorderIndex(),
                 permission: 'stock.manage',
+                feature: 'stock',
                 keywords: 'low stock buy order suggestion supplier',
             },
             {
@@ -173,6 +182,7 @@ export const appNavigation: AppNavGroup[] = [
                 icon: Trash2,
                 href: adjustmentsIndex({ query: { kind: 'wastage' } }),
                 permission: 'stock.manage',
+                feature: 'stock',
                 keywords: 'damaged expired spoiled',
             },
             {
@@ -180,6 +190,7 @@ export const appNavigation: AppNavGroup[] = [
                 icon: Factory,
                 href: processingIndex(),
                 permission: 'stock.manage',
+                feature: 'processing',
                 keywords: 'convert raw material',
             },
             {
@@ -187,6 +198,7 @@ export const appNavigation: AppNavGroup[] = [
                 icon: ArrowLeftRight,
                 href: transfersIndex(),
                 permission: 'stock.manage',
+                feature: 'stock',
                 keywords: 'move between stores',
             },
         ],
@@ -314,6 +326,14 @@ export const appNavigation: AppNavGroup[] = [
                 keywords: 'upi qr receipt printer thermal weighing scale',
             },
             {
+                title: 'Business type',
+                icon: Store,
+                href: businessTypeEdit(),
+                permission: 'settings.store',
+                keywords:
+                    'kind of business shop services wholesale medical grocery setup',
+            },
+            {
                 title: 'Counters',
                 icon: MonitorSmartphone,
                 href: countersIndex(),
@@ -355,6 +375,7 @@ export const adminNavigation: AppNavGroup[] = [
 export function visibleNavigation(
     permissions: string[],
     isPlatformAdmin = false,
+    features: BusinessFeature[] | null = null,
 ): AppNavGroup[] {
     if (isPlatformAdmin) {
         return adminNavigation;
@@ -365,7 +386,11 @@ export function visibleNavigation(
             ...group,
             items: group.items.filter(
                 (item) =>
-                    !item.permission || permissions.includes(item.permission),
+                    (!item.permission ||
+                        permissions.includes(item.permission)) &&
+                    (!item.feature ||
+                        features === null ||
+                        features.includes(item.feature)),
             ),
         }))
         .filter((group) => group.items.length > 0);

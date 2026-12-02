@@ -13,8 +13,22 @@ export type LicenceSummary = {
     maxDevices: number;
 };
 
+/** What this kind of business needs (App\\Support\\Business\\BusinessType). */
+export type BusinessFeature = 'stock' | 'scale' | 'processing';
+
+export type BusinessSummary = {
+    type: string;
+    /** False until the owner has answered "What kind of business is this?". */
+    chosen: boolean;
+    features: BusinessFeature[];
+    itemType: 'goods' | 'service';
+};
+
+export type BusinessTypeOption = { value: string; label: string; hint: string };
+
 export type Tenant = {
     account: { id: string; name: string } | null;
+    business: BusinessSummary;
     stores: StoreSummary[];
     currentStore: StoreSummary | null;
     licence: LicenceSummary | null;

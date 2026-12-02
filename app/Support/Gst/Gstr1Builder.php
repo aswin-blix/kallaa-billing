@@ -31,6 +31,9 @@ class Gstr1Builder
         'DZ' => 'DOZ', 'BAG' => 'BAG', 'BTL' => 'BTL', 'BDL' => 'BDL', 'MTR' => 'MTR', 'TIN' => 'TIN', 'NOS' => 'NOS',
     ];
 
+    /** Unit code for service lines (SAC) in the HSN summary. */
+    public const SERVICE_UQC = 'NA';
+
     public const MAX_INVOICES = 20000;
 
     /**
@@ -244,21 +247,23 @@ class Gstr1Builder
             ->join('sales as s', 's.id', '=', 'i.sale_id')
             ->join('products as p', 'p.id', '=', 'i.product_id')
             ->leftJoin('units as u', 'u.id', '=', 'p.unit_id')
-            ->selectRaw("coalesce(s.customer_gstin, '') <> '' as b2b, coalesce(i.hsn, '') as hsn, upper(coalesce(u.code, '')) as unit, round(i.gst_rate, 2) as rate")
+            ->selectRaw("coalesce(s.customer_gstin, '') <> '' as b2b, coalesce(i.hsn, '') as hsn, i.is_service, upper(coalesce(u.code, '')) as unit, round(i.gst_rate, 2) as rate")
             ->selectRaw('round(sum(i.qty), 3) as qty, round(sum(i.taxable_amount), 2) as taxable')
             ->selectRaw('round(sum(CASE WHEN s.is_interstate THEN i.tax_amount ELSE 0 END), 2) as igst')
             ->selectRaw('round(sum(CASE WHEN s.is_interstate THEN 0 ELSE i.tax_amount END), 2) as intra')
-            ->groupByRaw("coalesce(s.customer_gstin, '') <> '', coalesce(i.hsn, ''), upper(coalesce(u.code, '')), round(i.gst_rate, 2)");
+            ->groupByRaw("coalesce(s.customer_gstin, '') <> '', coalesce(i.hsn, ''), i.is_service, upper(coalesce(u.code, '')), round(i.gst_rate, 2)");
 
         /** @var array<string, array<string, array<string, string>>> $groups */
         $groups = ['b2b' => [], 'b2c' => []];
         foreach ([[self::invoicesIn($base(), $scope, $period), '1'], [self::creditNotesIn($base(), $scope, $period), '-1']] as [$query, $sign]) {
             foreach ($query->get() as $row) {
                 $side = $row->b2b ? 'b2b' : 'b2c';
-                $uqc = self::UQC[(string) $row->unit] ?? 'OTH';
+                // Services are reported with unit "NA" and no quantity.
+                $uqc = $row->is_service ? self::SERVICE_UQC : (self::UQC[(string) $row->unit] ?? 'OTH');
+                $qty = $row->is_service ? '0' : (string) $row->qty;
                 $key = $row->hsn.'|'.$uqc.'|'.$row->rate;
                 $groups[$side][$key] ??= ['hsn' => (string) $row->hsn, 'uqc' => $uqc, 'rate' => (string) $row->rate, 'qty' => '0.000', 'taxable' => '0.00', 'igst' => '0.00', 'intra' => '0.00'];
-                $groups[$side][$key]['qty'] = Num::add($groups[$side][$key]['qty'], Num::mul((string) $row->qty, $sign, 3), 3);
+                $groups[$side][$key]['qty'] = Num::add($groups[$side][$key]['qty'], Num::mul($qty, $sign, 3), 3);
                 foreach (['taxable', 'igst', 'intra'] as $k) {
                     $groups[$side][$key][$k] = Num::add($groups[$side][$key][$k], Num::mul((string) $row->{$k}, $sign, 2), 2);
                 }

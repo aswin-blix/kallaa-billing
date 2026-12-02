@@ -6,6 +6,7 @@ use App\Models\Account;
 use App\Models\Licence;
 use App\Models\Store;
 use App\Models\User;
+use App\Support\Business\BusinessType;
 use App\Support\Tenancy\TenantContext;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\File;
@@ -82,6 +83,8 @@ class HandleInertiaRequests extends Middleware
 
         return [
             'account' => $account?->only(['id', 'name']),
+            // What this kind of business needs: menus and form fields follow it.
+            'business' => BusinessType::present($account),
             // No login codes here: these props are on every page, including the billing page a counter
             // keeps offline. The dashboard sends the code to those who manage staff.
             'stores' => $stores->map->only(['id', 'name', 'name_ta', 'city'])->values(),

@@ -10,6 +10,8 @@ use App\Models\User;
 use App\Support\Admin\AccountProvisioner;
 use App\Support\Admin\Audit;
 use App\Support\Admin\StoreRules;
+use App\Support\Business\BusinessType;
+use App\Support\Catalogue\AccountDefaults;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -64,6 +66,7 @@ class AccountController extends Controller
     public function create(): Response
     {
         return Inertia::render('admin/accounts/Create', [
+            'businessTypes' => BusinessType::options(),
             'plans' => StoreRules::PLANS,
             'months' => StoreRules::MONTHS,
         ]);
@@ -76,6 +79,7 @@ class AccountController extends Controller
             'account.contact_name' => ['nullable', 'string', 'max:120'],
             'account.contact_email' => ['nullable', 'email', 'max:160'],
             'account.contact_phone' => ['nullable', 'string', 'max:20'],
+            'account.business_type' => ['nullable', Rule::in(BusinessType::keys())],
             ...StoreRules::store('store.', null),
             'owner.name' => ['required', 'string', 'max:120'],
             'owner.email' => ['required', 'email', 'max:160', Rule::unique('users', 'email')],
@@ -114,7 +118,7 @@ class AccountController extends Controller
 
         return Inertia::render('admin/accounts/Show', [
             'account' => [
-                ...$account->only(['id', 'name', 'contact_name', 'contact_email', 'contact_phone', 'status']),
+                ...$account->only(['id', 'name', 'contact_name', 'contact_email', 'contact_phone', 'status', 'business_type']),
                 'created_at' => $account->created_at?->toIso8601String(),
                 'staff' => $staff,
             ],
@@ -142,6 +146,7 @@ class AccountController extends Controller
                 'is_active' => $u->is_active,
                 'last_login_at' => $u->last_login_at?->toIso8601String(),
             ]),
+            'businessTypes' => BusinessType::options(),
             'audit' => OverviewController::auditRows(PlatformAuditLog::query()->where('account_id', $account->id)->latest('created_at')->limit(30)),
             'plans' => StoreRules::PLANS,
             'months' => StoreRules::MONTHS,
@@ -155,11 +160,21 @@ class AccountController extends Controller
             'contact_name' => ['nullable', 'string', 'max:120'],
             'contact_email' => ['nullable', 'email', 'max:160'],
             'contact_phone' => ['nullable', 'string', 'max:20'],
+            'business_type' => ['nullable', Rule::in(BusinessType::keys())],
         ]);
 
+        $type = $data['business_type'] ?? null;
+        unset($data['business_type']);
         $account->fill($data);
+        $typeChanged = $type !== null && $type !== $account->business_type;
+        if ($typeChanged) {
+            $account->business_type = $type;
+        }
         $changed = array_keys($account->getDirty());
         $account->save();
+        if ($typeChanged) {
+            BusinessType::apply($account, $type, app(AccountDefaults::class)); // adds the units that trade uses
+        }
         if ($changed !== []) {
             $this->audit->record('account.updated', 'Account details changed: '.implode(', ', $changed), $account->id);
         }

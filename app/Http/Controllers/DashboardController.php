@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Account;
 use App\Models\DayClosing;
 use App\Models\StockTransfer;
 use App\Models\Store;
+use App\Support\Business\BusinessType;
 use App\Support\Cash\DayCash;
 use App\Support\Stock\StockLedger;
 use App\Support\Tenancy\TenantContext;
@@ -46,6 +48,11 @@ class DashboardController extends Controller
 
         return Inertia::render('Dashboard', [
             'stats' => $stats,
+            // The owner is asked once what kind of business this is.
+            'businessTypeOptions' => $user?->can('settings.store')
+                && Account::query()->whereKey($this->context->accountId())->value('business_type') === null
+                ? BusinessType::options()
+                : null,
             'storeLoginCode' => $storeId && $user?->can('staff.manage')
                 ? Store::query()->whereKey($storeId)->value('login_code')
                 : null,

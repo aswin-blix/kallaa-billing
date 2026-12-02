@@ -86,7 +86,7 @@
         <thead>
         <tr>
             <th>Item</th>
-            @if ($isA4)<th>HSN</th>@endif
+            @if ($isA4)<th>HSN/SAC</th>@endif
             <th class="r">Qty</th>
             <th class="r">Rate</th>
             <th class="r">Amt</th>

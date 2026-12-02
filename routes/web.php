@@ -7,6 +7,7 @@ use App\Http\Controllers\Auth\OwnPasswordController;
 use App\Http\Controllers\Auth\StoreLoginController;
 use App\Http\Controllers\BillingController;
 use App\Http\Controllers\BillSettingsController;
+use App\Http\Controllers\BusinessTypeController;
 use App\Http\Controllers\CounterController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DayClosingController;
@@ -125,6 +126,8 @@ Route::middleware(['auth', 'shop'])->group(function () {
     Route::middleware('can:settings.store')->group(function () {
         Route::get('bill-settings', [BillSettingsController::class, 'edit'])->name('bill-settings.edit');
         Route::put('bill-settings', [BillSettingsController::class, 'update'])->name('bill-settings.update');
+        Route::get('business-type', [BusinessTypeController::class, 'edit'])->name('business-type.edit');
+        Route::put('business-type', [BusinessTypeController::class, 'update'])->name('business-type.update');
     });
 
     // Bills made offline are sent even if the licence ran out since: the sale already happened.

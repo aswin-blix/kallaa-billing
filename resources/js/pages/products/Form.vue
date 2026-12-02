@@ -5,8 +5,10 @@ import {
     History,
     ImageOff,
     ImagePlus,
+    Package,
     Plus,
     Store,
+    Wrench,
     X,
 } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
@@ -22,6 +24,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { useBusiness } from '@/composables/useBusiness';
 import { useTrans } from '@/composables/useTrans';
 import { formatMoney } from '@/lib/format';
 import { resizeImage } from '@/lib/image';
@@ -71,6 +74,7 @@ const props = defineProps<{
 }>();
 
 const { t, locale } = useTrans();
+const { has, itemType } = useBusiness();
 const isEdit = computed(() => props.product !== null);
 
 watch(
@@ -92,14 +96,25 @@ const value = (key: string, fallback: unknown = '') => {
     const v = props.product?.[key];
     return v === null || v === undefined ? fallback : v;
 };
-const pcsUnit =
-    props.units.find((u) => u.short_name === 'pcs')?.id ??
-    props.units[0]?.id ??
-    '';
+const startType = String(value('item_type', itemType.value)) as
+    | 'goods'
+    | 'service';
+/** First unit that fits: pieces for goods, a job / visit / hour for a service. */
+function defaultUnit(type: 'goods' | 'service'): string {
+    const wanted =
+        type === 'service' ? ['job', 'visit', 'hr', 'session', 'nos'] : ['pcs'];
+    for (const short of wanted) {
+        const unit = props.units.find((u) => u.short_name === short);
+        if (unit) return unit.id;
+    }
+    return props.units[0]?.id ?? '';
+}
+const pcsUnit = defaultUnit(startType);
 
 const form = useForm({
     name: String(value('name')),
     name_ta: String(value('name_ta')),
+    item_type: startType,
     code: isEdit.value ? String(value('code')) : '',
     category_id: String(value('category_id')),
     brand_id: String(value('brand_id')),
@@ -124,6 +139,24 @@ const form = useForm({
     remove_image: false,
     add_another: false,
 });
+
+const isService = computed(() => form.item_type === 'service');
+watch(
+    () => form.item_type,
+    (type) => {
+        if (type === 'service') {
+            // Work, not goods: nothing to count, weigh or scan.
+            form.track_stock = false;
+            form.mrp = '';
+            form.barcode = '';
+            form.scale_code = '';
+            form.secondary_unit_id = '';
+        } else if (!isEdit.value) {
+            form.track_stock = true;
+        }
+        if (!isEdit.value) form.unit_id = defaultUnit(type);
+    },
+);
 
 // ---- image ----
 const preview = ref<string | null>(props.product?.image_url ?? null);
@@ -327,6 +360,63 @@ const selectClass =
                     <h2 class="font-bold sm:col-span-2">
                         {{ t('Basic details') }}
                     </h2>
+                    <fieldset class="grid grid-cols-2 gap-2 sm:col-span-2">
+                        <legend class="sr-only">{{ t('What is it?') }}</legend>
+                        <label
+                            class="flex cursor-pointer items-start gap-3 rounded-lg border p-3 has-checked:border-primary has-checked:bg-primary/5 has-focus-visible:ring-2 has-focus-visible:ring-ring"
+                            data-test="item-type-goods"
+                        >
+                            <input
+                                v-model="form.item_type"
+                                type="radio"
+                                name="item_type"
+                                value="goods"
+                                class="sr-only"
+                            />
+                            <Package
+                                class="mt-0.5 size-5 shrink-0 text-primary"
+                                aria-hidden="true"
+                            />
+                            <span class="grid gap-0.5 text-sm"
+                                ><span class="font-semibold">{{
+                                    t('Goods')
+                                }}</span
+                                ><span class="text-xs text-muted-foreground">{{
+                                    t('Things you sell, like rice or a phone.')
+                                }}</span></span
+                            >
+                        </label>
+                        <label
+                            class="flex cursor-pointer items-start gap-3 rounded-lg border p-3 has-checked:border-primary has-checked:bg-primary/5 has-focus-visible:ring-2 has-focus-visible:ring-ring"
+                            data-test="item-type-service"
+                        >
+                            <input
+                                v-model="form.item_type"
+                                type="radio"
+                                name="item_type"
+                                value="service"
+                                class="sr-only"
+                            />
+                            <Wrench
+                                class="mt-0.5 size-5 shrink-0 text-primary"
+                                aria-hidden="true"
+                            />
+                            <span class="grid gap-0.5 text-sm"
+                                ><span class="font-semibold">{{
+                                    t('Service')
+                                }}</span
+                                ><span class="text-xs text-muted-foreground">{{
+                                    t(
+                                        'Work you do, like a haircut, a repair or a visit. No stock.',
+                                    )
+                                }}</span></span
+                            >
+                        </label>
+                        <InputError
+                            class="col-span-2"
+                            :message="form.errors.item_type"
+                        />
+                    </fieldset>
                     <div class="grid gap-1.5 sm:col-span-2">
                         <Label for="name"
                             >{{ t('Name') }}
@@ -337,7 +427,11 @@ const selectClass =
                             v-model="form.name"
                             required
                             autofocus
-                            :placeholder="t('e.g. PONNI RICE')"
+                            :placeholder="
+                                isService
+                                    ? t('e.g. HAIRCUT')
+                                    : t('e.g. PONNI RICE')
+                            "
                         />
                         <InputError :message="form.errors.name" />
                     </div>
@@ -356,7 +450,9 @@ const selectClass =
                             id="name_ta"
                             v-model="form.name_ta"
                             lang="ta"
-                            placeholder="பொன்னி அரிசி"
+                            :placeholder="
+                                isService ? 'முடி வெட்டுதல்' : 'பொன்னி அரிசி'
+                            "
                         />
                         <InputError :message="form.errors.name_ta" />
                     </div>
@@ -481,8 +577,17 @@ const selectClass =
                     </h2>
                     <div class="grid gap-1.5">
                         <Label for="purchase_price"
-                            >{{ t('Purchase price') }}
-                            <span class="text-destructive">*</span></Label
+                            ><template v-if="isService"
+                                >{{ t('Cost to you') }}
+                                <span class="text-muted-foreground"
+                                    >({{ t('optional') }})</span
+                                ></template
+                            ><template v-else
+                                >{{ t('Purchase price') }}
+                                <span class="text-destructive"
+                                    >*</span
+                                ></template
+                            ></Label
                         >
                         <Input
                             id="purchase_price"
@@ -491,7 +596,7 @@ const selectClass =
                             step="0.01"
                             min="0"
                             inputmode="decimal"
-                            required
+                            :required="!isService"
                         />
                         <InputError :message="form.errors.purchase_price" />
                     </div>
@@ -511,7 +616,7 @@ const selectClass =
                         />
                         <InputError :message="form.errors.selling_price" />
                     </div>
-                    <div class="grid gap-1.5">
+                    <div v-if="!isService" class="grid gap-1.5">
                         <Label for="mrp">MRP</Label>
                         <Input
                             id="mrp"
@@ -541,14 +646,22 @@ const selectClass =
                         <InputError :message="form.errors.gst_rate" />
                     </div>
                     <div class="grid gap-1.5">
-                        <Label for="hsn">HSN</Label>
+                        <Label for="hsn">{{
+                            isService ? t('SAC code') : t('HSN code')
+                        }}</Label>
                         <Input
                             id="hsn"
                             v-model="form.hsn"
                             inputmode="numeric"
                             maxlength="8"
-                            placeholder="10063020"
+                            :placeholder="isService ? '998729' : '10063020'"
                         />
+                        <p
+                            v-if="isService"
+                            class="text-xs text-muted-foreground"
+                        >
+                            {{ t('Service codes start with 99.') }}
+                        </p>
                         <InputError :message="form.errors.hsn" />
                     </div>
                     <label
@@ -591,6 +704,7 @@ const selectClass =
 
                 <!-- Stock -->
                 <section
+                    v-if="!isService"
                     class="grid gap-4 rounded-xl border bg-card p-5 shadow-xs sm:grid-cols-2"
                 >
                     <h2 class="font-bold sm:col-span-2">{{ t('Stock') }}</h2>
@@ -632,7 +746,9 @@ const selectClass =
                                     t("Don't keep stock")
                                 }}</span
                                 ><span class="text-xs text-muted-foreground">{{
-                                    t('For services or items you never count.')
+                                    t(
+                                        'For items you never count, like carry bags.',
+                                    )
                                 }}</span></span
                             >
                         </label>
@@ -719,7 +835,7 @@ const selectClass =
                     class="grid gap-4 rounded-xl border bg-card p-5 shadow-xs sm:grid-cols-2"
                 >
                     <h2 class="font-bold sm:col-span-2">{{ t('More') }}</h2>
-                    <div class="grid gap-1.5">
+                    <div v-if="!isService" class="grid gap-1.5">
                         <Label for="barcode">{{ t('Barcode') }}</Label>
                         <Input
                             id="barcode"
@@ -729,7 +845,10 @@ const selectClass =
                         />
                         <InputError :message="form.errors.barcode" />
                     </div>
-                    <div class="grid gap-1.5">
+                    <div
+                        v-if="!isService && (has('scale') || form.scale_code)"
+                        class="grid gap-1.5"
+                    >
                         <Label for="scale_code">{{
                             t('Weighing scale code')
                         }}</Label>

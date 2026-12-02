@@ -76,6 +76,7 @@ const props = defineProps<{
         contact_email: string | null;
         contact_phone: string | null;
         status: string;
+        business_type: string | null;
         created_at: string | null;
         staff: number;
     };
@@ -84,6 +85,7 @@ const props = defineProps<{
     audit: AuditRow[];
     plans: string[];
     months: number[];
+    businessTypes: { value: string; label: string; hint: string }[];
 }>();
 
 const { t, locale } = useTrans();
@@ -100,9 +102,12 @@ const details = useForm({
     contact_name: props.account.contact_name ?? '',
     contact_email: props.account.contact_email ?? '',
     contact_phone: props.account.contact_phone ?? '',
+    business_type: props.account.business_type ?? '',
 });
 function saveDetails(): void {
-    details.put(update(props.account.id).url, { preserveScroll: true });
+    details
+        .transform((d) => ({ ...d, business_type: d.business_type || null }))
+        .put(update(props.account.id).url, { preserveScroll: true });
 }
 
 // Suspend / reactivate
@@ -365,6 +370,28 @@ function resetPassword(): void {
                             type="email"
                         />
                         <InputError :message="details.errors.contact_email" />
+                    </div>
+                    <div class="grid gap-1.5">
+                        <Label for="acc-type">{{
+                            t('Kind of business')
+                        }}</Label>
+                        <select
+                            id="acc-type"
+                            v-model="details.business_type"
+                            class="h-9 rounded-md border border-input bg-card px-3 text-sm"
+                        >
+                            <option value="">
+                                {{ t('Not chosen yet (the owner is asked)') }}
+                            </option>
+                            <option
+                                v-for="o in businessTypes"
+                                :key="o.value"
+                                :value="o.value"
+                            >
+                                {{ o.label }}
+                            </option>
+                        </select>
+                        <InputError :message="details.errors.business_type" />
                     </div>
                     <Button
                         class="self-end"
