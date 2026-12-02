@@ -3,6 +3,16 @@
 > Append-only, newest entry at the top. One entry per working session or phase step: what was done, checks run, problems hit and how they were fixed, what is left.
 > Format: `## YYYY-MM-DD — short title`.
 
+## 2026-12-02 — Phase 12A built: business type and service items
+
+- Owner said "go ahead with 12A, keep your order".
+- Checked the GST rules first: the official e-invoice schema makes `IsServc` mandatory and quantity / unit optional for services; SAP's GST compliance notes (secondary) report service lines in the GSTR-1 HSN summary with UQC "NA" and quantity 0.
+- Built: `BusinessType` presets (features, default item type, units), owner page and one-time dashboard question, admin field, menu filtering by feature, Goods / Service on the product form, list and import, SAC rules, no stock for services (also a database check), `sale_items.is_service`, GSTR-1 and e-invoice handling, HSN/SAC labels, Tamil texts. Migration `000400`.
+- Tests: 10 new PHP tests (`BusinessTypeAndServicesTest`), 3 Vitest (`navigation.test.ts`). 253 PHP and 263 Vitest tests in all; all six checks pass.
+- Problems hit: product update is a POST route (form uploads); the test GSTIN must pass the check character for e-invoices; port 8000 was taken by another app, so the browser check ran on 8010.
+- Browser check as the Murugan Stores owner: question on the dashboard, Services chosen, stock menus gone, service form (unit Job, SAC label, SAC check message), Service badge in the list, phone width, Tamil. Demo account reset to "not answered" and the test item removed afterwards.
+- Left: owner check of 12A; then 12B (price lists) when asked.
+
 ## 2026-12-02 — Phase 12 proposal checked against the code
 
 - Owner chose India only, wholesale and services first (medical store as an example), then asked to confirm the plan works before starting and to keep it easy to use. No app code written.

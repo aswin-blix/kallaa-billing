@@ -152,6 +152,15 @@ Local test data from the 2026-12-02 check: a trial GSTR-2B for November 2026 wit
 Nothing is sent anywhere: `EINVOICE_PROVIDER=practice` (the default).
 Local test data from the 2026-12-02 check: bills SK1A/2627/0009 and 0010 to Lakshmi Mess with practice IRNs.
 
+## Trying business type and services (Phase 12A)
+
+1. Log in as the **Murugan Stores owner**. The dashboard asks "What kind of business is this?" (only owners see it, only until it is answered).
+2. Pick **Services** → stock pages leave the menu; **Products → New** starts as a Service with unit Job and asks for a SAC code (try 1006 to see the message, then 999721).
+3. Pick **Goods and services** under **Store → Business type** → stock pages come back; nothing entered is lost.
+4. On a counter, bill a service with a goods item: only the goods item leaves stock. With a GSTIN, **GST filing** shows the service in the HSN summary with unit NA.
+
+Local data: Murugan Stores is back to "not answered" after the 2026-12-02 check. Port 8000 may be taken by another app on this Mac; use `php artisan serve --port=8010`.
+
 ## Bill numbers
 
 `{store prefix}{counter}/{financial year}/{number}`, e.g. `SK1A/2627/0123` — store SK1, counter A, FY 2026-27, bill 123.

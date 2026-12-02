@@ -48,7 +48,7 @@ It uses the old HSBill app (https://sivatask.free.nf) as a **functional referenc
 | 9   | Offline PWA              | 🔍 Awaiting owner check                                                                         | See "Phase 9 scope" below                                                                                                                                                                      |
 | 10  | GST filing and e-invoice | 🔍 10A awaiting owner check · 10B built in practice mode, IRIS connection waits for credentials | See "Phase 10 scope" below                                                                                                                                                                     |
 | 11  | Launch                   | Not started                                                                                     | Hostinger KVM 1 setup, CloudPanel, Postgres/Redis tuning for 4 GB ([SIZING.md](SIZING.md)), backups, domain kallaa.in — only after the owner confirms                                          |
-| 12  | Other trades (India)     | Proposed, not started: owner wants the plan confirmed first                                     | Wholesale, services and medical stores on the same core. See "Phase 12 proposal" below                                                                                                         |
+| 12  | Other trades (India)     | 🔍 12A awaiting owner check · 12B–12E not started                                               | Wholesale, services and medical stores on the same core. See "Phase 12 proposal" below                                                                                                         |
 
 Status values: `Not started`, `⏭ Next`, `🚧 In progress`, `🔍 Awaiting owner check`, `✅ Done`.
 
@@ -141,9 +141,9 @@ Owner's choices (2026-12-02): build 10A first, then 10B; plan 10B for the IRIS I
 - **To go live**: (1) the owner signs up at sandbox.einvoice6.gst.gov.in as "API Integrator" (a dummy GSTIN is allowed on the sandbox) and shares the API documentation and sandbox client ID / secret (in `.env`, never in the repo or chat); (2) Kallaa adds the IRIS provider and passes the sandbox test cases; (3) production access needs the business's GST certificate, an authorised signatory's OTP and 1–4 Indian static IP addresses of the server, so it comes with Phase 11 (hosting).
 - Not in 10B: e-way bills, offline bills getting an IRN at the counter (they are registered when they reach the server), B2C dynamic QR (only above ₹500 crore), export / SEZ invoices, reverse charge.
 
-### Phase 12 proposal (wholesale, services, medical stores) — not started
+### Phase 12 proposal (wholesale, services, medical stores)
 
-Owner's choices (2026-12-02): India only; wholesale and services first, medical stores as an example customer. The owner asked for the plan to be confirmed against the code before any building, and for it to stay easy to use. Checked by reading the code, not by building; sizes are rough.
+Owner's choices (2026-12-02): India only; wholesale and services first, medical stores as an example customer. Order agreed: 12A → 12B → 12C → 12D → 12E. 12A built 2026-12-02 (see "12A as built" below); the others are not started. The owner asked for the plan to be confirmed against the code before any building, and for it to stay easy to use. Checked by reading the code, not by building; sizes are rough.
 
 | Step | What                                                  | Checked against the code                                                                                                                                                                            | Size   |
 | ---- | ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
@@ -161,6 +161,15 @@ Ease-of-use rules for every step:
 - Plain words, English and Tamil, checked at phone width.
 
 Open questions: whether a delivery challan takes stock out before the bill; refunds on a return (cash back or reduce the due); medical-store legal needs (drug licence number on bills, Schedule H register) need checking with a pharmacist or accountant; returns, quotations and batch choice stay online-only at first.
+
+**12A — business type and service items — as built (2026-12-02)**:
+
+- **"What kind of business is this?"**: grocery / supermarket, other shop, wholesale / distributor, medical store, services, goods and services. Asked once on the owner's dashboard; changed any time under **Store → Business type** (owner only); the platform admin can set it when making or editing an account. Unanswered accounts work as a grocery shop, exactly as before.
+- **What it changes** (only what is shown, never what is allowed): menu items for stock pages (hidden for services), processing (grocery and wholesale only), weighing-scale settings and scale codes (grocery only), what a new product starts as (service for a services business), and the units switched on for that trade (hour, visit, job, session, numbers for services; strip and bottle for medical; bag and dozen for wholesale). Units are only ever added.
+- **Service items**: a Goods / Service choice at the top of the product form. A service keeps no stock (also refused by the database), has no MRP, barcode, scale code or second unit, an optional cost, and a SAC code that must start with 99 (goods codes may not). An item that still has stock can't be turned into a service.
+- **Bills and GST**: bill lines remember whether they were a service. GSTR-1 HSN summary reports services with unit "NA" and quantity 0; e-invoices send `IsServc = Y`. A4 bills and the HSN report say "HSN/SAC".
+- **Product list and import**: Service badge and a goods / services filter; the import reads a `type` column (or a 99… code, or the business type when both are empty) and a `sac` header.
+- Not in 12A: a separate billing screen layout for services, appointment booking, staff commission, recurring bills, a SAC code list to pick from.
 
 ## Verification for every phase
 
