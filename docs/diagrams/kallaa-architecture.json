@@ -8,7 +8,7 @@
         "locale": "en",
         "repository": {
             "url": "git@example.invalid:kallaa/kallaa-billing.git",
-            "revision": "ddde8ddb2073df4526a3fa1359f9447a5dbeac4d",
+            "revision": "42ad12417f61ac693d7b752b07677b207214f01c",
             "link_mode": "local-only"
         }
     },
@@ -22,8 +22,8 @@
             "sources": [
                 {
                     "path": "routes/web.php",
-                    "line": 39,
-                    "end_line": 43,
+                    "line": 40,
+                    "end_line": 44,
                     "label": "signed public route"
                 }
             ],
@@ -119,8 +119,8 @@
             "sources": [
                 {
                     "path": "routes/web.php",
-                    "line": 60,
-                    "end_line": 76,
+                    "line": 61,
+                    "end_line": 77,
                     "label": "admin routes"
                 },
                 {
@@ -202,8 +202,8 @@
                 },
                 {
                     "path": "resources/js/lib/offline/catalogue.ts",
-                    "line": 82,
-                    "end_line": 98,
+                    "line": 84,
+                    "end_line": 100,
                     "label": "download catalogue"
                 }
             ],
@@ -246,8 +246,8 @@
                 },
                 {
                     "path": "resources/js/pages/sales/Show.vue",
-                    "line": 205,
-                    "end_line": 205
+                    "line": 207,
+                    "end_line": 207
                 }
             ],
             "pos": [155, 600],
@@ -289,20 +289,20 @@
             "sources": [
                 {
                     "path": "app/Http/Controllers/SaleController.php",
-                    "line": 136,
-                    "end_line": 147,
+                    "line": 146,
+                    "end_line": 157,
                     "label": "find as system, render as store"
                 },
                 {
                     "path": "app/Models/Sale.php",
-                    "line": 171,
-                    "end_line": 175,
+                    "line": 175,
+                    "end_line": 179,
                     "label": "temporary signed URL"
                 },
                 {
                     "path": "routes/web.php",
-                    "line": 39,
-                    "end_line": 43
+                    "line": 40,
+                    "end_line": 44
                 }
             ],
             "pos": [823, 160],
@@ -395,8 +395,8 @@
         {
             "id": "reports",
             "type": "backend",
-            "label": "Dashboard + reports",
-            "sublabel": "13 reports, Excel, print",
+            "label": "Reports + GST filing",
+            "sublabel": "13 reports, GST returns, 2B match",
             "sources": [
                 {
                     "path": "app/Http/Controllers/ReportController.php",
@@ -415,6 +415,24 @@
                     "line": 22,
                     "end_line": 53,
                     "label": "dashboard figures"
+                },
+                {
+                    "path": "app/Http/Controllers/GstController.php",
+                    "line": 54,
+                    "end_line": 74,
+                    "label": "GST overview"
+                },
+                {
+                    "path": "app/Support/Gst/Gstr1Builder.php",
+                    "line": 48,
+                    "end_line": 99,
+                    "label": "GSTR-1 from the bills"
+                },
+                {
+                    "path": "app/Support/Gst/Gstr2bImporter.php",
+                    "line": 21,
+                    "end_line": 61,
+                    "label": "store uploaded GSTR-2B"
                 }
             ],
             "pos": [823, 536],
@@ -434,8 +452,8 @@
                 },
                 {
                     "path": "app/Http/Controllers/OfflineBillingController.php",
-                    "line": 177,
-                    "end_line": 223,
+                    "line": 178,
+                    "end_line": 224,
                     "label": "sync: save or hold"
                 },
                 {
@@ -443,6 +461,12 @@
                     "line": 284,
                     "end_line": 345,
                     "label": "stock out, payments, dues"
+                },
+                {
+                    "path": "app/Support/Sales/SaleService.php",
+                    "line": 470,
+                    "end_line": 492,
+                    "label": "credit note on a late cancel"
                 }
             ],
             "pos": [823, 622],
@@ -496,8 +520,8 @@
                 },
                 {
                     "path": "routes/web.php",
-                    "line": 86,
-                    "end_line": 126,
+                    "line": 87,
+                    "end_line": 127,
                     "label": "staff, counters, masters routes"
                 }
             ],
@@ -724,7 +748,7 @@
             "id": "reports-to-pg",
             "from": "reports",
             "to": "pg",
-            "label": "read-only SQL"
+            "label": "reads; GSTR-2B lines"
         },
         {
             "id": "admin-to-pg",
@@ -780,7 +804,8 @@
                 "Document numbers: only DocumentNumber (one atomic upsert per store, series and year).",
                 "Schema, policies and grants: only kallaa_owner, through migrations.",
                 "kallaa_app cannot DELETE sales, receipts, stock movements, expenses or price history.",
-                "Transfers: only the sending store may insert. Audit log: only the admin area, append-only."
+                "Transfers: only the sending store may insert. Audit log: only the admin area, append-only.",
+                "GST filing only reads bills and purchases. It writes two things: the uploaded GSTR-2B lines (owner only) and a purchase's \"do not claim credit\" mark."
             ]
         },
         {
