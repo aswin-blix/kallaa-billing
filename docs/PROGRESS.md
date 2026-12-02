@@ -136,7 +136,7 @@ _Last updated: 2026-12-02 (Phase 10A built; Phase 10B e-invoices built in practi
 - `php artisan wayfinder:generate` needs `--with-form`, or every `.form` route helper disappears and type-check fails. The Vite build generates them correctly by itself.
 - Feature tests that render a new Inertia page need `npm run build` first (Vite manifest).
 - The system diagram was rebuilt for the GST box; a box may cite at most 3 sources and long sublabels fail the readability check.
-- The demo tunnel (see local-dev) was still running when this session ended; its address dies when the Mac sleeps or the processes stop.
+- End of session (2026-12-02): the demo tunnel and the local server were stopped at the owner's request, so the old trycloudflare links no longer work. To show the app again, follow local-dev → "Live demo link"; it gives a new address each time.
 - Possible follow-ups the owner has not asked for: sale returns / partial credit notes, purchase returns, GSTR-2B from Excel, amendments tables, a GST rate-slab review of the catalogue (rates 12% and 28% were withdrawn for most goods in 2025).
 
 ### Handoff notes (2026-12-01)

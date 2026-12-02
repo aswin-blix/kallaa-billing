@@ -10,6 +10,7 @@
 - Browser check as the owner: switched e-invoicing on, billed Lakshmi Mess, saw the panel, the list and the printed IRN/QR. Demo customer Lakshmi Mess got a GSTIN and address.
 - System diagram: billing box now covers e-invoices; re-pinned and rebuilt.
 - All six checks pass. Left: owner check; IRIS sandbox sign-up by the owner; the real provider.
+- End of session: owner asked to close the demo link; tunnel and local server stopped.
 
 ## 2026-12-02 — Phase 10A built: GST filing pack
 
