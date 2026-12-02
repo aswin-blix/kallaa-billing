@@ -29,6 +29,7 @@ import {
 } from '@/lib/format';
 import { whatsappLink } from '@/lib/sale';
 import { create as newBill } from '@/routes/billing';
+import { send as sendEinvoiceRoute } from '@/routes/einvoices';
 import { index as receiptsIndex } from '@/routes/receipts';
 import { cancel, index } from '@/routes/sales';
 
@@ -101,10 +102,23 @@ const props = defineProps<{
         }[];
         print_url: string;
         credit_note_number: string | null;
+        einvoices: {
+            id: string;
+            doc_type: 'INV' | 'CRN';
+            doc_number: string;
+            status: 'pending' | 'generated' | 'failed' | 'cancelled';
+            practice: boolean;
+            irn: string | null;
+            ack_no: string | null;
+            ack_at: string | null;
+            error: string | null;
+            cancel_until: string | null;
+        }[];
         credit_note_url: string | null;
         share_url: string;
     };
     canCancel: boolean;
+    canSendEinvoice: boolean;
 }>();
 
 const { t, locale } = useTrans();
@@ -139,6 +153,10 @@ function cancelSale(): void {
             onError: (e) => (cancelError.value = e.sale ?? e.reason),
         },
     );
+}
+
+function sendEinvoice(id: string): void {
+    router.post(sendEinvoiceRoute(id).url, {}, { preserveScroll: true });
 }
 
 function print(paper?: 'a4'): void {
@@ -263,6 +281,83 @@ const shareText = () =>
                 >
             </template>
         </p>
+
+        <section
+            v-for="e in sale.einvoices"
+            :key="e.id"
+            class="rounded-xl border bg-card p-4 text-sm shadow-xs"
+            data-test="einvoice-panel"
+        >
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <h2 class="font-bold">
+                    {{
+                        t(
+                            e.doc_type === 'CRN'
+                                ? 'E-invoice of credit note :number'
+                                : 'E-invoice',
+                            { number: e.doc_number },
+                        )
+                    }}
+                    <span
+                        class="ml-2 rounded-full px-2 py-0.5 text-xs"
+                        :class="{
+                            'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400':
+                                e.status === 'generated',
+                            'bg-amber-500/15 text-amber-700 dark:text-amber-400':
+                                e.status === 'pending',
+                            'bg-destructive/10 text-destructive':
+                                e.status === 'failed',
+                            'bg-muted text-muted-foreground':
+                                e.status === 'cancelled',
+                        }"
+                        data-test="einvoice-status"
+                        >{{
+                            t(
+                                {
+                                    generated: 'Registered',
+                                    pending: 'Waiting to send',
+                                    failed: 'Not registered',
+                                    cancelled: 'Cancelled',
+                                }[e.status],
+                            )
+                        }}</span
+                    >
+                    <span
+                        v-if="e.practice && e.irn"
+                        class="ml-1 text-xs font-semibold text-amber-700 dark:text-amber-400"
+                        >{{ t('practice') }}</span
+                    >
+                </h2>
+                <Button
+                    v-if="
+                        canSendEinvoice &&
+                        (e.status === 'failed' || e.status === 'pending')
+                    "
+                    size="sm"
+                    data-test="einvoice-send"
+                    @click="sendEinvoice(e.id)"
+                    >{{ t('Send again') }}</Button
+                >
+            </div>
+            <p v-if="e.irn" class="mt-2 font-mono text-xs break-all">
+                IRN {{ e.irn }}
+            </p>
+            <p v-if="e.ack_no" class="text-xs text-muted-foreground">
+                {{ t('Ack no') }} {{ e.ack_no }} ·
+                {{ formatDateTime(e.ack_at, locale) }}
+                <template v-if="e.cancel_until">
+                    ·
+                    {{
+                        t('Can be cancelled until the end of :date.', {
+                            date: formatDate(e.cancel_until, locale),
+                        })
+                    }}
+                </template>
+            </p>
+            <p v-if="e.error" class="mt-2 text-destructive">
+                {{ e.error }}
+            </p>
+        </section>
 
         <div class="overflow-x-auto rounded-xl border bg-card shadow-xs">
             <table class="w-full min-w-[640px] text-sm">

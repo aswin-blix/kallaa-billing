@@ -10,6 +10,7 @@ use App\Http\Controllers\BillSettingsController;
 use App\Http\Controllers\CounterController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DayClosingController;
+use App\Http\Controllers\EinvoiceController;
 use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\GstController;
 use App\Http\Controllers\MasterController;
@@ -189,6 +190,9 @@ Route::middleware(['auth', 'shop'])->group(function () {
             Route::get('billing/review', [SyncReviewController::class, 'index'])->name('billing.review');
             Route::post('billing/review/held/{failure}/accept', [SyncReviewController::class, 'accept'])->whereUuid('failure')->name('billing.review.accept');
             Route::post('billing/review/held/{failure}/discard', [SyncReviewController::class, 'discard'])->whereUuid('failure')->name('billing.review.discard');
+            Route::get('einvoices', [EinvoiceController::class, 'index'])->name('einvoices.index');
+            Route::post('einvoices/send', [EinvoiceController::class, 'sendWaiting'])->name('einvoices.send-waiting');
+            Route::post('einvoices/{einvoice}/send', [EinvoiceController::class, 'send'])->whereUuid('einvoice')->name('einvoices.send');
             Route::post('billing/review/bills/{sale}/checked', [SyncReviewController::class, 'checked'])->whereUuid('sale')->name('billing.review.checked');
         });
 

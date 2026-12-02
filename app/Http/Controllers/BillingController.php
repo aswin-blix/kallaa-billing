@@ -10,6 +10,7 @@ use App\Models\Product;
 use App\Models\Store;
 use App\Models\User;
 use App\Support\Counters\CounterDevices;
+use App\Support\Einvoice\EinvoiceService;
 use App\Support\Sales\SaleService;
 use App\Support\Sales\ScaleBarcode;
 use App\Support\Sales\UpiQr;
@@ -131,7 +132,7 @@ class BillingController extends Controller
         return response()->json(['data' => $customers]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request, EinvoiceService $einvoices): RedirectResponse
     {
         $accountId = $this->context->requireAccountId();
         $data = $request->validate([
@@ -169,6 +170,9 @@ class BillingController extends Controller
         } catch (InsufficientStock $e) {
             throw ValidationException::withMessages(['sale' => $e->getMessage()]);
         }
+        // Register the e-invoice (bills to GST customers when e-invoicing is on). A failure is kept on
+        // the e-invoice and shown on the bill; it never undoes the bill.
+        $einvoices->sendFor($sale);
 
         Inertia::flash('sale', [
             'id' => $sale->id,

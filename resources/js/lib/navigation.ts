@@ -5,6 +5,7 @@ import {
     CloudOff,
     ClipboardCheck,
     Plus,
+    QrCode,
     ArrowLeftRight,
     Banknote,
     Boxes,
@@ -51,6 +52,7 @@ import { index as productsIndex } from '@/routes/products';
 import { index as purchasesIndex } from '@/routes/purchases';
 import { index as receiptsIndex } from '@/routes/receipts';
 import { index as reorderIndex } from '@/routes/reorder';
+import { index as einvoicesIndex } from '@/routes/einvoices';
 import { index as gstIndex } from '@/routes/gst';
 import { index as reportsIndex } from '@/routes/reports';
 import { index as salesIndex } from '@/routes/sales';
@@ -198,6 +200,13 @@ export const appNavigation: AppNavGroup[] = [
                 href: billingReview(),
                 permission: 'billing.review',
                 keywords: 'offline sync held conflict review',
+            },
+            {
+                title: 'E-invoices',
+                icon: QrCode,
+                href: einvoicesIndex(),
+                permission: 'billing.review',
+                keywords: 'einvoice e-invoice irn qr gst b2b',
             },
             {
                 title: 'Receive payment',

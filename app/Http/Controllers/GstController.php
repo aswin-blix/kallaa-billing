@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Purchase;
 use App\Models\Store;
 use App\Models\User;
+use App\Support\Einvoice\EinvoiceService;
 use App\Support\Gst\Cmp08Builder;
 use App\Support\Gst\GstIssues;
 use App\Support\Gst\GstPeriod;
@@ -25,6 +26,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -113,7 +115,14 @@ class GstController extends Controller
             'gst_scheme' => ['required', Rule::in([Store::GST_REGULAR, Store::GST_COMPOSITION])],
             'gst_filing' => ['required', Rule::in(['monthly', 'quarterly'])],
             'gst_turnover_above_5cr' => ['required', 'boolean'],
+            'einvoice_enabled' => ['sometimes', 'boolean'],
+            'gst_legal_name' => ['nullable', 'string', 'min:3', 'max:100'],
         ]);
+        // E-invoicing is the law only above ₹5 crore turnover, and only for a regular registration.
+        if (! empty($data['einvoice_enabled']) && (! $data['gst_turnover_above_5cr'] || $data['gst_scheme'] !== Store::GST_REGULAR)) {
+            throw ValidationException::withMessages(['einvoice_enabled' => __('E-invoicing is only for a regular registration with turnover above ₹5 crore.')]);
+        }
+        $data['einvoice_enabled'] = ! empty($data['einvoice_enabled']);
         // Composition is only for turnover up to ₹1.5 crore, and quarterly GSTR-1 (QRMP) up to ₹5 crore.
         if ($data['gst_turnover_above_5cr']) {
             $request->validate([
@@ -283,6 +292,9 @@ class GstController extends Controller
                 'above_5cr' => $store->gst_turnover_above_5cr,
                 'stores' => $scope->storeNames(),
                 'hidden_stores' => $scope->hiddenStores,
+                'einvoice_enabled' => $store->einvoice_enabled,
+                'legal_name' => $store->gst_legal_name,
+                'einvoice_live' => app(EinvoiceService::class)->provider()->isLive(),
             ],
             'period' => $period->toArray(),
             'periods' => GstPeriod::choices($store),

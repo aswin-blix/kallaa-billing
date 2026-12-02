@@ -3,10 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Models\Device;
+use App\Models\Einvoice;
 use App\Models\Sale;
 use App\Models\SaleItem;
 use App\Models\SalePayment;
 use App\Models\User;
+use App\Support\BusinessTime;
+use App\Support\Einvoice\EinvoiceService;
 use App\Support\Sales\SaleService;
 use App\Support\Sales\UpiQr;
 use App\Support\Stock\InsufficientStock;
@@ -122,10 +125,23 @@ class SaleController extends Controller
                 ]),
                 'print_url' => route('sales.print', $sale),
                 'credit_note_number' => $sale->credit_note_number,
+                'einvoices' => Einvoice::query()->where('sale_id', $sale->id)->orderBy('created_at')->get()->map(fn (Einvoice $e) => [
+                    'id' => $e->id,
+                    'doc_type' => $e->doc_type,
+                    'doc_number' => $e->doc_number,
+                    'status' => $e->status,
+                    'practice' => $e->provider === 'practice',
+                    'irn' => $e->irn,
+                    'ack_no' => $e->ack_no,
+                    'ack_at' => $e->ack_at?->toIso8601String(),
+                    'error' => $e->error,
+                    'cancel_until' => $e->canCancelOnPortal() && $e->ack_at ? BusinessTime::local($e->ack_at)->modify('+1 day')->format('Y-m-d') : null,
+                ])->values(),
                 'credit_note_url' => $sale->credit_note_number ? route('sales.credit-note', $sale) : null,
                 'share_url' => $sale->shareUrl(),
             ],
             'canCancel' => $user->can('billing.cancel'),
+            'canSendEinvoice' => $user->can('billing.review'),
         ]);
     }
 
@@ -156,7 +172,7 @@ class SaleController extends Controller
             fn () => $this->receiptView($request, Sale::query()->findOrFail($found->id), autoPrint: false, public: true));
     }
 
-    public function cancel(Request $request, Sale $sale): RedirectResponse
+    public function cancel(Request $request, Sale $sale, EinvoiceService $einvoices): RedirectResponse
     {
         $data = $request->validate(['reason' => ['nullable', 'string', 'max:200']]);
         /** @var User $user */
@@ -166,6 +182,12 @@ class SaleController extends Controller
             $cancelled = $this->sales->cancel($sale, $user, $data['reason'] ?? null);
         } catch (InsufficientStock $e) {
             throw ValidationException::withMessages(['sale' => $e->getMessage()]);
+        }
+        $warning = $einvoices->afterCancel($cancelled);
+        if ($warning !== null) {
+            Inertia::flash('toast', ['type' => 'error', 'message' => $warning]);
+
+            return back();
         }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => $cancelled->credit_note_number
@@ -206,6 +228,10 @@ class SaleController extends Controller
             'autoPrint' => $autoPrint,
             'public' => $public,
             'creditNote' => $creditNote,
+            'einvoice' => $einvoice = Einvoice::query()->where('sale_id', $sale->id)
+                ->where('doc_type', $creditNote ? Einvoice::CREDIT_NOTE : Einvoice::INVOICE)
+                ->whereIn('status', [Einvoice::GENERATED, Einvoice::CANCELLED])->whereNotNull('irn')->first(),
+            'einvoiceQr' => $einvoice?->signed_qr ? UpiQr::svg($einvoice->signed_qr, 160) : null,
             'upiSvg' => $upi ? UpiQr::svg($upi, 140) : null,
         ]);
     }

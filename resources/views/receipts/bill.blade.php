@@ -37,6 +37,8 @@
         .doc { display: inline-block; border: 1px solid #000; padding: 0 4px; margin: 3px 0; font-weight: 700; letter-spacing: .05em; }
         .stamp { position: absolute; top: 35%; left: 0; right: 0; text-align: center; font-size: 2.2em; font-weight: 900; color: rgba(200,0,0,.35); transform: rotate(-18deg); pointer-events: none; }
         .qr svg { width: 34mm; height: 34mm; }
+        .einv { font-size: .85em; }
+        .einv-qr svg { width: 40mm; height: 40mm; }
         .actions { text-align: center; margin: 12px; font-family: system-ui, sans-serif; }
         .actions button { font: inherit; padding: 8px 16px; border-radius: 8px; border: 1px solid #ccc; background: #fff; cursor: pointer; }
         @media print { body { background: #fff; } .paper { margin: 0; box-shadow: none; width: auto; } .actions { display: none; } }
@@ -173,6 +175,23 @@
     @if ($upiSvg)
         <div class="c qr" style="margin-top:4px">{!! $upiSvg !!}<br><span class="muted">Scan to pay by UPI</span></div>
     @endif
+    @endif
+
+    @if (! empty($einvoice))
+        <hr>
+        <div class="einv">
+            @if ($einvoice->provider === 'practice')
+                <div class="c b">PRACTICE E-INVOICE · NOT REGISTERED WITH GST</div>
+            @endif
+            @if ($einvoice->status === \App\Models\Einvoice::CANCELLED)
+                <div class="c b">IRN CANCELLED</div>
+            @endif
+            <div style="word-break:break-all">IRN: {{ $einvoice->irn }}</div>
+            <div>Ack No: {{ $einvoice->ack_no }} · Ack Date: {{ $einvoice->ack_at?->timezone(\App\Support\BusinessTime::ZONE)->format('d-m-Y H:i') }}</div>
+            @if ($einvoiceQr)
+                <div class="c qr einv-qr" style="margin-top:4px">{!! $einvoiceQr !!}</div>
+            @endif
+        </div>
     @endif
 
     <hr>

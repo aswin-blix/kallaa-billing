@@ -2,6 +2,7 @@
 
 namespace App\Support\Gst;
 
+use App\Models\Einvoice;
 use App\Models\SyncFailure;
 use Illuminate\Support\Facades\DB;
 
@@ -102,6 +103,15 @@ class GstIssues
         $held = SyncFailure::query()->whereIn('store_id', $scope->storeIds)->where('status', 'open')->count();
         if ($held > 0) {
             $issues[] = self::issue('error', 'held_bills', 'Offline bills are waiting under "Offline bills to check". Accept or discard them first, or they will be missing from the return.', $held, [], 'review');
+        }
+
+        if ($store->einvoice_enabled) {
+            $waiting = Einvoice::query()->whereIn('store_id', $scope->storeIds)->whereIn('status', [Einvoice::PENDING, Einvoice::FAILED])
+                ->whereBetween('doc_date', [$period->from, $period->to])->pluck('doc_number')->all();
+            if ($waiting !== []) {
+                $issues[] = self::issue('error', 'einvoice_waiting', 'Bills or credit notes to GST customers have no IRN yet. Send them from E-invoices; a B2B invoice without an IRN is not a valid invoice.', count($waiting), array_values(array_slice(array_map('strval', $waiting), 0, 8)), 'einvoices');
+            }
+            $issues[] = self::issue('warn', 'einvoice_autofill', 'The GST portal fills the B2B bills and credit notes that have an IRN into your GSTR-1 by itself. Check them there; upload the file only for the rest, or replace them knowingly.', 1);
         }
 
         if ($store->state_code === null || $store->state_code === '') {

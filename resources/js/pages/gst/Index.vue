@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/button';
 import { useTrans } from '@/composables/useTrans';
 import { formatMoney } from '@/lib/format';
 import { review } from '@/routes/billing';
+import { index as einvoicesIndex } from '@/routes/einvoices';
 import {
     excel,
     gstr1,
@@ -34,7 +35,7 @@ type Issue = {
     message: string;
     count: number;
     examples: string[];
-    fix: 'products' | 'customers' | 'review' | null;
+    fix: 'products' | 'customers' | 'review' | 'einvoices' | null;
 };
 
 const props = defineProps<{
@@ -90,12 +91,15 @@ const fixLinks = {
     products: () => productsIndex().url,
     customers: () => mastersIndex('customers').url,
     review: () => review().url,
+    einvoices: () => einvoicesIndex().url,
 };
 
 const form = useForm({
     gst_scheme: props.gst.scheme,
     gst_filing: props.gst.filing,
     gst_turnover_above_5cr: props.gst.above_5cr,
+    einvoice_enabled: props.gst.einvoice_enabled ?? false,
+    gst_legal_name: props.gst.legal_name ?? '',
 });
 function save(): void {
     form.put(setup().url, { preserveScroll: true });
@@ -650,6 +654,59 @@ const warnings = () => (props.issues ?? []).filter((i) => i.level === 'warn');
                         }}</span>
                     </span>
                 </label>
+
+                <fieldset
+                    v-if="
+                        form.gst_scheme === 'regular' &&
+                        form.gst_turnover_above_5cr
+                    "
+                    class="flex flex-col gap-2 rounded-lg border p-3"
+                    :disabled="!canEdit"
+                    data-test="gst-einvoice"
+                >
+                    <label class="flex items-start gap-2 text-sm">
+                        <input
+                            v-model="form.einvoice_enabled"
+                            type="checkbox"
+                            class="mt-1 size-4 accent-primary"
+                            data-test="gst-einvoice-enabled"
+                        />
+                        <span>
+                            <b>{{ t('E-invoicing (IRN)') }}</b>
+                            <span class="block text-xs text-muted-foreground">{{
+                                t(
+                                    'Bills and credit notes to customers with a GSTIN are registered with the e-invoice portal, and the IRN and QR code are printed on them.',
+                                )
+                            }}</span>
+                        </span>
+                    </label>
+                    <label class="flex flex-col gap-1 text-sm">
+                        <span>{{
+                            t('Legal name as on the GST registration')
+                        }}</span>
+                        <input
+                            v-model="form.gst_legal_name"
+                            type="text"
+                            maxlength="100"
+                            class="h-9 rounded-md border border-input bg-card px-3"
+                            :placeholder="
+                                t('Leave empty if it is the shop name')
+                            "
+                        />
+                        <InputError :message="form.errors.gst_legal_name" />
+                    </label>
+                    <p
+                        v-if="!gst.einvoice_live"
+                        class="text-xs font-semibold text-amber-700 dark:text-amber-400"
+                    >
+                        {{
+                            t(
+                                'Practice mode: Kallaa is not connected to an e-invoice portal yet. IRNs are worked out here and printed as "practice"; nothing is registered with GST.',
+                            )
+                        }}
+                    </p>
+                    <InputError :message="form.errors.einvoice_enabled" />
+                </fieldset>
 
                 <div v-if="canEdit">
                     <Button

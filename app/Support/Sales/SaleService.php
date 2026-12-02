@@ -4,6 +4,7 @@ namespace App\Support\Sales;
 
 use App\Models\Customer;
 use App\Models\Device;
+use App\Models\Einvoice;
 use App\Models\PaymentMethod;
 use App\Models\Product;
 use App\Models\Sale;
@@ -12,6 +13,7 @@ use App\Models\Store;
 use App\Models\User;
 use App\Support\BusinessTime;
 use App\Support\Cash\ClosedDays;
+use App\Support\Einvoice\EinvoiceService;
 use App\Support\Numbering\DocumentNumber;
 use App\Support\Stock\StockLedger;
 use App\Support\Tenancy\TenantContext;
@@ -43,6 +45,7 @@ class SaleService
         private readonly DocumentNumber $numbers,
         private readonly CustomerDues $dues,
         private readonly ClosedDays $closedDays,
+        private readonly EinvoiceService $einvoices,
     ) {}
 
     /**
@@ -341,6 +344,10 @@ class SaleService
             'sync_issues' => $issues === [] ? null : $issues,
         ])->save();
 
+        // A bill to a GST customer of a store with e-invoicing gets its "to register" row now; it is sent
+        // once the bill is saved (EinvoiceService::sendFor).
+        $this->einvoices->queue($store, $sale, Einvoice::INVOICE, $sale->number, $sale->sale_date->toDateString());
+
         if ($customer && bccomp($balance, '0', 2) > 0) {
             $customer->forceFill(['due_amount' => bcadd($customer->due_amount, $balance, 2)])->save();
         }
@@ -462,6 +469,7 @@ class SaleService
                 'cancel_reason' => $reason ?: null,
                 ...$this->creditNote($locked),
             ])->save();
+            $this->einvoices->onCancel(Store::query()->findOrFail($locked->store_id), $locked);
 
             return $locked->refresh();
         });
@@ -470,7 +478,8 @@ class SaleService
     /**
      * A bill cancelled in a later month than its date gets a credit note (CGST Act s.34): the month it
      * belongs to may already be in a filed GST return, so the bill stays there and the credit note is
-     * reported in the month of cancellation. Cancelled in the same month, the bill simply drops out.
+     * reported in the month of cancellation. Cancelled in the same month, the bill simply drops out,
+     * unless it has an e-invoice IRN that is too old to cancel on the portal.
      * Shops without a GSTIN file no returns and need none.
      *
      * @return array{credit_note_number?: string, credit_note_date?: string}
@@ -479,7 +488,12 @@ class SaleService
     {
         $store = Store::query()->findOrFail($sale->store_id);
         $today = BusinessTime::local(now());
-        if ($store->gstStatus() === Store::GST_UNREGISTERED || $sale->sale_date->format('Y-m') === $today->format('Y-m')) {
+        if ($store->gstStatus() === Store::GST_UNREGISTERED) {
+            return [];
+        }
+        // Same month: the bill just drops out of the return, unless its e-invoice IRN can no longer be
+        // cancelled on the portal (after the end of the next day) and so stands until a credit note undoes it.
+        if ($sale->sale_date->format('Y-m') === $today->format('Y-m') && ! $this->einvoices->irnStands($sale)) {
             return [];
         }
 

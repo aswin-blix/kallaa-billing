@@ -37,8 +37,10 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property string $gst_scheme regular | composition
  * @property string $gst_filing monthly | quarterly
  * @property bool $gst_turnover_above_5cr
+ * @property bool $einvoice_enabled
+ * @property string|null $gst_legal_name
  */
-#[Fillable(['account_id', 'login_code', 'name', 'name_ta', 'gstin', 'address', 'city', 'state', 'state_code', 'pincode', 'phone', 'invoice_prefix', 'is_active', 'upi_id', 'receipt_width', 'receipt_footer', 'scale_prefix', 'scale_item_digits', 'scale_value', 'gst_scheme', 'gst_filing', 'gst_turnover_above_5cr'])]
+#[Fillable(['account_id', 'login_code', 'name', 'name_ta', 'gstin', 'address', 'city', 'state', 'state_code', 'pincode', 'phone', 'invoice_prefix', 'is_active', 'upi_id', 'receipt_width', 'receipt_footer', 'scale_prefix', 'scale_item_digits', 'scale_value', 'gst_scheme', 'gst_filing', 'gst_turnover_above_5cr', 'einvoice_enabled', 'gst_legal_name'])]
 class Store extends Model
 {
     use BelongsToAccount, HasUuids;
@@ -54,7 +56,7 @@ class Store extends Model
 
     protected function casts(): array
     {
-        return ['is_active' => 'boolean', 'receipt_width' => 'integer', 'scale_item_digits' => 'integer', 'gst_turnover_above_5cr' => 'boolean'];
+        return ['is_active' => 'boolean', 'receipt_width' => 'integer', 'scale_item_digits' => 'integer', 'gst_turnover_above_5cr' => 'boolean', 'einvoice_enabled' => 'boolean'];
     }
 
     /** regular | composition | unregistered (no GSTIN). */

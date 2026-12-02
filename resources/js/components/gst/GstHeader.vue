@@ -11,6 +11,9 @@ export type GstInfo = {
     above_5cr: boolean;
     stores: string[];
     hidden_stores: number;
+    einvoice_enabled?: boolean;
+    legal_name?: string | null;
+    einvoice_live?: boolean;
 };
 export type GstPeriod = {
     month: string;

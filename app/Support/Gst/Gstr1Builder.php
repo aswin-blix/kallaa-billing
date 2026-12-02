@@ -26,7 +26,7 @@ use Illuminate\Support\Facades\DB;
 class Gstr1Builder
 {
     /** GST unit codes (UQC) for Kallaa's unit codes; anything else is reported as OTH. */
-    private const UQC = [
+    public const UQC = [
         'PCS' => 'PCS', 'KG' => 'KGS', 'G' => 'GMS', 'LTR' => 'LTR', 'ML' => 'MLT', 'BOX' => 'BOX', 'PKT' => 'PAC',
         'DZ' => 'DOZ', 'BAG' => 'BAG', 'BTL' => 'BTL', 'BDL' => 'BDL', 'MTR' => 'MTR', 'TIN' => 'TIN', 'NOS' => 'NOS',
     ];
