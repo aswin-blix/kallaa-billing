@@ -3,6 +3,13 @@
 > Append-only, newest entry at the top. One entry per working session or phase step: what was done, checks run, problems hit and how they were fixed, what is left.
 > Format: `## YYYY-MM-DD — short title`.
 
+## 2026-12-03 — Owner confirmed Phase 12E locally
+
+- Owner checked Phase 12E on the local server and said "12E check done, looks fine". Status updated in PROGRESS and PLAN; nothing deployed.
+- The local server stopped once during the check (stopped from outside the app, cause unknown) and was restarted on port 8010.
+- Owner asked how to add sizes of one product (chilli powder 50 g / 100 g); pointed to Products → New product with sizes (Phase 12F) and the SAKTHI CHILLI POWDER example in SK Group.
+- No code changed; check results from the 12E build stand.
+
 ## 2026-12-03 — Phase 12E finished: screens, Expiry page, browser check
 
 - Owner said "continue 12E". Built and committed, one step at a time with all checks green:

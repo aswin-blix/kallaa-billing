@@ -3,7 +3,7 @@
 > Update this file at the end of every working session and whenever a phase changes status.
 > Keep it short and current: it is the first thing the next agent reads after [README.md](README.md).
 
-_Last updated: 2026-12-03 (Phase 12E built; 12E, 12F, 12D, 12C, 12A, 12B, 10A / 10B awaiting owner check; nothing deployed)_
+_Last updated: 2026-12-03 (Phase 12E confirmed locally by the owner; 12A–12D, 12F, 10A / 10B awaiting owner check; nothing deployed)_
 
 ## Where we are
 
@@ -25,7 +25,7 @@ _Last updated: 2026-12-03 (Phase 12E built; 12E, 12F, 12D, 12C, 12A, 12B, 10A / 
 - **Phase 12D (sale returns and purchase returns) is built (2026-12-03), awaiting owner check.** "Return items" on a bill makes a credit note (C series); the money comes off what is still owed first, the rest is paid back. "Return items" on a purchase makes a debit note (P series). Dues, GSTR-1, CMP-08, ITC, reports, day closing and e-invoices count them. What it does: [PLAN.md](PLAN.md) "12D as built"; decisions #86–90. How to try it: [local-dev.md](local-dev.md#trying-returns-phase-12d). Clicked through as the SK Group owner in SK Supermarket: a part return with a cash refund and practice e-invoice (desktop), a purchase return at phone width in Tamil, both A4 prints. **Returns are final, so the check left credit note SK10/2627/C0001 and debit note SK10/2627/P0001 in the local data.**
 - **Phase 12F (products with sizes) is built (2026-12-03), awaiting owner check.** The owner asked how to handle one item in several sizes without typing it again, asked for the right solution rather than a patch, then said "add it to the plan and go ahead". A group holds the shared details; each size stays a product; the database keeps the shared details the same on every size. What it does: [PLAN.md](PLAN.md) "12F as built"; decisions #91–94. How to try it: [local-dev.md](local-dev.md#trying-products-with-sizes-phase-12f). Clicked through as the SK Group owner: made SAKTHI CHILLI POWDER with three sizes, changed a price, billing search and keyboard, tiles at phone width in Tamil, a size's own page, the report option. **The group and its three sizes stay in the local data** (products can't be deleted).
 
-- **Phase 12E (batch and expiry, medical stores) is built (2026-12-03), awaiting owner check.** The owner said "go ahead with 12E" (rule: the batch with the nearest expiry is picked by itself), paused half-way, then said "continue 12E". Stock per batch kept honest by the database, first expiry first, expired stock never sold by itself, never above the batch MRP, batch and expiry on bills and prints, Stock → Expiry with corrections and write-off, dashboard alert, batch lines on counts / wastage / opening stock / transfers. What it does: [PLAN.md](PLAN.md) "12E as built"; decisions #95–102. How to try it: [local-dev.md](local-dev.md#trying-batch-and-expiry-phase-12e). Clicked through as the Murugan Stores owner (set to Medical store): product, three purchases, Expiry page (desktop, phone, Tamil), MRP correction, write-off form, counter bill across two batches, bill page and both prints, opening stock, dashboard. **The test data stays in the local data** (see local-dev). Found and fixed on the way: a bill from a challan was not checked against the batch MRP; "Save & enter another" on purchases kept the saved lines on the form (from Phase 4).
+- **Phase 12E (batch and expiry, medical stores) is built and confirmed locally by the owner (2026-12-03: "12E check done, looks fine").** The owner said "go ahead with 12E" (rule: the batch with the nearest expiry is picked by itself), paused half-way, then said "continue 12E". Stock per batch kept honest by the database, first expiry first, expired stock never sold by itself, never above the batch MRP, batch and expiry on bills and prints, Stock → Expiry with corrections and write-off, dashboard alert, batch lines on counts / wastage / opening stock / transfers. What it does: [PLAN.md](PLAN.md) "12E as built"; decisions #95–102. How to try it: [local-dev.md](local-dev.md#trying-batch-and-expiry-phase-12e). Clicked through as the Murugan Stores owner (set to Medical store): product, three purchases, Expiry page (desktop, phone, Tamil), MRP correction, write-off form, counter bill across two batches, bill page and both prints, opening stock, dashboard. **The test data stays in the local data** (see local-dev). Found and fixed on the way: a bill from a challan was not checked against the batch MRP; "Save & enter another" on purchases kept the saved lines on the form (from Phase 4).
 
 ## Last check results (Phase 12E built, 2026-12-03)
 
@@ -135,7 +135,7 @@ _Last updated: 2026-12-03 (Phase 12E built; 12E, 12F, 12D, 12C, 12A, 12B, 10A / 
 3. With an accountant or a real GSTIN: upload one GSTR-1 JSON on the portal and load one real GSTR-2B. Ask the accountant about DECISIONS #59 and #64.
 4. Production e-invoicing needs 1–4 Indian static server IPs, so it goes with Phase 11 (hosting). Do not start Phase 11 unasked.
 
-5. Phase 12: 12A–12F are all built and wait for the owner's check. See [PLAN.md](PLAN.md) "Phase 12 proposal" and the "as built" notes.
+5. Phase 12: 12E is confirmed by the owner (2026-12-03). 12A–12D and 12F are built and wait for the owner's check. See [PLAN.md](PLAN.md) "Phase 12 proposal" and the "as built" notes.
 
 ### Handoff notes (2026-12-03, Phase 12E)
 
@@ -143,7 +143,7 @@ _Last updated: 2026-12-03 (Phase 12E built; 12E, 12F, 12D, 12C, 12A, 12B, 10A / 
 - Batch tests end with `SET CONSTRAINTS ALL IMMEDIATE` (tests never commit, so the deferred add-up check would never run otherwise).
 - Diagram updated and pinned to 59a2d01 (ledger box: stock by batch).
 - Murugan Stores is left as a Medical store with test data (local-dev lists it); change it back under Store → Business type if wanted.
-- Next is the owner's check of 12A–12F.
+- Owner checked 12E and said it looks fine (2026-12-03). Next is the owner's check of 12A–12D and 12F.
 
 ### Handoff notes (2026-12-03, Phase 12F)
 
