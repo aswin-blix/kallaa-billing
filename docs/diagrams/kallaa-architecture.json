@@ -8,7 +8,7 @@
         "locale": "en",
         "repository": {
             "url": "git@example.invalid:kallaa/kallaa-billing.git",
-            "revision": "d92dc6f2675e227157bc8cd2202637d66e7a4e90",
+            "revision": "85e4ce9e108324f4bbc7cbceedb02f62f23f40f7",
             "link_mode": "local-only"
         }
     },
