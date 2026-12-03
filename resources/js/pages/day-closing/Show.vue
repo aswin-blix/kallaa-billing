@@ -223,6 +223,15 @@ const tone = (v: string) =>
                         })
                     }}</template
                 >
+                <template v-if="closing.summary.returns">
+                    ·
+                    {{
+                        t(':count returns · :amount', {
+                            count: closing.summary.returns,
+                            amount: money(closing.summary.returns_total ?? '0'),
+                        })
+                    }}</template
+                >
             </p>
             <div class="mt-2 flex flex-wrap gap-2">
                 <span

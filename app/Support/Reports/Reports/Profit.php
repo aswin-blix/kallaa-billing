@@ -56,12 +56,20 @@ class Profit extends Report
         $split = $filters->byStore;
         $key = $split ? 'store_id, day' : 'day';
 
-        $sales = DB::table('sales')
+        // Bills less items returned (Phase 12D): a return takes its value off the day it came back, and its
+        // cost only when the goods went back on the shelf.
+        $sold = DB::table('sales')
             ->where('status', 'completed')
             ->whereIn('store_id', $filters->storeIds)
             ->whereBetween('sale_date', [$filters->from, $filters->to])
-            ->selectRaw(($split ? 'store_id, ' : '').'sale_date as day, sum(taxable_amount) as sales, sum(cost_amount) as cost')
-            ->groupByRaw($split ? 'store_id, sale_date' : 'sale_date');
+            ->selectRaw('store_id, sale_date as day, taxable_amount as sales, cost_amount as cost');
+        $returned = DB::table('sale_returns')
+            ->whereIn('store_id', $filters->storeIds)
+            ->whereBetween('return_date', [$filters->from, $filters->to])
+            ->selectRaw('store_id, return_date as day, -taxable_amount, -cost_amount');
+        $sales = DB::query()->fromSub($sold->unionAll($returned), 'sr')
+            ->selectRaw(($split ? 'store_id, ' : '').'day, sum(sales) as sales, sum(cost) as cost')
+            ->groupByRaw($split ? 'store_id, day' : 'day');
 
         $expenses = DB::table('expenses')
             ->whereNull('cancelled_at')

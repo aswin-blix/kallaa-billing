@@ -46,7 +46,7 @@ class SupplierDues extends Report
 
     public function rows(ReportFilters $filters): array
     {
-        $due = 'pu.grand_total - pu.paid_amount';
+        $due = 'pu.grand_total - pu.paid_amount - pu.returned_amount';
 
         $query = DB::table('purchases as pu')
             ->join('suppliers as su', 'su.id', '=', 'pu.supplier_id')

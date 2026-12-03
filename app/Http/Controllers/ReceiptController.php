@@ -31,10 +31,10 @@ class ReceiptController extends Controller
             ->where('store_id', $storeId)
             ->where('status', Sale::COMPLETED)
             ->whereNotNull('customer_id')
-            ->whereColumn('paid_amount', '<', 'grand_total')
+            ->whereColumn('paid_amount', '<', 'grand_total')->whereRaw('grand_total - paid_amount - returned_amount > 0')
             ->groupBy('customer_id')
             ->select('customer_id')
-            ->selectRaw('sum(grand_total - paid_amount) as due')
+            ->selectRaw('sum(grand_total - paid_amount - returned_amount) as due')
             ->selectRaw('count(*) as bills')
             ->selectRaw('min(sale_date) as oldest')
             ->get();

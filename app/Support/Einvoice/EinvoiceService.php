@@ -5,6 +5,7 @@ namespace App\Support\Einvoice;
 use App\Models\Customer;
 use App\Models\Einvoice;
 use App\Models\Sale;
+use App\Models\SaleReturn;
 use App\Models\Store;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -21,6 +22,8 @@ use Throwable;
  *                  it is and the row as "failed" with the reason, to send again later.
  *  - afterCancel(): a cancelled bill's IRN is cancelled on the portal while that is still allowed (until
  *                  the end of the next day); otherwise the bill's credit note is registered instead.
+ *  - onReturn():   items returned from a bill that has (or is about to have) an IRN get their own credit
+ *                  note e-invoice, linked to the return.
  */
 class EinvoiceService
 {
@@ -41,7 +44,7 @@ class EinvoiceService
     }
 
     /** Call inside the bill's transaction. */
-    public function queue(Store $store, Sale $sale, string $docType, string $number, string $date): ?Einvoice
+    public function queue(Store $store, Sale $sale, string $docType, string $number, string $date, ?SaleReturn $return = null): ?Einvoice
     {
         if (! $this->applies($store, $sale)) {
             return null;
@@ -50,12 +53,26 @@ class EinvoiceService
         return Einvoice::query()->create([
             'store_id' => $sale->store_id,
             'sale_id' => $sale->id,
+            'sale_return_id' => $return?->id,
             'doc_type' => $docType,
             'doc_number' => $number,
             'doc_date' => $date,
             'status' => Einvoice::PENDING,
             'provider' => $this->provider()->key(),
         ]);
+    }
+
+    /**
+     * Inside the return's transaction: a bill with an e-invoice (registered or still waiting to be)
+     * needs a credit note e-invoice for the items returned.
+     */
+    public function onReturn(Store $store, Sale $sale, SaleReturn $return): void
+    {
+        $invoice = Einvoice::query()->where('sale_id', $sale->id)->where('doc_type', Einvoice::INVOICE)->first();
+        if ($invoice === null || $invoice->status === Einvoice::CANCELLED) {
+            return;
+        }
+        $this->queue($store, $sale, Einvoice::CREDIT_NOTE, $return->number, $return->return_date->toDateString(), $return);
     }
 
     /** Register one document. Returns it refreshed; never throws for portal or data problems. */
@@ -71,13 +88,14 @@ class EinvoiceService
 
             /** @var Sale $sale */
             $sale = Sale::query()->with('items.product.unit')->findOrFail($row->sale_id);
+            $return = $row->sale_return_id ? SaleReturn::query()->with('items.product.unit')->findOrFail($row->sale_return_id) : null;
             /** @var Store $store */
             $store = Store::query()->findOrFail($row->store_id);
             $customer = $sale->customer_id ? Customer::query()->find($sale->customer_id) : null;
             $provider = $this->provider();
 
             try {
-                $payload = $this->payloads->build($row, $sale, $store, $customer);
+                $payload = $this->payloads->build($row, $sale, $store, $customer, $return);
                 $result = $provider->generate($payload, $store);
                 $row->forceFill([
                     'status' => Einvoice::GENERATED,
@@ -176,7 +194,7 @@ class EinvoiceService
 
         if ($sale->credit_note_number !== null) {
             $this->sendFor($sale);
-            $note = Einvoice::query()->where('sale_id', $sale->id)->where('doc_type', Einvoice::CREDIT_NOTE)->first();
+            $note = Einvoice::query()->where('sale_id', $sale->id)->where('doc_type', Einvoice::CREDIT_NOTE)->whereNull('sale_return_id')->first();
 
             return $note !== null && $note->status !== Einvoice::GENERATED
                 ? (string) __('The credit note could not be registered yet: :error', ['error' => (string) $note->error])

@@ -6,7 +6,6 @@ use App\Support\Reports\Column;
 use App\Support\Reports\Report;
 use App\Support\Reports\ReportFilters;
 use App\Support\Stock\StockLedger;
-use Illuminate\Support\Facades\DB;
 
 /** Sales and profit per category, with each category's share of sales. */
 class CategorySales extends Report
@@ -47,14 +46,11 @@ class CategorySales extends Report
 
     public function rows(ReportFilters $filters): array
     {
-        $cost = 'sum(i.qty * i.unit_cost)';
+        $cost = 'sum(i.cost)';
 
-        $query = DB::table('sale_items as i')
-            ->join('sales as s', 's.id', '=', 'i.sale_id')
+        $query = self::saleLines($filters)
             ->join('products as p', 'p.id', '=', 'i.product_id')
             ->leftJoin('categories as c', 'c.id', '=', 'p.category_id')
-            ->where('s.status', 'completed')
-            ->whereBetween('s.sale_date', [$filters->from, $filters->to])
             ->selectRaw("coalesce(c.name, '—') as category")
             ->selectRaw('count(distinct i.product_id) as products')
             ->selectRaw(self::r2('sum(i.line_total)').' as sales')
@@ -64,8 +60,7 @@ class CategorySales extends Report
             ->groupBy('c.name')
             ->orderByRaw('sum(i.line_total) desc');
 
-        $this->inStores($query, $filters, 's.store_id');
-        $this->splitByStore($query, $filters, 's.store_id');
+        $this->splitByStore($query, $filters, 'i.store_id');
 
         $rows = $this->fetch($query, $filters);
         $total = array_reduce($rows, fn (string $sum, array $r) => bcadd($sum, StockLedger::dec($r['sales'], 2), 2), '0');

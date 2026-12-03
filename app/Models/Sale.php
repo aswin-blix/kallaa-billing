@@ -66,6 +66,7 @@ use Illuminate\Support\Facades\URL;
  * @property string|null $price_list_name
  * @property Carbon|null $due_date when an unpaid office invoice should be paid
  * @property string|null $source_document_id the quotation, order or challan it was made from
+ * @property numeric-string $returned_amount value of the items returned (credit notes of Phase 12D)
  * @property-read numeric-string $balance_due
  */
 #[Fillable([
@@ -76,7 +77,7 @@ use Illuminate\Support\Facades\URL;
     'refunded_amount', 'cost_amount', 'notes', 'created_by', 'cancelled_by', 'cancelled_at', 'cancel_reason',
     'credit_note_number', 'credit_note_date',
     'origin', 'synced_at', 'synced_by', 'printed_number', 'sync_issues', 'reviewed_at', 'reviewed_by',
-    'due_date', 'source_document_id',
+    'due_date', 'source_document_id', 'returned_amount',
 ])]
 class Sale extends Model
 {
@@ -130,6 +131,7 @@ class Sale extends Model
             'sync_issues' => 'array',
             'reviewed_at' => 'datetime',
             'due_date' => 'date',
+            'returned_amount' => 'decimal:2',
         ];
     }
 
@@ -152,10 +154,11 @@ class Sale extends Model
         return $this->status === self::COMPLETED;
     }
 
+    /** What is still owed: the total less what was paid and what was returned. */
     /** @return numeric-string */
     public function getBalanceDueAttribute(): string
     {
-        return $this->status === self::COMPLETED ? bcsub($this->grand_total, $this->paid_amount, 2) : '0.00';
+        return $this->status === self::COMPLETED ? bcsub(bcsub($this->grand_total, $this->paid_amount, 2), $this->returned_amount ?? '0', 2) : '0.00';
     }
 
     /** @return BelongsTo<Customer, $this> */
@@ -180,6 +183,12 @@ class Sale extends Model
     public function payments(): HasMany
     {
         return $this->hasMany(SalePayment::class)->orderBy('paid_on')->orderBy('created_at');
+    }
+
+    /** @return HasMany<SaleReturn, $this> */
+    public function returns(): HasMany
+    {
+        return $this->hasMany(SaleReturn::class)->orderBy('created_at');
     }
 
     /** @return BelongsTo<SaleDocument, $this> */

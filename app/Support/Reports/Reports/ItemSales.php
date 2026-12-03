@@ -5,7 +5,6 @@ namespace App\Support\Reports\Reports;
 use App\Support\Reports\Column;
 use App\Support\Reports\Report;
 use App\Support\Reports\ReportFilters;
-use Illuminate\Support\Facades\DB;
 
 /** What sold, how much, and the profit on each item (best sellers first). */
 class ItemSales extends Report
@@ -37,7 +36,7 @@ class ItemSales extends Report
 
     public function note(): ?string
     {
-        return 'Profit = sales before GST − cost at the average cost when sold.';
+        return 'Profit = sales before GST − cost at the average cost when sold. Items returned are taken off on the day they came back.';
     }
 
     public function columns(ReportFilters $filters): array
@@ -59,15 +58,12 @@ class ItemSales extends Report
 
     public function rows(ReportFilters $filters): array
     {
-        $cost = 'sum(i.qty * i.unit_cost)';
+        $cost = 'sum(i.cost)';
 
-        $query = DB::table('sale_items as i')
-            ->join('sales as s', 's.id', '=', 'i.sale_id')
+        $query = self::saleLines($filters)
             ->join('products as p', 'p.id', '=', 'i.product_id')
             ->leftJoin('categories as c', 'c.id', '=', 'p.category_id')
             ->leftJoin('units as u', 'u.id', '=', 'p.unit_id')
-            ->where('s.status', 'completed')
-            ->whereBetween('s.sale_date', [$filters->from, $filters->to])
             ->select('p.code', 'p.name')
             ->selectRaw("coalesce(c.name, '') as category, coalesce(u.short_name, '') as unit")
             ->selectRaw('round(sum(i.qty), 3) as qty')
@@ -79,9 +75,8 @@ class ItemSales extends Report
             ->groupBy('p.id', 'p.code', 'p.name', 'c.name', 'u.short_name')
             ->orderByRaw('sum(i.line_total) desc');
 
-        $this->inStores($query, $filters, 's.store_id');
         $this->inCategory($query, $filters, 'p.category_id');
-        $this->splitByStore($query, $filters, 's.store_id');
+        $this->splitByStore($query, $filters, 'i.store_id');
 
         return $this->fetch($query, $filters);
     }

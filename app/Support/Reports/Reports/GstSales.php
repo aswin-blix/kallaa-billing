@@ -5,7 +5,6 @@ namespace App\Support\Reports\Reports;
 use App\Support\Reports\Column;
 use App\Support\Reports\Report;
 use App\Support\Reports\ReportFilters;
-use Illuminate\Support\Facades\DB;
 
 /** Output GST by rate, B2B (customer has a GSTIN) and B2C, for GSTR-1 / GSTR-3B. */
 class GstSales extends Report
@@ -32,7 +31,7 @@ class GstSales extends Report
 
     public function note(): ?string
     {
-        return 'Tax invoices only (bills of supply carry no GST). Cancelled bills are left out. To file your return use GST filing, which also counts credit notes.';
+        return 'Tax invoices only (bills of supply carry no GST). Cancelled bills are left out; items returned are taken off in the period they came back. To file your return use GST filing, which also counts credit notes.';
     }
 
     public function columns(ReportFilters $filters): array
@@ -52,26 +51,22 @@ class GstSales extends Report
 
     public function rows(ReportFilters $filters): array
     {
-        $type = "CASE WHEN coalesce(s.customer_gstin, '') <> '' THEN 'B2B' ELSE 'B2C' END";
+        $type = "CASE WHEN coalesce(i.customer_gstin, '') <> '' THEN 'B2B' ELSE 'B2C' END";
         $half = 'round(i.tax_amount / 2, 2)';
 
-        $query = DB::table('sale_items as i')
-            ->join('sales as s', 's.id', '=', 'i.sale_id')
-            ->where('s.status', 'completed')
-            ->where('s.is_tax_invoice', true)
-            ->whereBetween('s.sale_date', [$filters->from, $filters->to])
+        $query = self::saleLines($filters)
+            ->where('i.is_tax_invoice', true)
             ->selectRaw("{$type} as type, round(i.gst_rate, 2) as rate")
-            ->selectRaw('count(distinct s.id) as bills')
+            ->selectRaw('count(distinct i.sale_id) filter (where not i.is_return) as bills')
             ->selectRaw(self::r2('sum(i.taxable_amount)').' as taxable')
-            ->selectRaw(self::r2("sum(CASE WHEN s.is_interstate THEN 0 ELSE {$half} END)").' as cgst')
-            ->selectRaw(self::r2("sum(CASE WHEN s.is_interstate THEN 0 ELSE i.tax_amount - {$half} END)").' as sgst')
-            ->selectRaw(self::r2('sum(CASE WHEN s.is_interstate THEN i.tax_amount ELSE 0 END)').' as igst')
+            ->selectRaw(self::r2("sum(CASE WHEN i.is_interstate THEN 0 ELSE {$half} END)").' as cgst')
+            ->selectRaw(self::r2("sum(CASE WHEN i.is_interstate THEN 0 ELSE i.tax_amount - {$half} END)").' as sgst')
+            ->selectRaw(self::r2('sum(CASE WHEN i.is_interstate THEN i.tax_amount ELSE 0 END)').' as igst')
             ->selectRaw(self::r2('sum(i.line_total)').' as total')
             ->groupByRaw("{$type}, round(i.gst_rate, 2)")
             ->orderByRaw("{$type}, round(i.gst_rate, 2)");
 
-        $this->inStores($query, $filters, 's.store_id');
-        $this->splitByStore($query, $filters, 's.store_id');
+        $this->splitByStore($query, $filters, 'i.store_id');
 
         return $this->fetch($query, $filters);
     }

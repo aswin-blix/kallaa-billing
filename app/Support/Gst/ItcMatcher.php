@@ -157,6 +157,19 @@ class ItcMatcher
                     }
                 }
             }
+            // Goods sent back in the period take their tax back off the credit (debit notes, Phase 12D).
+            $back = DB::table('purchase_returns as r')
+                ->join('purchases as pu', 'pu.id', '=', 'r.purchase_id')
+                ->join('suppliers as su', 'su.id', '=', 'r.supplier_id')
+                ->whereIn('r.store_id', $scope->storeIds)
+                ->whereRaw("coalesce(su.gstin, '') <> ''")
+                ->where('pu.no_itc', false)
+                ->whereBetween('r.return_date', [$period->from, $period->to])
+                ->selectRaw('coalesce(sum(r.igst_amount), 0) as igst, coalesce(sum(r.cgst_amount), 0) as cgst, coalesce(sum(r.sgst_amount), 0) as sgst')
+                ->first();
+            foreach (['igst', 'cgst', 'sgst'] as $k) {
+                $credit[$k] = Num::sub($credit[$k], (string) ($back->{$k} ?? '0'), 2);
+            }
         }
 
         return [
@@ -228,13 +241,13 @@ class ItcMatcher
             ->where('pu.status', 'posted')
             ->where('pu.no_itc', false)
             ->whereRaw("coalesce(su.gstin, '') <> ''")
-            ->whereRaw('pu.grand_total > pu.paid_amount')
+            ->whereRaw('pu.grand_total > pu.paid_amount + pu.returned_amount')
             ->whereRaw('(pu.igst_amount + pu.cgst_amount + pu.sgst_amount) > 0')
             ->whereRaw('?::date - coalesce(pu.supplier_invoice_date, pu.purchase_date) >= ?', [$today, self::WARN_DAYS])
             ->selectRaw("pu.id, pu.number, su.name as supplier, coalesce(pu.supplier_invoice_no, '') as invoice_no, coalesce(pu.supplier_invoice_date, pu.purchase_date)::text as doc_date")
             ->selectRaw('?::date - coalesce(pu.supplier_invoice_date, pu.purchase_date) as days', [$today])
-            ->selectRaw('pu.grand_total, pu.grand_total - pu.paid_amount as unpaid')
-            ->selectRaw('round((pu.igst_amount + pu.cgst_amount + pu.sgst_amount) * (pu.grand_total - pu.paid_amount) / pu.grand_total, 2) as credit_at_risk')
+            ->selectRaw('pu.grand_total, pu.grand_total - pu.paid_amount - pu.returned_amount as unpaid')
+            ->selectRaw('round((pu.igst_amount + pu.cgst_amount + pu.sgst_amount) * (pu.grand_total - pu.paid_amount - pu.returned_amount) / pu.grand_total, 2) as credit_at_risk')
             ->orderByDesc('days')
             ->limit(200)
             ->get();

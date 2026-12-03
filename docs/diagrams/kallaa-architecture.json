@@ -424,7 +424,7 @@
             "id": "billing",
             "type": "backend",
             "label": "Billing + documents",
-            "sublabel": "bills, quotes, sync, e-invoice",
+            "sublabel": "bills, quotes, returns",
             "sources": [
                 {
                     "path": "app/Support/Sales/SaleService.php",
@@ -433,16 +433,16 @@
                     "label": "counter, desk and offline bills"
                 },
                 {
-                    "path": "app/Support/Sales/SaleDocumentService.php",
-                    "line": 42,
-                    "end_line": 76,
-                    "label": "quotation, order, challan"
+                    "path": "app/Support/Sales/SaleReturnService.php",
+                    "line": 77,
+                    "end_line": 272,
+                    "label": "items returned: credit note"
                 },
                 {
                     "path": "app/Support/Einvoice/EinvoiceService.php",
-                    "line": 43,
-                    "end_line": 102,
-                    "label": "queue + send e-invoice"
+                    "line": 47,
+                    "end_line": 77,
+                    "label": "queue e-invoice, also for returns"
                 }
             ],
             "pos": [823, 622],
@@ -495,10 +495,10 @@
                     "label": "send a transfer"
                 },
                 {
-                    "path": "routes/web.php",
-                    "line": 88,
-                    "end_line": 128,
-                    "label": "staff, counters, masters routes"
+                    "path": "app/Support/Purchases/PurchaseReturnService.php",
+                    "line": 74,
+                    "end_line": 239,
+                    "label": "goods sent back: debit note"
                 }
             ],
             "pos": [823, 822],
@@ -705,7 +705,7 @@
             "id": "billing-to-pg",
             "from": "billing",
             "to": "pg",
-            "label": "sales, documents",
+            "label": "sales, returns, documents",
             "variant": "emphasis"
         },
         {
@@ -718,7 +718,7 @@
             "id": "backoffice-to-pg",
             "from": "backoffice",
             "to": "pg",
-            "label": "purchases, masters"
+            "label": "purchases, returns, masters"
         },
         {
             "id": "reports-to-pg",
@@ -770,7 +770,8 @@
                 "Pay posts the bill with an id made in the browser, so a repeat submit returns the same bill.",
                 "SaleService, in one transaction: takes the next number of the counter's series, moves stock out through StockLedger, saves payments and the customer's due.",
                 "Offline or unreachable: the bill is numbered and printed in the browser, kept in IndexedDB and sent to billing/sync in batches of 25. The server saves it or holds it for a manager.",
-                "At a desk (owner or manager): quotation → order → delivery challan → office invoice, each made from the one before. The challan takes stock out; the invoice from it doesn't again. Office invoices use the store's 0 series (SK10/2627/0001)."
+                "At a desk (owner or manager): quotation → order → delivery challan → office invoice, each made from the one before. The challan takes stock out; the invoice from it doesn't again. Office invoices use the store's 0 series (SK10/2627/0001).",
+                "Items brought back: \"Return items\" on the bill makes a credit note in the store's C series, shared with whole-bill credit notes. The money first comes off what is still owed; the rest is paid back. GSTR-1, reports, day closing and e-invoices count it."
             ]
         },
         {

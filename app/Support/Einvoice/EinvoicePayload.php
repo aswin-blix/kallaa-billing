@@ -6,6 +6,8 @@ use App\Models\Customer;
 use App\Models\Einvoice;
 use App\Models\Sale;
 use App\Models\SaleItem;
+use App\Models\SaleReturn;
+use App\Models\SaleReturnItem;
 use App\Models\Store;
 use App\Support\Gst\Gstin;
 use App\Support\Gst\Gstr1Builder;
@@ -26,9 +28,11 @@ class EinvoicePayload
     public const VERSION = '1.1';
 
     /** @return array<string, mixed> */
-    public function build(Einvoice $einvoice, Sale $sale, Store $store, ?Customer $customer): array
+    public function build(Einvoice $einvoice, Sale $sale, Store $store, ?Customer $customer, ?SaleReturn $return = null): array
     {
-        $this->check($sale, $store, $customer);
+        // A return's credit note carries only the items that came back, and its own total.
+        $lines = $return !== null ? $return->items : $sale->items;
+        $this->check($sale, $store, $customer, $lines);
         /** @var Customer $customer */
         $buyerGstin = Gstin::normalise($sale->customer_gstin);
         $buyerState = (string) Gstin::stateCode($buyerGstin);
@@ -37,8 +41,8 @@ class EinvoicePayload
 
         $items = [];
         $totals = ['ass' => '0.00', 'cgst' => '0.00', 'sgst' => '0.00', 'igst' => '0.00', 'disc' => '0.00'];
-        foreach ($sale->items as $i => $item) {
-            /** @var SaleItem $item */
+        foreach ($lines as $i => $item) {
+            /** @var SaleItem|SaleReturnItem $item */
             $taxable = Num::add($item->taxable_amount, 0);
             $tax = Num::add($item->tax_amount, 0);
             $split = Gstr1Builder::split($tax, $interstate);
@@ -81,7 +85,7 @@ class EinvoicePayload
             }
         }
         $beforeRound = Num::add(Num::add(Num::add($totals['ass'], $totals['cgst']), $totals['sgst']), $totals['igst']);
-        $grand = Num::add($sale->grand_total, 0);
+        $grand = Num::add($return !== null ? $return->grand_total : $sale->grand_total, 0);
 
         $isCredit = $einvoice->doc_type === Einvoice::CREDIT_NOTE;
         $payload = [
@@ -135,7 +139,8 @@ class EinvoicePayload
      *
      * @throws EinvoiceNotReady
      */
-    public function check(Sale $sale, Store $store, ?Customer $customer): void
+    /** @param iterable<SaleItem|SaleReturnItem>|null $lines */
+    public function check(Sale $sale, Store $store, ?Customer $customer, ?iterable $lines = null): void
     {
         $problems = [];
         $text = fn (?string $v, int $min) => mb_strlen(trim((string) $v)) >= $min;
@@ -160,7 +165,7 @@ class EinvoicePayload
             }
         }
         $missing = [];
-        foreach ($sale->items as $item) {
+        foreach ($lines ?? $sale->items as $item) {
             if (! preg_match('/^[0-9]{6,8}$/', (string) $item->hsn)) {
                 $missing[] = $item->name;
             }

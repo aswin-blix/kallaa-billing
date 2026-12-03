@@ -5,7 +5,7 @@ export const cashLines = [
     { key: 'cash_received', label: 'Cash received (credit paid)', sign: 1 },
     {
         key: 'cash_refunds',
-        label: 'Cash given back (cancelled bills)',
+        label: 'Cash given back (cancelled bills, returns)',
         sign: -1,
     },
     { key: 'cash_expenses', label: 'Cash expenses', sign: -1 },
@@ -23,6 +23,9 @@ export type CashFigures = Record<(typeof cashLines)[number]['key'], string> & {
 export type DaySummary = {
     bills: number;
     cancelled_bills: number;
+    /** Returns of items that day (Phase 12D; missing on older closings). */
+    returns?: number;
+    returns_total?: string;
     sales: string;
     sales_by_kind: Record<string, string>;
     credit_given: string;

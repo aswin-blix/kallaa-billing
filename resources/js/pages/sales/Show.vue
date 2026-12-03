@@ -7,8 +7,9 @@ import {
     MessageCircle,
     Plus,
     Printer,
+    Undo2,
 } from '@lucide/vue';
-import { ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import {
@@ -33,7 +34,7 @@ import { send as sendEinvoiceRoute } from '@/routes/einvoices';
 import { index as receiptsIndex } from '@/routes/receipts';
 import { documentLabel } from '@/lib/documents';
 import { show as showDocument } from '@/routes/documents';
-import { cancel, index } from '@/routes/sales';
+import { cancel, index, returnMethod } from '@/routes/sales';
 
 type Item = {
     id: string;
@@ -52,6 +53,7 @@ type Item = {
     line_total: string;
     unit: string | null;
     decimals: number;
+    returned_qty: string;
 };
 
 const props = defineProps<{
@@ -89,6 +91,19 @@ const props = defineProps<{
         change_returned: string;
         refunded_amount: string;
         balance_due: string;
+        returned_amount: string;
+        returns: {
+            id: string;
+            number: string;
+            return_date: string;
+            item_count: number;
+            grand_total: string;
+            due_reduced: string;
+            refund_amount: string;
+            refund_method: string | null;
+            reason: string | null;
+            print_url: string;
+        }[];
         notes: string | null;
         cancel_reason: string | null;
         sold_at: string;
@@ -114,6 +129,7 @@ const props = defineProps<{
         credit_note_number: string | null;
         einvoices: {
             id: string;
+            for_return: boolean;
             doc_type: 'INV' | 'CRN';
             doc_number: string;
             status: 'pending' | 'generated' | 'failed' | 'cancelled';
@@ -149,6 +165,13 @@ watch(
 );
 
 const today = new Date().toLocaleDateString('en-CA');
+const hasReturns = computed(() => props.sale.returns.length > 0);
+const canReturn = computed(
+    () =>
+        props.canCancel &&
+        props.sale.status === 'completed' &&
+        props.sale.items.some((i) => Number(i.returned_qty) < Number(i.qty)),
+);
 const confirming = ref(false);
 const reason = ref('');
 const cancelError = ref<string | undefined>();
@@ -258,7 +281,18 @@ const shareText = () =>
                     ></Button
                 >
                 <Button
-                    v-if="canCancel && sale.status === 'completed'"
+                    v-if="canReturn"
+                    variant="outline"
+                    as-child
+                    data-test="return-items"
+                    ><Link :href="returnMethod(sale.id)"
+                        ><Undo2 class="size-4" />{{ t('Return items') }}</Link
+                    ></Button
+                >
+                <Button
+                    v-if="
+                        canCancel && sale.status === 'completed' && !hasReturns
+                    "
                     variant="outline"
                     class="text-destructive"
                     data-test="cancel-bill"
@@ -424,6 +458,18 @@ const shareText = () =>
                         </td>
                         <td class="px-4 py-2.5 text-right tabular-nums">
                             {{ qty(item.qty, item.decimals) }} {{ item.unit }}
+                            <span
+                                v-if="Number(item.returned_qty) > 0"
+                                class="block text-xs text-saffron"
+                                >{{
+                                    t(':qty returned', {
+                                        qty: qty(
+                                            item.returned_qty,
+                                            item.decimals,
+                                        ),
+                                    })
+                                }}</span
+                            >
                         </td>
                         <td class="px-4 py-2.5 text-right tabular-nums">
                             {{ money(item.rate) }}
@@ -460,6 +506,71 @@ const shareText = () =>
                 </tbody>
             </table>
         </div>
+
+        <section
+            v-if="hasReturns"
+            class="rounded-xl border bg-card p-4 shadow-xs"
+            data-test="returns"
+        >
+            <h2 class="mb-2 flex items-center gap-2 font-bold">
+                <Undo2 class="size-4 text-saffron" />{{ t('Returns') }}
+            </h2>
+            <ul class="divide-y text-sm">
+                <li
+                    v-for="r in sale.returns"
+                    :key="r.id"
+                    class="flex flex-wrap items-center justify-between gap-2 py-2"
+                >
+                    <span>
+                        <span class="font-mono font-semibold">{{
+                            r.number
+                        }}</span>
+                        · {{ formatDate(r.return_date, locale) }} ·
+                        {{
+                            r.item_count === 1
+                                ? t('1 item')
+                                : t(':count items', { count: r.item_count })
+                        }}
+                        <span
+                            v-if="Number(r.due_reduced) > 0"
+                            class="block text-xs text-muted-foreground"
+                            >{{
+                                t(':amount taken off the amount due', {
+                                    amount: money(r.due_reduced),
+                                })
+                            }}</span
+                        >
+                        <span
+                            v-if="Number(r.refund_amount) > 0"
+                            class="block text-xs text-muted-foreground"
+                            >{{
+                                t(':amount paid back (:method)', {
+                                    amount: money(r.refund_amount),
+                                    method: r.refund_method ?? '—',
+                                })
+                            }}</span
+                        >
+                        <span
+                            v-if="r.reason"
+                            class="block text-xs text-muted-foreground"
+                            >{{ r.reason }}</span
+                        >
+                    </span>
+                    <span class="flex items-center gap-3">
+                        <a
+                            :href="r.print_url"
+                            target="_blank"
+                            rel="noopener"
+                            class="text-sm font-semibold text-primary hover:underline"
+                            >{{ t('Print credit note') }}</a
+                        >
+                        <span class="font-semibold tabular-nums"
+                            >− {{ money(r.grand_total) }}</span
+                        >
+                    </span>
+                </li>
+            </ul>
+        </section>
 
         <div class="grid gap-4 md:grid-cols-2">
             <section
@@ -662,6 +773,16 @@ const shareText = () =>
                     <dt class="font-bold">{{ t('Bill total') }}</dt>
                     <dd class="text-2xl font-extrabold tabular-nums">
                         {{ money(sale.grand_total) }}
+                    </dd>
+                </div>
+                <div
+                    v-if="Number(sale.returned_amount) > 0"
+                    class="flex justify-between"
+                    data-test="returned-amount"
+                >
+                    <dt class="text-muted-foreground">{{ t('Returned') }}</dt>
+                    <dd class="font-semibold text-saffron tabular-nums">
+                        − {{ money(sale.returned_amount) }}
                     </dd>
                 </div>
                 <p v-if="sale.notes" class="text-xs text-muted-foreground">

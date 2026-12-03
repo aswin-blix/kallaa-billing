@@ -212,6 +212,17 @@ const tone = (v: number | string | null) =>
                                 })
                             }}</template
                         >
+                        <template v-if="preview.summary.returns">
+                            ·
+                            {{
+                                t(':count returns · :amount', {
+                                    count: preview.summary.returns,
+                                    amount: money(
+                                        preview.summary.returns_total ?? '0',
+                                    ),
+                                })
+                            }}</template
+                        >
                     </p>
                     <p>
                         <template

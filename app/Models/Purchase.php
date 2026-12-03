@@ -42,13 +42,14 @@ use Illuminate\Support\Carbon;
  * @property int|null $cancelled_by
  * @property Carbon|null $cancelled_at
  * @property bool $no_itc
+ * @property numeric-string $returned_amount value of goods sent back (debit notes of Phase 12D)
  * @property-read numeric-string $balance_due
  */
 #[Fillable([
     'account_id', 'store_id', 'number', 'status', 'supplier_id', 'supplier_invoice_no', 'supplier_invoice_date',
     'purchase_date', 'is_interstate', 'prices_include_tax', 'gross_amount', 'discount_amount', 'taxable_amount',
     'cgst_amount', 'sgst_amount', 'igst_amount', 'other_charges', 'round_off', 'grand_total', 'paid_amount',
-    'notes', 'created_by', 'posted_by', 'posted_at', 'cancelled_by', 'cancelled_at',
+    'notes', 'created_by', 'posted_by', 'posted_at', 'cancelled_by', 'cancelled_at', 'returned_amount',
 ])]
 class Purchase extends Model
 {
@@ -78,6 +79,7 @@ class Purchase extends Model
             'round_off' => 'decimal:2',
             'grand_total' => 'decimal:2',
             'paid_amount' => 'decimal:2',
+            'returned_amount' => 'decimal:2',
             'posted_at' => 'datetime',
             'cancelled_at' => 'datetime',
         ];
@@ -102,10 +104,17 @@ class Purchase extends Model
         return $this->status === self::POSTED;
     }
 
+    /** What the store still owes: the total less what was paid and what was sent back. */
     /** @return numeric-string */
     public function getBalanceDueAttribute(): string
     {
-        return $this->status === self::POSTED ? bcsub($this->grand_total, $this->paid_amount, 2) : '0.00';
+        return $this->status === self::POSTED ? bcsub(bcsub($this->grand_total, $this->paid_amount, 2), $this->returned_amount ?? '0', 2) : '0.00';
+    }
+
+    /** @return HasMany<PurchaseReturn, $this> */
+    public function returns(): HasMany
+    {
+        return $this->hasMany(PurchaseReturn::class)->orderBy('created_at');
     }
 
     /** @return BelongsTo<Supplier, $this> */

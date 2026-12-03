@@ -55,6 +55,7 @@ class PurchaseRegister extends Report
             Column::money('igst', 'IGST'),
             Column::money('other', 'Other charges'),
             Column::money('total', 'Total'),
+            Column::money('returned', 'Sent back'),
             Column::money('due', 'Due'),
         ]);
     }
@@ -68,8 +69,8 @@ class PurchaseRegister extends Report
             ->select('pu.store_id', DB::raw('pu.purchase_date as date'), 'pu.number', DB::raw('su.name as supplier'))
             ->selectRaw("coalesce(su.gstin, '') as gstin, coalesce(pu.supplier_invoice_no, '') as invoice")
             ->selectRaw('pu.taxable_amount as taxable, pu.cgst_amount as cgst, pu.sgst_amount as sgst, pu.igst_amount as igst')
-            ->selectRaw('pu.other_charges as other, pu.grand_total as total')
-            ->selectRaw(self::r2('pu.grand_total - pu.paid_amount').' as due')
+            ->selectRaw('pu.other_charges as other, pu.grand_total as total, pu.returned_amount as returned')
+            ->selectRaw(self::r2('pu.grand_total - pu.paid_amount - pu.returned_amount').' as due')
             ->orderBy('pu.purchase_date')
             ->orderBy('pu.number');
 

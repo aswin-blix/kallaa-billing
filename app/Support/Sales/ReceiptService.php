@@ -40,7 +40,7 @@ class ReceiptService
             ->where('store_id', $this->context->requireCurrentStoreId())
             ->where('customer_id', $customerId)
             ->where('status', Sale::COMPLETED)
-            ->sum(DB::raw('grand_total - paid_amount'));
+            ->sum(DB::raw('grand_total - paid_amount - returned_amount'));
 
         return StockLedger::dec((string) $due, 2);
     }
@@ -67,7 +67,7 @@ class ReceiptService
                 ->where('store_id', $storeId)
                 ->where('customer_id', $customer->id)
                 ->where('status', Sale::COMPLETED)
-                ->whereColumn('paid_amount', '<', 'grand_total')
+                ->whereColumn('paid_amount', '<', 'grand_total')->whereRaw('grand_total - paid_amount - returned_amount > 0')
                 ->orderBy('sold_at')
                 ->orderBy('number') // same moment: the earlier number first, whatever plan Postgres picks
                 ->lockForUpdate()
@@ -159,6 +159,10 @@ class ReceiptService
             foreach ($sales as $sale) {
                 if (! $sale->isCompleted()) {
                     throw ValidationException::withMessages(['receipt' => __('Bill :number was cancelled after this payment, so the receipt can\'t be cancelled.', ['number' => $sale->number])]);
+                }
+                // Money paid back on a return may have come out of what this receipt paid.
+                if ($sale->returns()->where('refund_amount', '>', 0)->exists()) {
+                    throw ValidationException::withMessages(['receipt' => __('Money was paid back on a return of bill :number, so the receipt can\'t be cancelled.', ['number' => $sale->number])]);
                 }
             }
 

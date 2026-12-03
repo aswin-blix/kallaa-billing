@@ -173,9 +173,9 @@ class DashboardController extends Controller
         // Only unpaid documents are read (partial indexes from 2026_11_30_000200), not every bill ever made.
         // customers.due_amount can't be used: it is account-wide and includes opening dues; this is per store.
         $customerDue = DB::table('sales')->where('store_id', $storeId)->where('status', 'completed')
-            ->whereColumn('paid_amount', '<', 'grand_total')->sum(DB::raw('grand_total - paid_amount'));
+            ->whereColumn('paid_amount', '<', 'grand_total')->whereRaw('grand_total - paid_amount - returned_amount > 0')->sum(DB::raw('grand_total - paid_amount - returned_amount'));
         $supplierDue = DB::table('purchases')->where('store_id', $storeId)->where('status', 'posted')
-            ->whereColumn('paid_amount', '<', 'grand_total')->sum(DB::raw('grand_total - paid_amount'));
+            ->whereColumn('paid_amount', '<', 'grand_total')->whereRaw('grand_total - paid_amount - returned_amount > 0')->sum(DB::raw('grand_total - paid_amount - returned_amount'));
 
         $today = now()->toDateString();
         $closedToday = DayClosing::query()->where('store_id', $storeId)->whereDate('closing_date', $today)->exists();

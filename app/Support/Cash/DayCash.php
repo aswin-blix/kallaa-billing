@@ -17,9 +17,9 @@ use Illuminate\Support\Facades\DB;
  *   + net cash of any days nobody closed since then (still in the drawer)
  *   + cash taken on bills that day            (sale payments, change already taken out)
  *   + cash received against credit that day   (Receive)
- *   − cash given back for bills cancelled that day
+ *   − cash given back for bills cancelled that day, and paid back on items returned that day
  *   − cash expenses that day                  (not cancelled)
- *   − cash paid to suppliers that day
+ *   − cash paid to suppliers that day (less cash suppliers paid back for goods sent back)
  *   = expected cash
  *
  * The summary also shows the day's sales by payment kind, bill counts and credit given.
@@ -96,6 +96,9 @@ class DayCash
             ->join('sales as s', 's.id', '=', 'sp.sale_id')
             ->where('s.store_id', $storeId)->where('s.status', 'cancelled')->where('sp.kind', 'cash')
             ->whereRaw(sprintf(self::LOCAL_DATE, 's.cancelled_at').' between ? and ?', $range), 'sp.amount');
+        // Cash paid back on items returned (Phase 12D).
+        $refunds = bcadd($refunds, $this->sum(DB::table('sale_returns')
+            ->where('store_id', $storeId)->where('refund_kind', 'cash')->whereBetween('return_date', $range), 'refund_amount'), 2);
 
         $expenses = $this->sum(DB::table('expenses')
             ->join('payment_methods as pm', 'pm.id', '=', 'expenses.payment_method_id')
@@ -106,6 +109,9 @@ class DayCash
             ->join('payment_methods as pm', 'pm.id', '=', 'purchase_payments.payment_method_id')
             ->where('purchase_payments.store_id', $storeId)->where('pm.kind', 'cash')
             ->whereBetween('purchase_payments.paid_on', $range), 'purchase_payments.amount');
+        // Cash a supplier paid back for goods sent back (Phase 12D).
+        $suppliers = bcsub($suppliers, $this->sum(DB::table('purchase_returns')
+            ->where('store_id', $storeId)->where('refund_kind', 'cash')->whereBetween('return_date', $range), 'refund_amount'), 2);
 
         $net = bcsub(bcsub(bcsub(bcadd($sales, $received, 2), $refunds, 2), $expenses, 2), $suppliers, 2);
 
@@ -148,7 +154,12 @@ class DayCash
             ->map(fn ($v) => StockLedger::dec((string) $v, 2))
             ->all();
 
+        $returns = DB::table('sale_returns')->where('store_id', $storeId)->where('return_date', $date)
+            ->selectRaw('count(*) as n, coalesce(sum(grand_total), 0) as total')->first();
+
         return [
+            'returns' => (int) ($returns->n ?? 0),
+            'returns_total' => StockLedger::dec((string) ($returns->total ?? 0), 2),
             'bills' => (int) ($bills->bills ?? 0),
             'cancelled_bills' => (int) ($bills->cancelled ?? 0),
             'sales' => $sales,

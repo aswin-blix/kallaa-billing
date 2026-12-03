@@ -48,7 +48,7 @@ class CustomerDues extends Report
 
     public function rows(ReportFilters $filters): array
     {
-        $due = 's.grand_total - s.paid_amount';
+        $due = 's.grand_total - s.paid_amount - s.returned_amount';
 
         $query = DB::table('sales as s')
             ->join('customers as c', 'c.id', '=', 's.customer_id')

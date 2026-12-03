@@ -9,6 +9,7 @@ use App\Models\PurchaseItem;
 use App\Models\PurchasePayment;
 use App\Models\Store;
 use App\Models\Supplier;
+use App\Support\Purchases\PurchaseReturnService;
 use App\Support\Purchases\PurchaseService;
 use App\Support\Stock\InsufficientStock;
 use App\Support\Tenancy\TenantContext;
@@ -57,14 +58,14 @@ class PurchaseController extends Controller
             $query->where('supplier_id', $filters['supplier']);
         }
         if ($filters['due']) {
-            $query->where('status', Purchase::POSTED)->whereColumn('paid_amount', '<', 'grand_total');
+            $query->where('status', Purchase::POSTED)->whereColumn('paid_amount', '<', 'grand_total')->whereRaw('grand_total - paid_amount - returned_amount > 0');
         }
 
         $summary = Purchase::query()
             ->where('store_id', $this->context->requireCurrentStoreId())
             ->where('status', Purchase::POSTED)
             ->selectRaw("coalesce(sum(grand_total) filter (where purchase_date >= date_trunc('month', current_date)), 0) as this_month")
-            ->selectRaw('coalesce(sum(grand_total - paid_amount), 0) as due')
+            ->selectRaw('coalesce(sum(grand_total - paid_amount - returned_amount), 0) as due')
             ->first();
 
         return Inertia::render('purchases/Index', [
@@ -106,14 +107,16 @@ class PurchaseController extends Controller
         }
 
         $purchase->load(['supplier', 'items.product.unit', 'payments.paymentMethod', 'createdBy:id,name']);
+        $returned = PurchaseReturnService::returnedByLine($purchase->id);
 
         return Inertia::render('purchases/Show', [
             'purchase' => [
                 ...$purchase->only([
                     'id', 'number', 'status', 'supplier_invoice_no', 'is_interstate', 'prices_include_tax',
                     'gross_amount', 'discount_amount', 'taxable_amount', 'cgst_amount', 'sgst_amount', 'igst_amount',
-                    'other_charges', 'round_off', 'grand_total', 'paid_amount', 'balance_due', 'notes',
+                    'other_charges', 'round_off', 'grand_total', 'paid_amount', 'balance_due', 'notes', 'returned_amount',
                 ]),
+                'returns' => PurchaseReturnController::listFor($purchase),
                 'purchase_date' => $purchase->purchase_date->toDateString(),
                 'supplier_invoice_date' => $purchase->supplier_invoice_date?->toDateString(),
                 'posted_at' => $purchase->posted_at?->toIso8601String(),
@@ -123,6 +126,7 @@ class PurchaseController extends Controller
                 'items' => $purchase->items->map(fn (PurchaseItem $i) => [
                     ...$i->only(['id', 'line_no', 'qty', 'free_qty', 'rate', 'discount_pct', 'gst_rate', 'taxable_amount', 'tax_amount', 'line_total', 'unit_cost', 'batch_no', 'mrp', 'selling_price']),
                     'expiry_date' => $i->expiry_date?->toDateString(),
+                    'returned_qty' => $returned[$i->id]['qty'] ?? '0.000',
                     'product' => $i->product?->only(['id', 'code', 'name']),
                     'unit' => $i->product?->unit?->short_name,
                 ]),

@@ -58,7 +58,7 @@ class SaleController extends Controller
             $query->where('sale_date', '<=', $filters['to']);
         }
         if ($filters['due']) {
-            $query->where('status', Sale::COMPLETED)->whereColumn('paid_amount', '<', 'grand_total');
+            $query->where('status', Sale::COMPLETED)->whereColumn('paid_amount', '<', 'grand_total')->whereRaw('grand_total - paid_amount - returned_amount > 0');
         }
 
         $summary = Sale::query()
@@ -66,7 +66,7 @@ class SaleController extends Controller
             ->where('status', Sale::COMPLETED)
             ->selectRaw('coalesce(sum(grand_total) filter (where sale_date = current_date), 0) as today_total')
             ->selectRaw('count(*) filter (where sale_date = current_date) as today_count')
-            ->selectRaw('coalesce(sum(grand_total - paid_amount), 0) as due')
+            ->selectRaw('coalesce(sum(grand_total - paid_amount - returned_amount), 0) as due')
             ->first();
 
         return Inertia::render('sales/Index', [
@@ -98,6 +98,7 @@ class SaleController extends Controller
         $sale->load(['items.product.unit', 'payments.paymentMethod', 'createdBy:id,name', 'customer:id,code,name,phone,due_amount', 'sourceDocument:id,kind,number']);
         /** @var User $user */
         $user = $request->user();
+        $returnedQty = SaleReturnController::returnedQty($sale);
 
         return Inertia::render('sales/Show', [
             'sale' => [
@@ -106,6 +107,7 @@ class SaleController extends Controller
                     'price_list_name', 'is_tax_invoice', 'is_interstate', 'item_count', 'gross_amount', 'line_discount', 'bill_discount',
                     'taxable_amount', 'cgst_amount', 'sgst_amount', 'igst_amount', 'round_off', 'grand_total', 'paid_amount',
                     'tendered_amount', 'change_returned', 'refunded_amount', 'balance_due', 'notes', 'cancel_reason',
+                    'returned_amount',
                 ]),
                 'sold_at' => $sale->sold_at->toIso8601String(),
                 'office' => $sale->isOffice(),
@@ -117,6 +119,7 @@ class SaleController extends Controller
                 'items' => $sale->items->map(fn (SaleItem $i) => [
                     ...$i->only(['id', 'line_no', 'name', 'name_ta', 'qty', 'rate', 'mrp', 'discount_pct', 'discount_amount', 'bill_discount_share', 'gst_rate', 'taxable_amount', 'tax_amount', 'line_total']),
                     'product_id' => $i->product_id,
+                    'returned_qty' => $returnedQty[$i->id] ?? '0.000',
                     'unit' => $i->product?->unit?->short_name,
                     'decimals' => (int) ($i->product->unit->decimals ?? 0),
                 ]),
@@ -131,6 +134,7 @@ class SaleController extends Controller
                 'print_url' => route('sales.print', $sale),
                 'credit_note_number' => $sale->credit_note_number,
                 'einvoices' => Einvoice::query()->where('sale_id', $sale->id)->orderBy('created_at')->get()->map(fn (Einvoice $e) => [
+                    'for_return' => $e->sale_return_id !== null,
                     'id' => $e->id,
                     'doc_type' => $e->doc_type,
                     'doc_number' => $e->doc_number,
@@ -143,6 +147,7 @@ class SaleController extends Controller
                     'cancel_until' => $e->canCancelOnPortal() && $e->ack_at ? BusinessTime::local($e->ack_at)->modify('+1 day')->format('Y-m-d') : null,
                 ])->values(),
                 'credit_note_url' => $sale->credit_note_number ? route('sales.credit-note', $sale) : null,
+                'returns' => SaleReturnController::listFor($sale),
                 'share_url' => $sale->shareUrl(),
             ],
             'canCancel' => $user->can('billing.cancel'),
@@ -234,7 +239,7 @@ class SaleController extends Controller
             'public' => $public,
             'creditNote' => $creditNote,
             'einvoice' => $einvoice = Einvoice::query()->where('sale_id', $sale->id)
-                ->where('doc_type', $creditNote ? Einvoice::CREDIT_NOTE : Einvoice::INVOICE)
+                ->where('doc_type', $creditNote ? Einvoice::CREDIT_NOTE : Einvoice::INVOICE)->whereNull('sale_return_id')
                 ->whereIn('status', [Einvoice::GENERATED, Einvoice::CANCELLED])->whereNotNull('irn')->first(),
             'einvoiceQr' => $einvoice?->signed_qr ? UpiQr::svg($einvoice->signed_qr, 160) : null,
             'upiSvg' => $upi ? UpiQr::svg($upi, 140) : null,

@@ -12,7 +12,8 @@ use Illuminate\Support\Facades\DB;
  * Which bills count:
  *  - tax invoices dated in the period that are still valid, plus those cancelled later with a
  *    credit note (they stay in their own month; the credit note goes into the month it was made);
- *  - credit notes dated in the period.
+ *  - credit notes dated in the period: whole bills cancelled after their month, and returns of some
+ *    items (sale_returns, Phase 12D) — both in the store's one credit note series.
  * A bill cancelled in its own month has no credit note and is only counted as "cancelled" in the
  * list of documents (Table 13).
  *
@@ -121,6 +122,15 @@ class Gstr1Builder
             ->whereBetween("{$alias}.credit_note_date", [$period->from, $period->to]);
     }
 
+    /** Returns (credit notes for some items of a bill) made in the period. */
+    public static function returnsIn(Builder $query, GstScope $scope, GstPeriod $period, string $alias = 'r'): Builder
+    {
+        return $query
+            ->whereIn("{$alias}.store_id", $scope->storeIds)
+            ->where("{$alias}.is_tax_invoice", true)
+            ->whereBetween("{$alias}.return_date", [$period->from, $period->to]);
+    }
+
     /**
      * Half of an intra-state tax amount as CGST (rounded half up); the rest is SGST.
      *
@@ -161,8 +171,28 @@ class Gstr1Builder
             ->limit(self::MAX_INVOICES * 4);
         $creditNotes ? self::creditNotesIn($query, $scope, $period) : self::invoicesIn($query, $scope, $period);
 
+        $rows = $query->get()->all();
+        if ($creditNotes) {
+            // Returns of some items: one credit note each, against the bill they came from.
+            $returns = DB::table('sale_return_items as i')
+                ->join('sale_returns as r', 'r.id', '=', 'i.sale_return_id')
+                ->join('sales as s', 's.id', '=', 'r.sale_id')
+                ->whereRaw("coalesce(r.customer_gstin, '') <> ''")
+                ->selectRaw('r.id, s.number, s.sale_date, r.number as credit_note_number, r.return_date as credit_note_date, upper(r.customer_gstin) as gstin')
+                ->selectRaw("coalesce(r.customer_name, '') as customer, r.is_interstate, r.grand_total, round(i.gst_rate, 2) as rate")
+                ->selectRaw('round(sum(i.taxable_amount), 2) as taxable, round(sum(i.tax_amount), 2) as tax')
+                ->groupByRaw('r.id, s.number, s.sale_date, round(i.gst_rate, 2)')
+                ->orderByRaw('r.return_date, r.number')
+                ->orderByRaw('round(i.gst_rate, 2)')
+                ->limit(self::MAX_INVOICES * 4);
+            self::returnsIn($returns, $scope, $period);
+            $rows = [...$rows, ...$returns->get()->all()];
+            usort($rows, fn (object $a, object $b) => [(string) $a->credit_note_date, (string) $a->credit_note_number, (float) $a->rate]
+                <=> [(string) $b->credit_note_date, (string) $b->credit_note_number, (float) $b->rate]);
+        }
+
         $documents = [];
-        foreach ($query->get() as $row) {
+        foreach ($rows as $row) {
             $interstate = (bool) $row->is_interstate;
             $documents[$row->id] ??= [
                 'id' => $row->id,
@@ -206,9 +236,15 @@ class Gstr1Builder
             ->selectRaw('round(i.gst_rate, 2) as rate, round(sum(i.taxable_amount), 2) as taxable, round(sum(i.tax_amount), 2) as tax')
             ->groupByRaw('round(i.gst_rate, 2)');
 
+        $returns = DB::table('sale_return_items as i')
+            ->join('sale_returns as r', 'r.id', '=', 'i.sale_return_id')
+            ->whereRaw("coalesce(r.customer_gstin, '') = ''")
+            ->selectRaw('round(i.gst_rate, 2) as rate, round(sum(i.taxable_amount), 2) as taxable, round(sum(i.tax_amount), 2) as tax')
+            ->groupByRaw('round(i.gst_rate, 2)');
+
         /** @var array<string, array{taxable: string, tax: string}> $byRate */
         $byRate = [];
-        foreach ([[self::invoicesIn($base(), $scope, $period), '1'], [self::creditNotesIn($base(), $scope, $period), '-1']] as [$query, $sign]) {
+        foreach ([[self::invoicesIn($base(), $scope, $period), '1'], [self::creditNotesIn($base(), $scope, $period), '-1'], [self::returnsIn($returns, $scope, $period), '-1']] as [$query, $sign]) {
             foreach ($query->get() as $row) {
                 $rate = (string) $row->rate;
                 $byRate[$rate] ??= ['taxable' => '0.00', 'tax' => '0.00'];
@@ -253,9 +289,19 @@ class Gstr1Builder
             ->selectRaw('round(sum(CASE WHEN s.is_interstate THEN 0 ELSE i.tax_amount END), 2) as intra')
             ->groupByRaw("coalesce(s.customer_gstin, '') <> '', coalesce(i.hsn, ''), i.is_service, upper(coalesce(u.code, '')), round(i.gst_rate, 2)");
 
+        $returns = DB::table('sale_return_items as i')
+            ->join('sale_returns as r', 'r.id', '=', 'i.sale_return_id')
+            ->join('products as p', 'p.id', '=', 'i.product_id')
+            ->leftJoin('units as u', 'u.id', '=', 'p.unit_id')
+            ->selectRaw("coalesce(r.customer_gstin, '') <> '' as b2b, coalesce(i.hsn, '') as hsn, i.is_service, upper(coalesce(u.code, '')) as unit, round(i.gst_rate, 2) as rate")
+            ->selectRaw('round(sum(i.qty), 3) as qty, round(sum(i.taxable_amount), 2) as taxable')
+            ->selectRaw('round(sum(CASE WHEN r.is_interstate THEN i.tax_amount ELSE 0 END), 2) as igst')
+            ->selectRaw('round(sum(CASE WHEN r.is_interstate THEN 0 ELSE i.tax_amount END), 2) as intra')
+            ->groupByRaw("coalesce(r.customer_gstin, '') <> '', coalesce(i.hsn, ''), i.is_service, upper(coalesce(u.code, '')), round(i.gst_rate, 2)");
+
         /** @var array<string, array<string, array<string, string>>> $groups */
         $groups = ['b2b' => [], 'b2c' => []];
-        foreach ([[self::invoicesIn($base(), $scope, $period), '1'], [self::creditNotesIn($base(), $scope, $period), '-1']] as [$query, $sign]) {
+        foreach ([[self::invoicesIn($base(), $scope, $period), '1'], [self::creditNotesIn($base(), $scope, $period), '-1'], [self::returnsIn($returns, $scope, $period), '-1']] as [$query, $sign]) {
             foreach ($query->get() as $row) {
                 $side = $row->b2b ? 'b2b' : 'b2c';
                 // Services are reported with unit "NA" and no quantity.
@@ -313,13 +359,17 @@ class Gstr1Builder
             $docs[] = self::docRow('invoice', (string) $row->series, (int) $row->first, (int) $row->last, (int) $row->valid, '');
         }
 
-        $notes = DB::table('sales as s')
-            ->selectRaw("split_part(s.credit_note_number, '/', 1) || '/' || split_part(s.credit_note_number, '/', 2) as series")
-            ->selectRaw("min(substr(split_part(s.credit_note_number, '/', 3), 2)::int) as first, max(substr(split_part(s.credit_note_number, '/', 3), 2)::int) as last")
+        // Whole-bill credit notes and returns share the store's credit note series: counted together,
+        // or each would show the other's numbers as gaps.
+        $wholeBills = self::creditNotesIn(DB::table('sales as s')->selectRaw('s.credit_note_number as number'), $scope, $period);
+        $returns = self::returnsIn(DB::table('sale_returns as r')->selectRaw('r.number'), $scope, $period);
+        $notes = DB::query()->fromSub($wholeBills->unionAll($returns), 'n')
+            ->selectRaw("split_part(n.number, '/', 1) || '/' || split_part(n.number, '/', 2) as series")
+            ->selectRaw("min(substr(split_part(n.number, '/', 3), 2)::int) as first, max(substr(split_part(n.number, '/', 3), 2)::int) as last")
             ->selectRaw('count(*) as valid')
             ->groupByRaw('1')
             ->orderByRaw('1');
-        foreach (self::creditNotesIn($notes, $scope, $period)->get() as $row) {
+        foreach ($notes->get() as $row) {
             $docs[] = self::docRow('credit_note', (string) $row->series, (int) $row->first, (int) $row->last, (int) $row->valid, 'C');
         }
 

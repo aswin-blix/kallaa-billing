@@ -30,10 +30,11 @@ use Illuminate\Support\Carbon;
  * @property string|null $error
  * @property int $attempts
  * @property Carbon|null $cancelled_at
+ * @property string|null $sale_return_id the return whose credit note this is (Phase 12D)
  */
 #[Fillable([
     'account_id', 'store_id', 'sale_id', 'doc_type', 'doc_number', 'doc_date', 'status', 'provider', 'irn', 'ack_no',
-    'ack_at', 'signed_qr', 'error', 'attempts', 'cancelled_at',
+    'ack_at', 'signed_qr', 'error', 'attempts', 'cancelled_at', 'sale_return_id',
 ])]
 class Einvoice extends Model
 {
@@ -60,6 +61,12 @@ class Einvoice extends Model
     public function sale(): BelongsTo
     {
         return $this->belongsTo(Sale::class);
+    }
+
+    /** @return BelongsTo<SaleReturn, $this> */
+    public function saleReturn(): BelongsTo
+    {
+        return $this->belongsTo(SaleReturn::class);
     }
 
     /**

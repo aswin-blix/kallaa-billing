@@ -52,6 +52,7 @@ class SalesRegister extends Report
             Column::money('taxable', 'Taxable'),
             Column::money('tax', 'GST'),
             Column::money('total', 'Total'),
+            Column::money('returned', 'Returned'),
             Column::money('paid', 'Paid'),
             Column::money('due', 'Due'),
         ]);
@@ -68,8 +69,8 @@ class SalesRegister extends Report
             ->selectRaw("coalesce(s.customer_gstin, '') as gstin")
             ->selectRaw('s.item_count as items, s.taxable_amount as taxable')
             ->selectRaw(self::r2('s.cgst_amount + s.sgst_amount + s.igst_amount').' as tax')
-            ->selectRaw('s.grand_total as total, s.paid_amount as paid')
-            ->selectRaw(self::r2('s.grand_total - s.paid_amount').' as due')
+            ->selectRaw('s.grand_total as total, s.returned_amount as returned, s.paid_amount as paid')
+            ->selectRaw(self::r2('s.grand_total - s.paid_amount - s.returned_amount').' as due')
             ->orderBy('s.sold_at');
 
         $this->inStores($query, $filters, 's.store_id');

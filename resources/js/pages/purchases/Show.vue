@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Head, Link, router, setLayoutProps, useForm } from '@inertiajs/vue3';
-import { ArrowLeft, Ban, HandCoins, Plus } from '@lucide/vue';
-import { ref, watch } from 'vue';
+import { ArrowLeft, Ban, HandCoins, Plus, Undo2 } from '@lucide/vue';
+import { computed, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import {
@@ -21,7 +21,7 @@ import {
     formatMoney,
     formatQuantity,
 } from '@/lib/format';
-import { cancel, create, index } from '@/routes/purchases';
+import { cancel, create, index, returnMethod } from '@/routes/purchases';
 import { store as storePayment } from '@/routes/purchases/payments';
 import { movements } from '@/routes/stock';
 
@@ -43,6 +43,7 @@ type Item = {
     selling_price: string | null;
     product: { id: string; code: string; name: string } | null;
     unit: string | null;
+    returned_qty: string;
 };
 
 const props = defineProps<{
@@ -66,6 +67,19 @@ const props = defineProps<{
         grand_total: string;
         paid_amount: string;
         balance_due: string;
+        returned_amount: string;
+        returns: {
+            id: string;
+            number: string;
+            return_date: string;
+            item_count: number;
+            grand_total: string;
+            due_reduced: string;
+            refund_amount: string;
+            refund_method: string | null;
+            reason: string | null;
+            print_url: string;
+        }[];
         notes: string | null;
         posted_at: string | null;
         cancelled_at: string | null;
@@ -109,6 +123,14 @@ const paying = ref(false);
 const confirmingCancel = ref(false);
 const cancelError = ref<string | undefined>();
 const today = new Date().toLocaleDateString('en-CA');
+const hasReturns = computed(() => props.purchase.returns.length > 0);
+const canReturn = computed(
+    () =>
+        props.purchase.status === 'posted' &&
+        props.purchase.items.some(
+            (i) => Number(i.returned_qty) < Number(i.qty) + Number(i.free_qty),
+        ),
+);
 
 const payment = useForm({
     amount: '',
@@ -195,7 +217,18 @@ const qty = (v: string) =>
             </div>
             <div class="flex flex-wrap gap-2">
                 <Button
-                    v-if="purchase.status === 'posted'"
+                    v-if="canReturn"
+                    variant="outline"
+                    as-child
+                    data-test="return-items"
+                    ><Link :href="returnMethod(purchase.id)"
+                        ><Undo2 class="size-4" />{{
+                            t('Return to supplier')
+                        }}</Link
+                    ></Button
+                >
+                <Button
+                    v-if="purchase.status === 'posted' && !hasReturns"
                     variant="outline"
                     class="text-destructive"
                     @click="confirmingCancel = true"
@@ -283,6 +316,15 @@ const qty = (v: string) =>
                                 >+ {{ qty(item.free_qty) }}
                                 {{ t('free') }}</span
                             >
+                            <span
+                                v-if="Number(item.returned_qty) > 0"
+                                class="block text-xs text-saffron"
+                                >{{
+                                    t(':qty sent back', {
+                                        qty: qty(item.returned_qty),
+                                    })
+                                }}</span
+                            >
                         </td>
                         <td class="px-4 py-2.5 text-right tabular-nums">
                             {{ money(item.rate) }}
@@ -314,6 +356,73 @@ const qty = (v: string) =>
                 </tbody>
             </table>
         </div>
+
+        <section
+            v-if="hasReturns"
+            class="rounded-xl border bg-card p-4 shadow-xs"
+            data-test="returns"
+        >
+            <h2 class="mb-2 flex items-center gap-2 font-bold">
+                <Undo2 class="size-4 text-saffron" />{{
+                    t('Sent back to the supplier')
+                }}
+            </h2>
+            <ul class="divide-y text-sm">
+                <li
+                    v-for="r in purchase.returns"
+                    :key="r.id"
+                    class="flex flex-wrap items-center justify-between gap-2 py-2"
+                >
+                    <span>
+                        <span class="font-mono font-semibold">{{
+                            r.number
+                        }}</span>
+                        · {{ formatDate(r.return_date, locale) }} ·
+                        {{
+                            r.item_count === 1
+                                ? t('1 item')
+                                : t(':count items', { count: r.item_count })
+                        }}
+                        <span
+                            v-if="Number(r.due_reduced) > 0"
+                            class="block text-xs text-muted-foreground"
+                            >{{
+                                t(':amount taken off what you owe', {
+                                    amount: money(r.due_reduced),
+                                })
+                            }}</span
+                        >
+                        <span
+                            v-if="Number(r.refund_amount) > 0"
+                            class="block text-xs text-muted-foreground"
+                            >{{
+                                t(':amount paid back to you (:method)', {
+                                    amount: money(r.refund_amount),
+                                    method: r.refund_method ?? '—',
+                                })
+                            }}</span
+                        >
+                        <span
+                            v-if="r.reason"
+                            class="block text-xs text-muted-foreground"
+                            >{{ r.reason }}</span
+                        >
+                    </span>
+                    <span class="flex items-center gap-3">
+                        <a
+                            :href="r.print_url"
+                            target="_blank"
+                            rel="noopener"
+                            class="text-sm font-semibold text-primary hover:underline"
+                            >{{ t('Print debit note') }}</a
+                        >
+                        <span class="font-semibold tabular-nums"
+                            >− {{ money(r.grand_total) }}</span
+                        >
+                    </span>
+                </li>
+            </ul>
+        </section>
 
         <div class="grid gap-4 md:grid-cols-2">
             <section
@@ -455,6 +564,17 @@ const qty = (v: string) =>
                     <dt class="font-bold">{{ t('Bill total') }}</dt>
                     <dd class="text-2xl font-extrabold tabular-nums">
                         {{ money(purchase.grand_total) }}
+                    </dd>
+                </div>
+                <div
+                    v-if="Number(purchase.returned_amount) > 0"
+                    class="flex justify-between"
+                >
+                    <dt class="text-muted-foreground">
+                        {{ t('Sent back') }}
+                    </dt>
+                    <dd class="font-semibold text-saffron tabular-nums">
+                        − {{ money(purchase.returned_amount) }}
                     </dd>
                 </div>
                 <p class="text-xs text-muted-foreground">

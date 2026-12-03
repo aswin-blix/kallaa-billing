@@ -214,6 +214,9 @@ class PurchaseService
             if (! $locked->isPosted()) {
                 throw ValidationException::withMessages(['purchase' => __('Only posted purchases can be cancelled.')]);
             }
+            if ($locked->returns()->exists()) {
+                throw ValidationException::withMessages(['purchase' => __('Goods of this purchase were sent back, so it can\'t be cancelled. Send the other goods back instead.')]);
+            }
 
             $movements = StockMovement::query()
                 ->where('source_type', 'purchase')

@@ -11,7 +11,8 @@ use Illuminate\Support\Facades\DB;
  * left out of the tax base (CGST Rules, Rule 7). A composition bill carries no tax, so "taxable" here
  * means the product has a GST rate above 0% in the catalogue today.
  *
- * Bills cancelled in a later month reduce the quarter in which their credit note was made.
+ * Bills cancelled in a later month reduce the quarter in which their credit note was made, and items
+ * returned reduce the quarter of the return.
  */
 class Cmp08Builder
 {
@@ -37,9 +38,19 @@ class Cmp08Builder
             ->whereNotNull('s.credit_note_number')
             ->whereBetween('s.credit_note_date', [$period->from, $period->to])
             ->first();
+        // Items returned in the quarter (Phase 12D).
+        $itemsBack = DB::table('sale_return_items as i')
+            ->join('sale_returns as r', 'r.id', '=', 'i.sale_return_id')
+            ->join('products as p', 'p.id', '=', 'i.product_id')
+            ->whereIn('r.store_id', $scope->storeIds)
+            ->where('r.is_tax_invoice', false)
+            ->whereBetween('r.return_date', [$period->from, $period->to])
+            ->selectRaw('coalesce(round(sum(CASE WHEN p.gst_rate > 0 THEN i.line_total ELSE 0 END), 2), 0) as taxable')
+            ->selectRaw('coalesce(round(sum(CASE WHEN p.gst_rate > 0 THEN 0 ELSE i.line_total END), 2), 0) as exempt')
+            ->first();
 
-        $taxable = Num::sub((string) ($sold->taxable ?? '0'), (string) ($returned->taxable ?? '0'), 2);
-        $exempt = Num::sub((string) ($sold->exempt ?? '0'), (string) ($returned->exempt ?? '0'), 2);
+        $taxable = Num::sub(Num::sub((string) ($sold->taxable ?? '0'), (string) ($returned->taxable ?? '0'), 2), (string) ($itemsBack->taxable ?? '0'), 2);
+        $exempt = Num::sub(Num::sub((string) ($sold->exempt ?? '0'), (string) ($returned->exempt ?? '0'), 2), (string) ($itemsBack->exempt ?? '0'), 2);
         $taxBase = Num::cmp($taxable, '0', 2) > 0 ? $taxable : '0.00';
         // Half of 1% each, rounded to the paisa.
         $half = Num::div(Num::add(Num::mul($taxBase, self::RATE, 4), '1', 4), '200', 2);

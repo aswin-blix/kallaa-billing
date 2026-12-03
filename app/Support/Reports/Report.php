@@ -161,6 +161,33 @@ abstract class Report
     }
 
     /**
+     * Lines sold in the period less lines returned in it (Phase 12D), as one source "i" for item, category,
+     * GST and HSN reports. Returned lines are negative and dated on the day of the return; their cost is
+     * negative only when the goods went back on the shelf (damaged goods stay a cost).
+     * Columns: store_id, sale_id, day, product_id, hsn, gst_rate, qty, line_total, taxable_amount,
+     * tax_amount, cost, is_interstate, customer_gstin, is_tax_invoice, is_return.
+     */
+    protected static function saleLines(ReportFilters $filters): Builder
+    {
+        $sold = DB::table('sale_items as si')
+            ->join('sales as s', 's.id', '=', 'si.sale_id')
+            ->where('s.status', 'completed')
+            ->whereIn('s.store_id', $filters->storeIds)
+            ->whereBetween('s.sale_date', [$filters->from, $filters->to])
+            ->selectRaw('s.store_id, s.id as sale_id, s.sale_date as day, si.product_id, si.hsn, si.gst_rate, si.qty, si.line_total, si.taxable_amount, si.tax_amount')
+            ->selectRaw('si.qty * si.unit_cost as cost, s.is_interstate, s.customer_gstin, s.is_tax_invoice, false as is_return');
+
+        $returned = DB::table('sale_return_items as ri')
+            ->join('sale_returns as r', 'r.id', '=', 'ri.sale_return_id')
+            ->whereIn('r.store_id', $filters->storeIds)
+            ->whereBetween('r.return_date', [$filters->from, $filters->to])
+            ->selectRaw('r.store_id, r.sale_id, r.return_date as day, ri.product_id, ri.hsn, ri.gst_rate, -ri.qty, -ri.line_total, -ri.taxable_amount, -ri.tax_amount')
+            ->selectRaw('CASE WHEN ri.restock THEN -ri.qty * ri.unit_cost ELSE 0 END, r.is_interstate, r.customer_gstin, r.is_tax_invoice, true');
+
+        return DB::query()->fromSub($sold->unionAll($returned), 'i');
+    }
+
+    /**
      * `round(expr, 2)` as SQL text.
      *
      * @param  literal-string  $expression

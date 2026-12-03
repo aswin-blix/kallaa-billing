@@ -5,7 +5,6 @@ namespace App\Support\Reports\Reports;
 use App\Support\Reports\Column;
 use App\Support\Reports\Report;
 use App\Support\Reports\ReportFilters;
-use Illuminate\Support\Facades\DB;
 
 /** HSN-wise summary of outward supplies (GSTR-1 table 12). */
 class HsnSummary extends Report
@@ -55,25 +54,21 @@ class HsnSummary extends Report
     {
         $half = 'round(i.tax_amount / 2, 2)';
 
-        $query = DB::table('sale_items as i')
-            ->join('sales as s', 's.id', '=', 'i.sale_id')
+        $query = self::saleLines($filters)
             ->join('products as p', 'p.id', '=', 'i.product_id')
             ->leftJoin('units as u', 'u.id', '=', 'p.unit_id')
-            ->where('s.status', 'completed')
-            ->where('s.is_tax_invoice', true)
-            ->whereBetween('s.sale_date', [$filters->from, $filters->to])
+            ->where('i.is_tax_invoice', true)
             ->selectRaw("coalesce(nullif(i.hsn, ''), '—') as hsn, coalesce(u.short_name, '') as unit, round(i.gst_rate, 2) as rate")
             ->selectRaw('round(sum(i.qty), 3) as qty')
             ->selectRaw(self::r2('sum(i.taxable_amount)').' as taxable')
-            ->selectRaw(self::r2("sum(CASE WHEN s.is_interstate THEN 0 ELSE {$half} END)").' as cgst')
-            ->selectRaw(self::r2("sum(CASE WHEN s.is_interstate THEN 0 ELSE i.tax_amount - {$half} END)").' as sgst')
-            ->selectRaw(self::r2('sum(CASE WHEN s.is_interstate THEN i.tax_amount ELSE 0 END)').' as igst')
+            ->selectRaw(self::r2("sum(CASE WHEN i.is_interstate THEN 0 ELSE {$half} END)").' as cgst')
+            ->selectRaw(self::r2("sum(CASE WHEN i.is_interstate THEN 0 ELSE i.tax_amount - {$half} END)").' as sgst')
+            ->selectRaw(self::r2('sum(CASE WHEN i.is_interstate THEN i.tax_amount ELSE 0 END)').' as igst')
             ->selectRaw(self::r2('sum(i.line_total)').' as total')
             ->groupByRaw("coalesce(nullif(i.hsn, ''), '—'), u.short_name, round(i.gst_rate, 2)")
             ->orderByRaw("coalesce(nullif(i.hsn, ''), '—'), round(i.gst_rate, 2)");
 
-        $this->inStores($query, $filters, 's.store_id');
-        $this->splitByStore($query, $filters, 's.store_id');
+        $this->splitByStore($query, $filters, 'i.store_id');
 
         return $this->fetch($query, $filters);
     }

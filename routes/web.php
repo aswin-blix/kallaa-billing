@@ -22,11 +22,13 @@ use App\Http\Controllers\ProductBulkController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ProductLookupController;
 use App\Http\Controllers\PurchaseController;
+use App\Http\Controllers\PurchaseReturnController;
 use App\Http\Controllers\ReceiptController;
 use App\Http\Controllers\ReorderController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SaleController;
 use App\Http\Controllers\SaleDocumentController;
+use App\Http\Controllers\SaleReturnController;
 use App\Http\Controllers\StaffController;
 use App\Http\Controllers\StockAdjustmentController;
 use App\Http\Controllers\StockController;
@@ -159,6 +161,11 @@ Route::middleware(['auth', 'shop'])->group(function () {
             Route::get('sales/{sale}/print', [SaleController::class, 'print'])->whereUuid('sale')->name('sales.print');
             Route::get('sales/{sale}/credit-note', [SaleController::class, 'creditNote'])->whereUuid('sale')->name('sales.credit-note');
             Route::post('sales/{sale}/cancel', [SaleController::class, 'cancel'])->whereUuid('sale')->middleware('can:billing.cancel')->name('sales.cancel');
+            Route::middleware('can:billing.cancel')->group(function () {
+                Route::get('sales/{sale}/return', [SaleReturnController::class, 'create'])->whereUuid('sale')->name('sales.return');
+                Route::post('sales/{sale}/return', [SaleReturnController::class, 'store'])->whereUuid('sale')->name('sales.return.store');
+            });
+            Route::get('sale-returns/{saleReturn}/print', [SaleReturnController::class, 'print'])->whereUuid('saleReturn')->name('sale-returns.print');
 
             Route::get('receipts', [ReceiptController::class, 'index'])->name('receipts.index');
             Route::post('receipts', [ReceiptController::class, 'store'])->name('receipts.store');
@@ -259,6 +266,9 @@ Route::middleware(['auth', 'shop'])->group(function () {
             Route::delete('purchases/{purchase}', [PurchaseController::class, 'destroy'])->whereUuid('purchase')->name('purchases.destroy');
             Route::post('purchases/{purchase}/cancel', [PurchaseController::class, 'cancel'])->whereUuid('purchase')->name('purchases.cancel');
             Route::post('purchases/{purchase}/payments', [PurchaseController::class, 'addPayment'])->whereUuid('purchase')->name('purchases.payments.store');
+            Route::get('purchases/{purchase}/return', [PurchaseReturnController::class, 'create'])->whereUuid('purchase')->name('purchases.return');
+            Route::post('purchases/{purchase}/return', [PurchaseReturnController::class, 'store'])->whereUuid('purchase')->name('purchases.return.store');
+            Route::get('purchase-returns/{purchaseReturn}/print', [PurchaseReturnController::class, 'print'])->whereUuid('purchaseReturn')->name('purchase-returns.print');
         });
     });
 });

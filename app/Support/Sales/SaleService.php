@@ -536,6 +536,9 @@ class SaleService
             if (! $locked->isCompleted()) {
                 throw ValidationException::withMessages(['sale' => __('This bill is already cancelled.')]);
             }
+            if (bccomp($locked->returned_amount, '0', 2) > 0 || $locked->returns()->exists()) {
+                throw ValidationException::withMessages(['sale' => __('Items of this bill were returned, so it can\'t be cancelled. Return the other items instead.')]);
+            }
 
             $movements = StockMovement::query()
                 ->where('source_type', 'sale')
