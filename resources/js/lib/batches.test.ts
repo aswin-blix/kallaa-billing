@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { capBatchRates, coverMrp, nextBatch } from './batches';
+import { capBatchRates, coverMrp, nextBatch, soldBatchText } from './batches';
 import type { Batch } from './batches';
 
 // As the server sends them: "no batch" first, then nearest expiry. B1 expired and is not sent.
@@ -80,5 +80,27 @@ describe('capBatchRates', () => {
         const lines = [{ item: { id: 'rice' }, qty: '2', rate: '60' }];
         capBatchRates(lines, () => '60');
         expect(lines[0].rate).toBe('60');
+    });
+});
+
+describe('soldBatchText', () => {
+    const t = (k: string) => k;
+    it('names the batch and expiry, with quantities when a line spans batches', () => {
+        expect(soldBatchText([], t)).toBe('');
+        expect(
+            soldBatchText(
+                [{ batch_no: 'B2', expiry_date: '2027-01-31', qty: '4.000' }],
+                t,
+            ),
+        ).toBe('Batch B2 · Exp 01/27');
+        expect(
+            soldBatchText(
+                [
+                    { batch_no: 'B2', expiry_date: '2027-01-31', qty: '4.000' },
+                    { batch_no: 'B3', expiry_date: null, qty: '2.500' },
+                ],
+                t,
+            ),
+        ).toBe('Batch B2 · Exp 01/27 ×4, B3 ×2.5');
     });
 });

@@ -34,6 +34,8 @@ import {
     formatMoney,
     formatQuantity,
 } from '@/lib/format';
+import { soldBatchText } from '@/lib/batches';
+import type { SoldBatch } from '@/lib/batches';
 import { whatsappLink } from '@/lib/sale';
 import { cancel, create, edit, index, show } from '@/routes/documents';
 import { create as newInvoice } from '@/routes/invoices';
@@ -55,6 +57,7 @@ type Item = {
     line_total: string;
     unit: string | null;
     decimals: number;
+    batches: SoldBatch[];
 };
 
 const props = defineProps<{
@@ -422,6 +425,12 @@ function doCancel(): void {
                                         ? i.name_ta
                                         : i.name
                                 }}
+                            </p>
+                            <p
+                                v-if="i.batches.length"
+                                class="text-xs text-muted-foreground"
+                            >
+                                {{ soldBatchText(i.batches, t) }}
                             </p>
                             <p
                                 v-if="Number(i.discount_amount) > 0"

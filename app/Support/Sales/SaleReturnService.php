@@ -6,7 +6,6 @@ use App\Models\Customer;
 use App\Models\PaymentMethod;
 use App\Models\Product;
 use App\Models\Sale;
-use App\Models\SaleDocumentItem;
 use App\Models\SaleItem;
 use App\Models\SaleReturn;
 use App\Models\StockMovement;
@@ -295,14 +294,7 @@ class SaleReturnService
      */
     private function soldBatches(Sale $sale, SaleItem $item): array
     {
-        $soldLine = $item->id;
-        if ($sale->source_document_id !== null) {
-            $challanLine = SaleDocumentItem::query()
-                ->where('sale_document_id', $sale->source_document_id)
-                ->where('line_no', $item->line_no)
-                ->value('id');
-            $soldLine = is_string($challanLine) ? $challanLine : $soldLine;
-        }
+        $soldLine = SoldBatches::sourceLine($sale, $item);
 
         $open = [];
         $sold = StockMovement::query()

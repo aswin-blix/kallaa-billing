@@ -98,7 +98,7 @@
         <tbody>
         @foreach ($sale->items as $item)
             <tr>
-                <td colspan="{{ $isA4 ? 1 : 4 }}">{{ $item->name }}@if ($item->name_ta && ! $isA4)<br><span class="muted">{{ $item->name_ta }}</span>@endif</td>
+                <td colspan="{{ $isA4 ? 1 : 4 }}">{{ $item->name }}@if ($item->name_ta && ! $isA4)<br><span class="muted">{{ $item->name_ta }}</span>@endif @if (isset($batches[$item->id]))<br><span class="muted">Batch {{ $batches[$item->id] }}</span>@endif</td>
                 @if ($isA4)
                     <td>{{ $item->hsn }}</td>
                     <td class="r">{{ $qty($item->qty) }} {{ $item->product?->unit?->short_name }}</td>

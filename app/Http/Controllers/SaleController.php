@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Support\BusinessTime;
 use App\Support\Einvoice\EinvoiceService;
 use App\Support\Sales\SaleService;
+use App\Support\Sales\SoldBatches;
 use App\Support\Sales\UpiQr;
 use App\Support\Stock\InsufficientStock;
 use App\Support\Tenancy\TenantContext;
@@ -99,6 +100,7 @@ class SaleController extends Controller
         /** @var User $user */
         $user = $request->user();
         $returnedQty = SaleReturnController::returnedQty($sale);
+        $batches = SoldBatches::forSale($sale);
 
         return Inertia::render('sales/Show', [
             'sale' => [
@@ -120,6 +122,7 @@ class SaleController extends Controller
                     ...$i->only(['id', 'line_no', 'name', 'name_ta', 'qty', 'rate', 'mrp', 'discount_pct', 'discount_amount', 'bill_discount_share', 'gst_rate', 'taxable_amount', 'tax_amount', 'line_total']),
                     'product_id' => $i->product_id,
                     'returned_qty' => $returnedQty[$i->id] ?? '0.000',
+                    'batches' => $batches[$i->id] ?? [],
                     'unit' => $i->product?->unit?->short_name,
                     'decimals' => (int) ($i->product->unit->decimals ?? 0),
                 ]),
@@ -231,6 +234,7 @@ class SaleController extends Controller
 
         return view('receipts.bill', [
             'sale' => $sale,
+            'batches' => array_map(SoldBatches::text(...), SoldBatches::forSale($sale)),
             'store' => $store,
             'paper' => $paper,
             'taxRows' => $taxRows,

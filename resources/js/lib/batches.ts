@@ -109,3 +109,30 @@ export function expiryText(date: string | null | undefined): string {
     const [y, m] = date.split('-');
     return y && m ? `${m}/${y.slice(2)}` : date;
 }
+
+/** A batch a bill or challan line was sold from, as the bill page receives it. */
+export type SoldBatch = {
+    batch_no: string;
+    expiry_date: string | null;
+    qty: string;
+};
+
+/**
+ * "Batch B2 · Exp 01/27", or across batches "Batch B2 · Exp 01/27 ×4, B3 · Exp 12/27 ×2".
+ * `t` gives the words "Batch" and "Exp" in the shop's language.
+ */
+export function soldBatchText(
+    batches: SoldBatch[] | undefined,
+    t: (key: string) => string,
+): string {
+    if (!batches?.length) return '';
+    const many = batches.length > 1;
+    const parts = batches.map((b) => {
+        let text = b.batch_no;
+        if (b.expiry_date)
+            text += ` · ${t('Exp')} ${expiryText(b.expiry_date)}`;
+        if (many) text += ` ×${Number(b.qty)}`;
+        return text;
+    });
+    return `${t('Batch')} ${parts.join(', ')}`;
+}

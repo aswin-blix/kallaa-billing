@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Support\Einvoice\EinvoiceService;
 use App\Support\Sales\SaleDocumentService;
 use App\Support\Sales\SaleService;
+use App\Support\Sales\SoldBatches;
 use App\Support\Stock\InsufficientStock;
 use App\Support\Tenancy\TenantContext;
 use Illuminate\Contracts\View\View;
@@ -107,6 +108,7 @@ class SaleDocumentController extends Controller
     public function show(SaleDocument $document): Response
     {
         $document->load(['items.product.unit', 'createdBy:id,name', 'source:id,kind,number', 'nextDocument:id,kind,number,status', 'sale:id,number,status']);
+        $batches = SoldBatches::forDocument($document);
 
         return Inertia::render('documents/Show', [
             'document' => [
@@ -127,6 +129,8 @@ class SaleDocumentController extends Controller
                 'next' => $document->isOpen() ? SaleDocument::NEXT[$document->kind] : [],
                 'items' => $document->items->map(fn (SaleDocumentItem $i) => [
                     ...$i->only(['id', 'line_no', 'name', 'name_ta', 'hsn', 'qty', 'rate', 'discount_pct', 'discount_amount', 'gst_rate', 'taxable_amount', 'tax_amount', 'line_total']),
+                    // Only a delivery challan takes goods out of stock.
+                    'batches' => $batches[$i->id] ?? [],
                     'unit' => $i->product?->unit?->short_name,
                     'decimals' => (int) ($i->product->unit->decimals ?? 0),
                 ]),
@@ -183,6 +187,7 @@ class SaleDocumentController extends Controller
 
         return view('receipts.document', [
             'doc' => $document,
+            'batches' => array_map(SoldBatches::text(...), SoldBatches::forDocument($document)),
             'store' => $document->store,
             'autoPrint' => $request->boolean('print', true),
         ]);

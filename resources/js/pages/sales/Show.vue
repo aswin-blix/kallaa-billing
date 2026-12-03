@@ -28,6 +28,8 @@ import {
     formatMoney,
     formatQuantity,
 } from '@/lib/format';
+import { soldBatchText } from '@/lib/batches';
+import type { SoldBatch } from '@/lib/batches';
 import { whatsappLink } from '@/lib/sale';
 import { create as newBill } from '@/routes/billing';
 import { send as sendEinvoiceRoute } from '@/routes/einvoices';
@@ -54,6 +56,7 @@ type Item = {
     unit: string | null;
     decimals: number;
     returned_qty: string;
+    batches: SoldBatch[];
 };
 
 const props = defineProps<{
@@ -455,6 +458,11 @@ const shareText = () =>
                                     ? item.name_ta
                                     : item.name
                             }}
+                            <span
+                                v-if="item.batches.length"
+                                class="block text-xs font-normal text-muted-foreground"
+                                >{{ soldBatchText(item.batches, t) }}</span
+                            >
                         </td>
                         <td class="px-4 py-2.5 text-right tabular-nums">
                             {{ qty(item.qty, item.decimals) }} {{ item.unit }}

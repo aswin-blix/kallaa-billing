@@ -6,6 +6,7 @@ use App\Http\Middleware\EnsureDeviceKey;
 use App\Models\Product;
 use App\Models\Purchase;
 use App\Models\Sale;
+use App\Models\SaleDocument;
 use App\Models\StockBatch;
 use App\Models\StockMovement;
 use App\Models\StockTransfer;
@@ -225,6 +226,38 @@ class BatchesTest extends TestCase
         $this->bill([['product_id' => $this->dolo->id, 'qty' => 6]])->assertSessionHasNoErrors();
         $this->actingAs($this->manager)->post(route('sales.cancel', $this->lastSale()->id))->assertSessionHasNoErrors();
         $this->assertSame(['B1' => '5.000', 'B2' => '4.000', 'B3' => '10.000'], $this->batches());
+    }
+
+    public function test_bills_and_challans_show_and_print_the_batches_sold(): void
+    {
+        $this->threeBatches();
+        $this->bill([['product_id' => $this->dolo->id, 'qty' => 6]])->assertSessionHasNoErrors();
+        $sale = $this->lastSale();
+
+        $this->actingAs($this->manager)->get(route('sales.show', $sale))->assertOk()
+            ->assertInertia(fn ($page) => $page->where('sale.items.0.batches', [
+                ['batch_no' => 'B2', 'expiry_date' => '2027-01-31', 'qty' => '4.000'],
+                ['batch_no' => 'B3', 'expiry_date' => '2027-12-31', 'qty' => '2.000'],
+            ]));
+        $this->actingAs($this->manager)->get(route('sales.print', $sale))->assertOk()->assertSee('Batch B2 Exp 01/27 ×4, B3 Exp 12/27 ×2');
+
+        // A delivery challan takes the goods; the bill made from it shows the challan's batches.
+        $customer = $this->shopCustomer();
+        $this->actingAs($this->manager)->post(route('documents.store'), [
+            'kind' => 'challan', 'customer_id' => $customer->id, 'items' => [['product_id' => $this->dolo->id, 'qty' => 2]],
+        ])->assertSessionHasNoErrors();
+        $challan = $this->asSystem(fn () => SaleDocument::query()->latest('created_at')->latest('id')->firstOrFail());
+        $this->actingAs($this->manager)->get(route('documents.show', $challan))->assertOk()
+            ->assertInertia(fn ($page) => $page->where('document.items.0.batches.0.batch_no', 'B3'));
+        $this->actingAs($this->manager)->get(route('documents.print', $challan))->assertOk()->assertSee('Batch B3 Exp 12/27');
+
+        $this->actingAs($this->manager)->post(route('invoices.store'), [
+            'id' => (string) Str::uuid7(), 'customer_id' => $customer->id, 'from' => $challan->id,
+            'items' => [['product_id' => $this->dolo->id, 'qty' => 2]], 'payments' => [],
+        ])->assertSessionHasNoErrors();
+        $fromChallan = $this->lastSale();
+        $this->assertSame($challan->id, $fromChallan->source_document_id);
+        $this->actingAs($this->manager)->get(route('sales.print', $fromChallan))->assertOk()->assertSee('Batch B3 Exp 12/27');
     }
 
     public function test_a_purchase_goes_back_from_its_own_batch(): void
