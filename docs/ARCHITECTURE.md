@@ -179,7 +179,7 @@ Account (a business)  ──<  Store (a shop, login_code e.g. SKS1, invoice_pref
 
 ## Batches (Phase 12E)
 
-_Part built (2026-12-03); screens still to finish, see PROGRESS._
+_Built 2026-12-03, awaiting owner check._
 
 - `products.track_batches` (goods with stock only). `stock_batches`: per store, product and batch number; expiry, MRP, qty. One `batch_no NULL` row per product and store holds stock of unknown age and is the only row that may go negative. Store RLS, no DELETE.
 - Only `StockLedger` changes batches, under the product's `product_stocks` lock. `moveAll()` returns one movement per batch: `batch_id` given → that batch; `batch` spec → that number (created coming in); neither coming in → no-batch row; neither going out → first expiry first (`Batches::fefoRows`: no-batch row, then unexpired by expiry). `move()` returns the last movement.
@@ -187,7 +187,12 @@ _Part built (2026-12-03); screens still to finish, see PROGRESS._
 - Movements carry `source_line_id` (sale item, challan item, purchase item, transfer item). Sale returns use it to go back into the batches sold from (`SaleReturnService::soldBatches`).
 - MRP: `BatchMrpCap` caps the expected rate (SaleService, SaleDocumentService); after the move `Batches::lowestMrp` checks the rate and sets the line MRP. Counter: `resources/js/lib/batches.ts`.
 - Switching on/off: `BatchTracking` (stock on hand → no-batch row in every store; off only when no named batch has stock).
-- Transfers: `stock_transfer_batches` (two-store RLS) records what was sent; receive and cancel bring each batch in by number.
+- Transfers: `stock_transfer_batches` (two-store RLS) records what was sent; receive and cancel bring each batch in by number. The transfer page lists them.
+- A bill from a delivery challan moves no stock: its expected rate and MRP check come from the challan line's batches (`SaleService`, the challan movements by `source_line_id`). The form sends those batches with the line; `capBatchRates` uses a line's own `batches` instead of the shelf's.
+- Showing what was sold: `App\Support\Sales\SoldBatches` reads the batches a bill or challan line went out of from its movements (a bill from a challan uses the challan line with the same `line_no`; returns use the same rule). Bill and challan pages, thermal and A4 prints.
+- Reading stock: `Batches::onHand` (every batch row with stock, expired too; counts, write-offs, `GET product-lookup?batches=1`) and `Batches::forProducts` (what can be sold today; counter, office form).
+- Stock > Expiry (`StockExpiryController`, nav item behind the `batches` feature): batches on hand nearest expiry first, days left, value at average cost, expired / 30 / 60 / 90 days; dashboard "Needs attention" uses the same `summary()`. Correcting a batch's expiry or MRP goes through `BatchCorrection` and is kept in `stock_batch_changes` (store RLS, app role has no UPDATE / DELETE). Quantity is never changed there: that is a stock count.
+- Counts and write-offs: a batch product gets one line per batch the store holds; a line with `batch_id` counts or writes off that batch (an expired one too). Opening stock takes batch, expiry and MRP per entry, several entries per product.
 
 ## Admin panel (Phase 8)
 

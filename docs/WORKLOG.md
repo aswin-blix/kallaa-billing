@@ -3,6 +3,21 @@
 > Append-only, newest entry at the top. One entry per working session or phase step: what was done, checks run, problems hit and how they were fixed, what is left.
 > Format: `## YYYY-MM-DD — short title`.
 
+## 2026-12-03 — Phase 12E finished: screens, Expiry page, browser check
+
+- Owner said "continue 12E". Built and committed, one step at a time with all checks green:
+    - 437b8d3: purchase form opens batch / expiry columns by itself for batch products and marks them required; the refusal lands on the line's field; lookup sends `track_batches`.
+    - 1e262ea: `SoldBatches` reads which batches a line went out of; bill page, thermal / A4 prints, challan page and print show batch and expiry. Returns share the challan-line rule.
+    - f80983c: Stock → Expiry (days left, value, expired / 30 / 60 / 90), `BatchCorrection` + `stock_batch_changes` (migration `000500`, RLS, append-only, isolation test), dashboard "Expired / expiring in 30 days", nav item behind `batches`.
+    - 853de14: counts and wastage list one line per batch (`Batches::onHand`, `product-lookup?batches=1`), "Write off" from the Expiry page, opening stock with batch / expiry / MRP and "Another batch", saved counts and transfers show their batches.
+    - fcad76e: office invoice / quotation / order / challan form caps rates like the counter. **Gap found and fixed:** a bill made from a challan was never checked against any batch MRP; now its expected rate and check come from the challan's batches (fail-before verified).
+    - 59a2d01: browser-check fixes. **Pre-existing bug fixed:** "Save & enter another" on purchases kept the saved lines on the form (same page stays mounted), so they could be bought twice. Error said once; placeholder case; Expiry cards side by side on phones.
+    - ecffccb: diagram (ledger box "StockLedger by batch", arrow carries batches, cards), moved citations, re-pinned.
+- Browser check as the Murugan Stores owner, set to Medical store: product switch on by default, purchases B1 (expired) / B2 / B3, Expiry page desktop + phone + Tamil, MRP correction, write-off form, counter bill of 6 split 4 + 2 at the corrected MRP, bill page and prints, opening stock, dashboard. Test data left in place (local-dev).
+- Also fixed: a doc comment in `SaleService` sat above the wrong method.
+- Checks: 300 PHP tests, 302 Vitest, phpstan 0, pint, types, lint, build.
+- Decisions #100–102.
+
 ## 2026-12-03 — Phase 12E started: stock per batch (paused mid-phase)
 
 - Owner said "go ahead with 12E"; ease-of-use rule: the batch with the nearest expiry is picked by itself.

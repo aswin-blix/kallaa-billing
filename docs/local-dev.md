@@ -199,6 +199,16 @@ Local data: returns are final, so the 2026-12-03 check left credit note SK10/262
 
 Local data: the 2026-12-03 check left the group SAKTHI CHILLI POWDER (50 g P-0009, 100 g P-0010, 1 kg P-0011, no stock) in the SK Group account. It can be switched off or its sizes taken out; products can't be deleted.
 
+## Trying batch and expiry (Phase 12E)
+
+1. Log in as the **Murugan Stores owner** (owner@murugan.test). It is set up as a **Medical store** (Store → Business type), so **Expiry** shows under Stock and new products have **Keep batch and expiry** ticked.
+2. **Purchases → New purchase**: add a batch product; the Batch / Expiry / MRP columns open and are required. Post it.
+3. **Stock → Expiry**: batches nearest expiry first, days left, value. Press the pencil to correct an expiry or MRP; the bin on an expired batch opens the wastage form with one line per batch.
+4. **New bill** (register this browser under **Counters** first): the line shows "Batch … · Exp MM/YY" and the rate stops at the batch MRP. The bill page and both prints show which batches were sold.
+5. **Stock counts**, **Wastage**, **Opening stock** (**Another batch**) and **Transfers** all work batch by batch.
+
+Local data: the 2026-12-03 check set Murugan Stores to Medical store and left supplier "Sri Pharma (test)", products "Dolo 650 (test)" (P-0004: B1 expired 30 Nov 2026, 5 left; B2 31 Jan 2027, MRP corrected 28 → 27, sold out; B3 31 Dec 2027, 8 left) and "DOLO 650 TEST" (P-0005, no stock), purchases MS0/2627/0001–0003, bill MSA/2627/0001 (6 strips: 4 from B2, 2 from B3) and counter "Test counter" on that browser. Business type can be changed back under Store → Business type; batches kept on a product stay.
+
 ## Bill numbers
 
 `{store prefix}{counter}/{financial year}/{number}`, e.g. `SK1A/2627/0123` — store SK1, counter A, FY 2026-27, bill 123.
