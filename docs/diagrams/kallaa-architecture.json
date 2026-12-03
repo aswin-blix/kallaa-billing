@@ -22,8 +22,8 @@
             "sources": [
                 {
                     "path": "routes/web.php",
-                    "line": 41,
-                    "end_line": 45,
+                    "line": 42,
+                    "end_line": 46,
                     "label": "signed public route"
                 }
             ],
@@ -119,8 +119,8 @@
             "sources": [
                 {
                     "path": "routes/web.php",
-                    "line": 62,
-                    "end_line": 78,
+                    "line": 63,
+                    "end_line": 79,
                     "label": "admin routes"
                 },
                 {
@@ -146,8 +146,8 @@
                 },
                 {
                     "path": "resources/js/pages/billing/Pos.vue",
-                    "line": 611,
-                    "end_line": 668,
+                    "line": 639,
+                    "end_line": 696,
                     "label": "Pay: online or queue"
                 },
                 {
@@ -202,8 +202,8 @@
                 },
                 {
                     "path": "resources/js/lib/offline/catalogue.ts",
-                    "line": 84,
-                    "end_line": 100,
+                    "line": 89,
+                    "end_line": 105,
                     "label": "download catalogue"
                 }
             ],
@@ -301,8 +301,8 @@
                 },
                 {
                     "path": "routes/web.php",
-                    "line": 41,
-                    "end_line": 45
+                    "line": 42,
+                    "end_line": 46
                 }
             ],
             "pos": [823, 160],
@@ -518,8 +518,8 @@
                 },
                 {
                     "path": "app/Http/Controllers/ProductController.php",
-                    "line": 290,
-                    "end_line": 312,
+                    "line": 340,
+                    "end_line": 362,
                     "label": "save / delete image"
                 }
             ],
@@ -779,6 +779,7 @@
             "title": "Who may write what",
             "items": [
                 "Stock (product_stocks, stock_movements): only StockLedger::move(), inside a transaction.",
+                "Products with sizes: a size's name, Tamil name, category, brand and picture are written by the database from product_groups (trigger), never by the app.",
                 "Document numbers: only DocumentNumber (one atomic upsert per store, series and year).",
                 "Schema, policies and grants: only kallaa_owner, through migrations.",
                 "kallaa_app cannot DELETE sales, receipts, stock movements, expenses, price history or sale documents (only the lines of an open quotation or order).",

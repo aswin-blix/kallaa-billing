@@ -30,7 +30,12 @@ import { formatMoney } from '@/lib/format';
 import { resizeImage } from '@/lib/image';
 import { store as createMaster } from '@/routes/masters';
 import {
+    create as createGroup,
+    edit as editGroup,
+} from '@/routes/product-groups';
+import {
     index,
+    leaveGroup,
     store as createProduct,
     storeSettings,
     update as updateProduct,
@@ -51,6 +56,14 @@ type Product = Record<string, unknown> & {
     store_price: string | null;
     store_min_stock: string | null;
     mrp: string | null;
+    /** A size of a product with sizes (Phase 12F). */
+    group: {
+        id: string;
+        name: string;
+        option1_name: string;
+        option2_name: string | null;
+        size: string | null;
+    } | null;
 };
 type HistoryEntry = {
     id: string;
@@ -76,6 +89,21 @@ const props = defineProps<{
 const { t, locale } = useTrans();
 const { has, itemType } = useBusiness();
 const isEdit = computed(() => props.product !== null);
+/** A size: name, category, brand and photo are set once on its group. */
+const inGroup = computed(() => props.product?.group ?? null);
+function leave(): void {
+    if (!props.product) return;
+    if (
+        !window.confirm(
+            t(
+                'Take this size out of its group? It carries on as a product of its own with its full name.',
+            ),
+        )
+    ) {
+        return;
+    }
+    router.post(leaveGroup(props.product.id).url);
+}
 
 watch(
     () => props.product?.id,
@@ -351,6 +379,55 @@ const selectClass =
             </div>
         </header>
 
+        <div
+            v-if="inGroup"
+            class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/30 bg-primary/5 p-4 text-sm"
+            data-test="size-banner"
+        >
+            <p>
+                {{
+                    t(
+                        'This is the :size size of :name. Name, category, brand and photo are set on the product with sizes.',
+                        { size: inGroup.size ?? '', name: inGroup.name },
+                    )
+                }}
+            </p>
+            <div class="flex gap-2">
+                <Button size="sm" as-child
+                    ><Link :href="editGroup(inGroup.id)">{{
+                        t('All sizes')
+                    }}</Link></Button
+                >
+                <Button
+                    size="sm"
+                    variant="outline"
+                    type="button"
+                    data-test="leave-group"
+                    @click="leave"
+                    >{{ t('Take out of group') }}</Button
+                >
+            </div>
+        </div>
+        <div
+            v-else-if="isEdit && form.item_type === 'goods'"
+            class="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-3 text-sm"
+        >
+            <p class="text-muted-foreground">
+                {{
+                    t(
+                        'Sold in more than one size, like 100 g and 1 kg? Keep them together as one product with sizes.',
+                    )
+                }}
+            </p>
+            <Button size="sm" variant="outline" as-child
+                ><Link
+                    :href="createGroup({ query: { from: product!.id } })"
+                    data-test="make-sizes"
+                    >{{ t('Add sizes') }}</Link
+                ></Button
+            >
+        </div>
+
         <div class="grid gap-6 lg:grid-cols-[1fr_300px]">
             <div class="flex flex-col gap-6">
                 <!-- Basic -->
@@ -360,7 +437,10 @@ const selectClass =
                     <h2 class="font-bold sm:col-span-2">
                         {{ t('Basic details') }}
                     </h2>
-                    <fieldset class="grid grid-cols-2 gap-2 sm:col-span-2">
+                    <fieldset
+                        v-if="!inGroup"
+                        class="grid grid-cols-2 gap-2 sm:col-span-2"
+                    >
                         <legend class="sr-only">{{ t('What is it?') }}</legend>
                         <label
                             class="flex cursor-pointer items-start gap-3 rounded-lg border p-3 has-checked:border-primary has-checked:bg-primary/5 has-focus-visible:ring-2 has-focus-visible:ring-ring"
@@ -427,6 +507,7 @@ const selectClass =
                             v-model="form.name"
                             required
                             autofocus
+                            :disabled="!!inGroup"
                             :placeholder="
                                 isService
                                     ? t('e.g. HAIRCUT')
@@ -449,6 +530,7 @@ const selectClass =
                         <Input
                             id="name_ta"
                             v-model="form.name_ta"
+                            :disabled="!!inGroup"
                             lang="ta"
                             :placeholder="
                                 isService ? 'முடி வெட்டுதல்' : 'பொன்னி அரிசி'
@@ -460,6 +542,7 @@ const selectClass =
                         <div class="flex items-center justify-between">
                             <Label for="category_id">{{ t('Category') }}</Label>
                             <button
+                                v-if="!inGroup"
                                 type="button"
                                 class="flex items-center gap-1 text-xs font-semibold text-primary"
                                 @click="quickAdd = 'categories'"
@@ -471,6 +554,7 @@ const selectClass =
                             id="category_id"
                             v-model="form.category_id"
                             :class="selectClass"
+                            :disabled="!!inGroup"
                         >
                             <option value="">{{ t('None') }}</option>
                             <option
@@ -487,6 +571,7 @@ const selectClass =
                         <div class="flex items-center justify-between">
                             <Label for="brand_id">{{ t('Brand') }}</Label>
                             <button
+                                v-if="!inGroup"
                                 type="button"
                                 class="flex items-center gap-1 text-xs font-semibold text-primary"
                                 @click="quickAdd = 'brands'"
@@ -498,6 +583,7 @@ const selectClass =
                             id="brand_id"
                             v-model="form.brand_id"
                             :class="selectClass"
+                            :disabled="!!inGroup"
                         >
                             <option value="">{{ t('None') }}</option>
                             <option
@@ -881,6 +967,7 @@ const selectClass =
 
             <aside class="flex flex-col gap-6">
                 <section
+                    v-if="!inGroup"
                     class="flex flex-col gap-3 rounded-xl border bg-card p-5 shadow-xs"
                 >
                     <h2 class="font-bold">{{ t('Photo') }}</h2>

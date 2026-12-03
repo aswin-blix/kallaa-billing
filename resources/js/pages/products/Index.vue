@@ -3,6 +3,7 @@ import { Head, Link, router } from '@inertiajs/vue3';
 import {
     FileSpreadsheet,
     ImageOff,
+    Layers,
     Plus,
     Search,
     Sparkles,
@@ -20,6 +21,10 @@ import {
     importMethod as importPage,
     index,
 } from '@/routes/products';
+import {
+    create as createGroup,
+    edit as editGroup,
+} from '@/routes/product-groups';
 
 type ProductRow = {
     id: string;
@@ -40,6 +45,9 @@ type ProductRow = {
     item_type: 'goods' | 'service';
     is_highlighted: boolean;
     is_active: boolean;
+    /** One size of a product with sizes (Phase 12F). */
+    group_id: string | null;
+    size: string | null;
 };
 
 const props = defineProps<{
@@ -131,6 +139,13 @@ function displayName(p: ProductRow): string {
                     ><Link :href="bulkEdit()"
                         ><TableProperties class="size-4" />{{
                             t('Bulk edit prices')
+                        }}</Link
+                    ></Button
+                >
+                <Button variant="outline" as-child
+                    ><Link :href="createGroup()" data-test="new-group"
+                        ><Layers class="size-4" />{{
+                            t('New product with sizes')
                         }}</Link
                     ></Button
                 >
@@ -267,6 +282,16 @@ function displayName(p: ProductRow): string {
                                         {{ p.code
                                         }}<template v-if="p.brand">
                                             · {{ p.brand }}</template
+                                        >
+                                        <Link
+                                            v-if="p.group_id"
+                                            :href="editGroup(p.group_id)"
+                                            class="flex items-center gap-1 rounded bg-primary/10 px-1.5 py-px font-semibold text-primary hover:underline"
+                                            data-test="size-badge"
+                                            @click.stop
+                                            ><Layers class="size-3" />{{
+                                                t('All sizes')
+                                            }}</Link
                                         >
                                         <span
                                             v-if="p.item_type === 'service'"

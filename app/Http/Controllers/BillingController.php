@@ -242,6 +242,22 @@ class BillingController extends Controller
             'allow_negative_stock' => $product->allow_negative_stock,
             'stock' => (string) $product->getAttribute('stock_qty'),
             'image_url' => $product->image_url,
+            ...self::groupFields($product->group_id, $product->getAttribute('group_name'), $product->getAttribute('group_name_ta'), $product->sizeLabel()),
+        ];
+    }
+
+    /**
+     * A size's group, so the billing screen can show the sizes together (Phase 12F).
+     *
+     * @return array{group_id: string|null, group_name: string|null, group_name_ta: string|null, size: string|null}
+     */
+    public static function groupFields(?string $groupId, mixed $name, mixed $nameTa, ?string $size): array
+    {
+        return [
+            'group_id' => $groupId,
+            'group_name' => $groupId !== null && is_string($name) ? $name : null,
+            'group_name_ta' => $groupId !== null && is_string($nameTa) ? $nameTa : null,
+            'size' => $groupId !== null ? $size : null,
         ];
     }
 }

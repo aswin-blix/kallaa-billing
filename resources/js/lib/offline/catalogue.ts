@@ -22,6 +22,11 @@ export type CatalogueItem = {
     scale_code?: string | null;
     is_highlighted?: boolean;
     scale_qty?: string;
+    /** Sizes (Phase 12F): the group this item is one size of. Absent in a catalogue saved before. */
+    group_id?: string | null;
+    group_name?: string | null;
+    group_name_ta?: string | null;
+    size?: string | null;
 };
 
 export type CatalogueCustomer = {

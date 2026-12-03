@@ -92,6 +92,13 @@ class ProductController extends Controller
                 ...$product->toArray(),
                 'store_price' => $override?->selling_price,
                 'store_min_stock' => $override?->min_stock,
+                'group' => $product->group ? [
+                    'id' => $product->group->id,
+                    'name' => $product->group->name,
+                    'option1_name' => $product->group->option1_name,
+                    'option2_name' => $product->group->option2_name,
+                    'size' => $product->sizeLabel(),
+                ] : null,
             ],
             'nextCode' => null,
             'history' => $product->priceChanges()->with('changedBy:id,name')->limit(20)->get()->map(fn (PriceChange $c) => [
@@ -115,7 +122,10 @@ class ProductController extends Controller
         DB::transaction(function () use ($request, $product, $data, $before): void {
             $product->update($data);
             $this->history->record($product->id, $before, $data, 'form', $request->user()?->id);
-            $this->saveImage($request, $product);
+            // A size shows its group's picture (set on the group page).
+            if ($product->group_id === null) {
+                $this->saveImage($request, $product);
+            }
         });
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Saved :name.', ['name' => $product->name])]);
@@ -216,6 +226,8 @@ class ProductController extends Controller
             'item_type' => $p->item_type,
             'is_highlighted' => $p->is_highlighted,
             'is_active' => $p->is_active,
+            'group_id' => $p->group_id,
+            'size' => $p->sizeLabel(),
         ];
     }
 
@@ -299,6 +311,17 @@ class ProductController extends Controller
         if ($product && $data['item_type'] === Product::SERVICE && ! $product->isService()
             && DB::table('product_stocks')->where('product_id', $product->id)->where('qty', '<>', 0)->exists()) {
             throw ValidationException::withMessages(['item_type' => __('This item still has stock. Bring its stock to zero (stock count or wastage) before making it a service.')]);
+        }
+
+        // A size: name, Tamil name, category, brand and picture belong to the group (the database
+        // writes them from there anyway); it is always goods.
+        if ($product?->group_id !== null) {
+            foreach (Product::GROUP_FIELDS as $field) {
+                unset($data[$field]);
+            }
+            if ($data['item_type'] === Product::SERVICE) {
+                throw ValidationException::withMessages(['item_type' => __('A size is always goods. Take it out of its group first.')]);
+            }
         }
 
         $data['min_stock'] ??= 0;

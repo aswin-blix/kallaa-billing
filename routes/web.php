@@ -20,6 +20,7 @@ use App\Http\Controllers\PriceListController;
 use App\Http\Controllers\ProcessingController;
 use App\Http\Controllers\ProductBulkController;
 use App\Http\Controllers\ProductController;
+use App\Http\Controllers\ProductGroupController;
 use App\Http\Controllers\ProductLookupController;
 use App\Http\Controllers\PurchaseController;
 use App\Http\Controllers\PurchaseReturnController;
@@ -118,6 +119,15 @@ Route::middleware(['auth', 'shop'])->group(function () {
         // POST so the form can carry an image file (multipart).
         Route::post('products/{product}', [ProductController::class, 'update'])->whereUuid('product')->name('products.update');
         Route::put('products/{product}/store-settings', [ProductController::class, 'updateStoreSettings'])->whereUuid('product')->name('products.store-settings');
+        // Products with sizes (Phase 12F).
+        Route::get('product-groups/create', [ProductGroupController::class, 'create'])->name('product-groups.create');
+        Route::post('product-groups', [ProductGroupController::class, 'store'])->name('product-groups.store');
+        Route::get('product-groups/{productGroup}/edit', [ProductGroupController::class, 'edit'])->whereUuid('productGroup')->name('product-groups.edit');
+        // POST so the form can carry an image file (multipart).
+        Route::post('product-groups/{productGroup}', [ProductGroupController::class, 'update'])->whereUuid('productGroup')->name('product-groups.update');
+        Route::post('product-groups/{productGroup}/attach', [ProductGroupController::class, 'attach'])->whereUuid('productGroup')->name('product-groups.attach');
+        Route::delete('product-groups/{productGroup}', [ProductGroupController::class, 'destroy'])->whereUuid('productGroup')->name('product-groups.destroy');
+        Route::post('products/{product}/leave-group', [ProductGroupController::class, 'detach'])->whereUuid('product')->name('products.leave-group');
 
         $resources = implode('|', MasterResources::keys());
         Route::get('masters/{resource}', [MasterController::class, 'index'])->where('resource', $resources)->name('masters.index');

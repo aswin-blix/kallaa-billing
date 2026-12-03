@@ -656,7 +656,10 @@ class SaleService
             ->with('unit:id,short_name,decimals')
             ->leftJoin('store_products as sp', fn ($j) => $j->on('sp.product_id', '=', 'products.id')->where('sp.store_id', '=', $storeId))
             ->leftJoin('product_stocks as ps', fn ($j) => $j->on('ps.product_id', '=', 'products.id')->where('ps.store_id', '=', $storeId))
+            // Sizes (Phase 12F): the billing screen shows them together under the group's name.
+            ->leftJoin('product_groups as g', 'g.id', '=', 'products.group_id')
             ->select('products.*')
+            ->selectRaw('g.name as group_name, g.name_ta as group_name_ta')
             ->selectRaw('coalesce(sp.selling_price, products.selling_price) as store_price')
             ->selectRaw('coalesce(sp.mrp, products.mrp) as store_mrp')
             ->selectRaw('coalesce(ps.qty, 0) as stock_qty');
@@ -687,6 +690,7 @@ class SaleService
                 'products.id', 'products.code', 'products.name', 'products.name_ta', 'products.barcode',
                 'products.category_id', 'products.gst_rate', 'products.price_includes_tax', 'products.track_stock',
                 'products.allow_negative_stock', 'products.image_path', 'products.scale_code', 'products.is_highlighted',
+                'products.group_id', 'products.option1_value', 'products.option2_value', 'g.name as group_name', 'g.name_ta as group_name_ta',
                 'u.short_name as unit', 'u.decimals as decimals',
             ])
             ->selectRaw('coalesce(sp.selling_price, products.selling_price) as store_price')

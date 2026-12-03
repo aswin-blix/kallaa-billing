@@ -45,13 +45,16 @@ use Illuminate\Support\Facades\Storage;
  * @property string|null $image_path
  * @property string|null $description
  * @property bool $is_active
+ * @property string|null $group_id product group (Phase 12F): name, category, brand and picture come from it
+ * @property string|null $option1_value e.g. "100 g", "650 mg"
+ * @property string|null $option2_value e.g. "Red" (only when the group has a second option)
  * @property-read string|null $image_url
  */
 #[Fillable([
     'account_id', 'code', 'name', 'name_ta', 'category_id', 'brand_id', 'unit_id', 'secondary_unit_id',
     'secondary_unit_factor', 'item_type', 'purchase_price', 'selling_price', 'mrp', 'gst_rate', 'price_includes_tax',
     'hsn', 'barcode', 'scale_code', 'track_stock', 'allow_negative_stock', 'min_stock', 'is_highlighted', 'image_path',
-    'description', 'is_active',
+    'description', 'is_active', 'group_id', 'option1_value', 'option2_value',
 ])]
 class Product extends Model
 {
@@ -90,6 +93,9 @@ class Product extends Model
         ];
     }
 
+    /** Name, Tamil name, category, brand and picture are set on the group (the database enforces it). */
+    public const GROUP_FIELDS = ['name', 'name_ta', 'category_id', 'brand_id', 'image_path'];
+
     public function isService(): bool
     {
         return $this->item_type === self::SERVICE;
@@ -110,6 +116,18 @@ class Product extends Model
     public function brand(): BelongsTo
     {
         return $this->belongsTo(Brand::class);
+    }
+
+    /** @return BelongsTo<ProductGroup, $this> */
+    public function group(): BelongsTo
+    {
+        return $this->belongsTo(ProductGroup::class, 'group_id');
+    }
+
+    /** "100 g" or "M Red": the size part of the name. */
+    public function sizeLabel(): ?string
+    {
+        return $this->group_id === null ? null : trim($this->option1_value.' '.($this->option2_value ?? ''));
     }
 
     /** @return BelongsTo<Unit, $this> */

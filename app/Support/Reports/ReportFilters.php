@@ -14,6 +14,7 @@ use Illuminate\Support\Carbon;
  *  - store:     "current" (default), "all" (every store in the login), or one store id
  *  - by_store:  split rows per store when several stores are included
  *  - category:  optional category id (with its sub-categories)
+ *  - sizes_together: one row per product with sizes instead of one per size (Phase 12F)
  */
 final readonly class ReportFilters
 {
@@ -27,6 +28,7 @@ final readonly class ReportFilters
         public array $storeIds,
         public bool $byStore,
         public ?string $category,
+        public bool $sizesTogether = false,
     ) {}
 
     public static function fromRequest(Request $request, TenantContext $context): self
@@ -63,6 +65,7 @@ final readonly class ReportFilters
             storeIds: $storeIds,
             byStore: count($storeIds) > 1 && $request->boolean('by_store'),
             category: is_string($category) && $category !== '' ? $category : null,
+            sizesTogether: $request->boolean('sizes_together'),
         );
     }
 
@@ -86,6 +89,7 @@ final readonly class ReportFilters
             'store' => $this->store,
             'by_store' => $this->byStore,
             'category' => $this->category,
+            'sizes_together' => $this->sizesTogether,
         ];
     }
 }

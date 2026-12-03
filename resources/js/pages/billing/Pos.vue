@@ -49,6 +49,7 @@ import { round } from '@/lib/purchase';
 import { priceFor, reprice } from '@/lib/priceList';
 import type { PriceList } from '@/lib/priceList';
 import { calculateSale, uuidv7, whatsappLink } from '@/lib/sale';
+import { flattenSizes, groupBySize } from '@/lib/sizes';
 import {
     catalogue as catalogueRoute,
     customers as customersRoute,
@@ -80,6 +81,11 @@ type Item = {
     stock: string;
     image_url: string | null;
     scale_qty?: string;
+    /** Sizes (Phase 12F): this item is one size of a group. */
+    group_id?: string | null;
+    group_name?: string | null;
+    group_name_ta?: string | null;
+    size?: string | null;
 };
 type Line = {
     key: string;
@@ -364,6 +370,11 @@ const stockWarning = (line: Line) =>
 const searchInput = ref<InstanceType<typeof Input> | null>(null);
 const query = ref('');
 const results = ref<Item[]>([]);
+/** Sizes of one group share a row; the arrow keys go through every item as shown. */
+const resultEntries = computed(() => groupBySize(results.value));
+const shownResults = computed(() => flattenSizes(resultEntries.value));
+const flatIndex = (item: Item): number =>
+    shownResults.value.findIndex((r) => r.id === item.id);
 const active = ref(0);
 const searching = ref(false);
 let timer: ReturnType<typeof setTimeout> | undefined;
@@ -427,7 +438,7 @@ async function onSearchEnter(): Promise<void> {
     clearTimeout(timer);
     const qtyMatch = /^(\d+(?:\.\d+)?)\*(.+)$/.exec(term); // "3*SOAP" = 3 of SOAP
     const lookupTerm = qtyMatch ? qtyMatch[2] : term;
-    let pick: Item | undefined = results.value[active.value];
+    let pick: Item | undefined = shownResults.value[active.value];
     if (!pick || /^\d{8,14}$/.test(lookupTerm) || qtyMatch) {
         const body = await fetchItems(lookupTerm);
         pick = body?.exact || body?.data.length === 1 ? body?.data[0] : pick;
@@ -450,7 +461,10 @@ const notFound = ref('');
 function onSearchKey(event: KeyboardEvent): void {
     if (event.key === 'ArrowDown') {
         event.preventDefault();
-        active.value = Math.min(active.value + 1, results.value.length - 1);
+        active.value = Math.min(
+            active.value + 1,
+            shownResults.value.length - 1,
+        );
     } else if (event.key === 'ArrowUp') {
         event.preventDefault();
         active.value = Math.max(active.value - 1, 0);
@@ -477,7 +491,21 @@ function focusSearch(): void {
 /* ---------- Simple mode tiles ---------- */
 const category = ref('');
 const tileItems = ref<Item[]>(props.tiles);
+/** One tile per product with sizes; tapping it shows the sizes to choose from. */
+const tileEntries = computed(() => groupBySize(tileItems.value));
+const openSizes = ref<string | null>(null);
+const openSizeGroup = computed(() => {
+    const entry = tileEntries.value.find(
+        (e) => e.kind === 'group' && e.id === openSizes.value,
+    );
+    return entry?.kind === 'group' ? entry : null;
+});
+function pickTileSize(item: Item): void {
+    addItem(item);
+    openSizes.value = null;
+}
 watch(category, async (c) => {
+    openSizes.value = null;
     if (!c) {
         tileItems.value = props.tiles;
         return;
@@ -1210,33 +1238,88 @@ const qtyText = (v: string | number, d: number) =>
                     role="listbox"
                     class="absolute z-30 mt-1 max-h-96 w-full overflow-y-auto rounded-lg border bg-popover p-1 shadow-lg"
                 >
-                    <li
-                        v-for="(r, i) in results"
-                        :key="r.id"
-                        role="option"
-                        :aria-selected="i === active"
-                        class="flex cursor-pointer items-center justify-between gap-3 rounded-md px-3 py-2"
-                        :class="i === active ? 'bg-accent' : ''"
-                        @mousedown.prevent="pickResult(r)"
-                        @mouseenter="active = i"
+                    <template
+                        v-for="entry in resultEntries"
+                        :key="entry.kind === 'item' ? entry.item.id : entry.id"
                     >
-                        <span class="min-w-0">
-                            <span class="block truncate font-semibold">{{
-                                label(r)
+                        <li
+                            v-if="entry.kind === 'item'"
+                            role="option"
+                            :aria-selected="flatIndex(entry.item) === active"
+                            class="flex cursor-pointer items-center justify-between gap-3 rounded-md px-3 py-2"
+                            :class="
+                                flatIndex(entry.item) === active
+                                    ? 'bg-accent'
+                                    : ''
+                            "
+                            @mousedown.prevent="pickResult(entry.item)"
+                            @mouseenter="active = flatIndex(entry.item)"
+                        >
+                            <span class="min-w-0">
+                                <span class="block truncate font-semibold">{{
+                                    label(entry.item)
+                                }}</span>
+                                <span class="text-xs text-muted-foreground"
+                                    >{{ entry.item.code }}
+                                    <template v-if="entry.item.track_stock">
+                                        · {{ t('Stock') }}
+                                        {{
+                                            qtyText(
+                                                entry.item.stock,
+                                                entry.item.decimals,
+                                            )
+                                        }}
+                                        {{ entry.item.unit }}</template
+                                    ></span
+                                >
+                            </span>
+                            <span class="shrink-0 font-semibold tabular-nums">{{
+                                money(entry.item.price)
                             }}</span>
-                            <span class="text-xs text-muted-foreground"
-                                >{{ r.code }}
-                                <template v-if="r.track_stock">
-                                    · {{ t('Stock') }}
-                                    {{ qtyText(r.stock, r.decimals) }}
-                                    {{ r.unit }}</template
-                                ></span
-                            >
-                        </span>
-                        <span class="shrink-0 font-semibold tabular-nums">{{
-                            money(r.price)
-                        }}</span>
-                    </li>
+                        </li>
+                        <!-- Sizes of one product: a button per size -->
+                        <li
+                            v-else
+                            class="rounded-md px-3 py-2"
+                            data-test="size-group"
+                        >
+                            <span class="block truncate font-semibold">{{
+                                label(entry)
+                            }}</span>
+                            <span class="mt-1.5 flex flex-wrap gap-1.5">
+                                <button
+                                    v-for="size in entry.items"
+                                    :key="size.id"
+                                    type="button"
+                                    role="option"
+                                    :aria-selected="flatIndex(size) === active"
+                                    class="flex items-baseline gap-1.5 rounded-lg border px-2.5 py-1.5 text-sm"
+                                    :class="
+                                        flatIndex(size) === active
+                                            ? 'border-primary bg-primary/10'
+                                            : 'bg-card'
+                                    "
+                                    data-test="size-option"
+                                    @mousedown.prevent="pickResult(size)"
+                                    @mouseenter="active = flatIndex(size)"
+                                >
+                                    <span class="font-semibold">{{
+                                        size.size
+                                    }}</span>
+                                    <span class="tabular-nums">{{
+                                        money(size.price)
+                                    }}</span>
+                                    <span
+                                        v-if="size.track_stock"
+                                        class="text-xs text-muted-foreground"
+                                        >({{
+                                            qtyText(size.stock, size.decimals)
+                                        }})</span
+                                    >
+                                </button>
+                            </span>
+                        </li>
+                    </template>
                 </ul>
             </div>
 
@@ -1271,29 +1354,80 @@ const qtyText = (v: string | number, d: number) =>
                     </button>
                 </div>
                 <div
+                    v-if="openSizeGroup"
+                    class="flex flex-wrap items-center gap-2 rounded-xl border border-primary/40 bg-primary/5 p-2"
+                    data-test="tile-sizes"
+                >
+                    <span class="text-sm font-semibold">{{
+                        label(openSizeGroup)
+                    }}</span>
+                    <button
+                        v-for="size in openSizeGroup.items"
+                        :key="size.id"
+                        type="button"
+                        class="flex items-baseline gap-1.5 rounded-lg border bg-card px-3 py-2 text-sm shadow-xs active:scale-[0.98]"
+                        data-test="tile-size"
+                        @click="pickTileSize(size)"
+                    >
+                        <span class="font-semibold">{{ size.size }}</span>
+                        <span class="font-bold text-primary tabular-nums">{{
+                            money(size.price)
+                        }}</span>
+                    </button>
+                </div>
+                <div
                     class="grid max-h-[42svh] grid-cols-3 gap-2 overflow-y-auto sm:grid-cols-4 xl:grid-cols-6"
                 >
-                    <button
-                        v-for="item in tileItems"
-                        :key="item.id"
-                        type="button"
-                        class="flex min-h-20 flex-col justify-between rounded-xl border bg-card p-2.5 text-left shadow-xs active:scale-[0.98]"
-                        data-test="tile"
-                        @click="addItem(item)"
+                    <template
+                        v-for="entry in tileEntries"
+                        :key="entry.kind === 'item' ? entry.item.id : entry.id"
                     >
-                        <span
-                            class="line-clamp-2 text-sm leading-tight font-semibold"
-                            >{{ label(item) }}</span
+                        <button
+                            v-if="entry.kind === 'item'"
+                            type="button"
+                            class="flex min-h-20 flex-col justify-between rounded-xl border bg-card p-2.5 text-left shadow-xs active:scale-[0.98]"
+                            data-test="tile"
+                            @click="addItem(entry.item)"
                         >
-                        <span
-                            class="text-sm font-bold text-primary tabular-nums"
-                            >{{ money(item.price) }}
                             <span
-                                class="text-xs font-normal text-muted-foreground"
-                                >/ {{ item.unit }}</span
-                            ></span
+                                class="line-clamp-2 text-sm leading-tight font-semibold"
+                                >{{ label(entry.item) }}</span
+                            >
+                            <span
+                                class="text-sm font-bold text-primary tabular-nums"
+                                >{{ money(entry.item.price) }}
+                                <span
+                                    class="text-xs font-normal text-muted-foreground"
+                                    >/ {{ entry.item.unit }}</span
+                                ></span
+                            >
+                        </button>
+                        <button
+                            v-else
+                            type="button"
+                            class="flex min-h-20 flex-col justify-between rounded-xl border bg-card p-2.5 text-left shadow-xs active:scale-[0.98]"
+                            :class="
+                                openSizes === entry.id
+                                    ? 'border-primary ring-2 ring-primary/30'
+                                    : ''
+                            "
+                            data-test="tile-group"
+                            @click="
+                                openSizes =
+                                    openSizes === entry.id ? null : entry.id
+                            "
                         >
-                    </button>
+                            <span
+                                class="line-clamp-2 text-sm leading-tight font-semibold"
+                                >{{ label(entry) }}</span
+                            >
+                            <span class="text-xs text-muted-foreground">{{
+                                t(':count sizes', {
+                                    count: String(entry.items.length),
+                                })
+                            }}</span>
+                        </button>
+                    </template>
                     <p
                         v-if="!tileItems.length"
                         class="col-span-full py-6 text-center text-sm text-muted-foreground"

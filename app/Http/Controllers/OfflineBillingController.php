@@ -97,6 +97,12 @@ class OfflineBillingController extends Controller
                 'image_url' => $p->image_path ? $images->url($p->image_path) : null,
                 'scale_code' => $p->scale_code !== null ? (ltrim($p->scale_code, '0') ?: '0') : null,
                 'is_highlighted' => (bool) $p->is_highlighted,
+                ...BillingController::groupFields(
+                    $p->group_id,
+                    $p->group_name,
+                    $p->group_name_ta,
+                    $p->group_id !== null ? trim($p->option1_value.' '.($p->option2_value ?? '')) : null,
+                ),
             ]);
         }
 

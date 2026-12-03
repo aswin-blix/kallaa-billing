@@ -6,6 +6,7 @@ use App\Models\Account;
 use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Product;
+use App\Models\ProductGroup;
 use App\Models\Unit;
 use App\Support\Business\BusinessType;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -50,6 +51,9 @@ class ProductImporter
         'track_stock' => ['trackstock', 'maintainstock'],
         'highlighted' => ['highlighted', 'showinhighlights', 'quickbill'],
         'active' => ['active', 'isactive', 'status'],
+        // Products with sizes (Phase 12F): rows with the same group are sizes of one product.
+        'group' => ['group', 'productgroup', 'sizesof', 'productwithsizes'],
+        'size' => ['size', 'variant', 'strength', 'packsize'],
     ];
 
     /** What a row without a type becomes: the account's kind of business decides (BusinessType). */
@@ -57,6 +61,15 @@ class ProductImporter
 
     /** @var array<string, true> products that still have stock somewhere: they can't become services */
     private array $stocked = [];
+
+    /** @var array<string, string> "group|size" (lower case) → product id, sizes already in the list */
+    private array $sizes = [];
+
+    /** @var array<string, string> product id → its group's name (lower case) */
+    private array $groupOf = [];
+
+    /** @var array<string, int> "group|size" → line, in this file */
+    private array $seenSizes = [];
 
     public function __construct(private readonly PriceHistory $history) {}
 
@@ -73,8 +86,17 @@ class ProductImporter
         $this->stocked = array_fill_keys(DB::table('product_stocks')->where('qty', '<>', 0)->distinct()->pluck('product_id')->all(), true);
         $existingByCode = Product::query()->pluck('id', 'code')->all();
         $existingByBarcode = Product::query()->whereNotNull('barcode')->pluck('id', 'barcode')->all();
+        $this->sizes = [];
+        $this->groupOf = [];
+        foreach (Product::query()->whereNotNull('group_id')->with('group:id,name')->get(['id', 'group_id', 'option1_value', 'option2_value']) as $p) {
+            $this->groupOf[$p->id] = mb_strtolower((string) $p->group?->name);
+            if ($p->option2_value === null) {
+                $this->sizes[mb_strtolower($p->group?->name.'|'.$p->option1_value)] = $p->id;
+            }
+        }
         $seenCodes = [];
         $seenBarcodes = [];
+        $this->seenSizes = [];
 
         $rows = [];
         foreach ($records as $index => $record) {
@@ -116,6 +138,7 @@ class ProductImporter
         DB::transaction(function () use ($rows, $accountId, $userId, &$result): void {
             $categories = [];
             $brands = [];
+            $groups = [];
 
             foreach ($rows as $row) {
                 if ($row['action'] === 'error') {
@@ -128,10 +151,15 @@ class ProductImporter
 
                 try {
                     // Each row in its own savepoint, so one clash doesn't undo the others.
-                    $done = DB::transaction(function () use ($row, $data, $accountId, $userId, &$categories, &$brands): string {
+                    $done = DB::transaction(function () use ($row, $data, $accountId, $userId, &$categories, &$brands, &$groups): string {
                         $categoryId = $data['category'] !== '' ? $this->named(Category::class, $data['category'], $accountId, $categories) : null;
                         $brandId = $data['brand'] !== '' ? $this->named(Brand::class, $data['brand'], $accountId, $brands) : null;
                         $attributes = $this->attributes($data, $categoryId, $brandId);
+                        if (($data['group'] ?? '') !== '') {
+                            $groupId = $this->namedGroup($data['group'], $accountId, $categoryId, $brandId, $groups);
+                            // The group gives the name, category and brand (the database copies them).
+                            $attributes = [...$attributes, 'group_id' => $groupId, 'option1_value' => $data['size'], 'name' => $data['group']];
+                        }
 
                         // A product with this code may have been added since the preview: update it instead.
                         $productId = $row['action'] === 'update'
@@ -154,7 +182,7 @@ class ProductImporter
                     $result[$done]++;
                 } catch (UniqueConstraintViolationException) {
                     $result['skipped']++;
-                    $result['problems'][] = __('Row :row: the code is now used by another product.', ['row' => $row['line']]);
+                    $result['problems'][] = __('Row :row: the code, barcode or size is now used by another product.', ['row' => $row['line']]);
                 } catch (ModelNotFoundException) {
                     $result['skipped']++;
                     $result['problems'][] = __('Row :row: the product was deleted after the preview.', ['row' => $row['line']]);
@@ -211,14 +239,41 @@ class ProductImporter
         return $known[$key] = (string) $id;
     }
 
+    /**
+     * Id of the product group with this name, made if missing (sizes called "Size"). Remembered per
+     * import like categories.
+     *
+     * @param  array<string, string>  $known
+     */
+    private function namedGroup(string $name, string $accountId, ?string $categoryId, ?string $brandId, array &$known): string
+    {
+        $key = mb_strtolower($name);
+        if (isset($known[$key]) && ProductGroup::query()->whereKey($known[$key])->exists()) {
+            return $known[$key];
+        }
+
+        $id = ProductGroup::query()->whereRaw('lower(name) = ?', [$key])->value('id')
+            ?? ProductGroup::query()->create([
+                'account_id' => $accountId,
+                'name' => $name,
+                'category_id' => $categoryId,
+                'brand_id' => $brandId,
+                'option1_name' => 'Size',
+            ])->id;
+
+        return $known[$key] = (string) $id;
+    }
+
     /** CSV template with the expected headers and two example rows. */
     public function template(): string
     {
         $lines = [
-            ['code', 'type', 'name', 'name_ta', 'category', 'brand', 'unit', 'purchase_price', 'selling_price', 'mrp', 'gst_rate', 'hsn', 'barcode', 'min_stock', 'track_stock', 'highlighted', 'active'],
-            ['', 'goods', 'TOOR DAL', 'துவரம் பருப்பு', 'Pulses', '', 'KG', '140', '160', '', '0', '07136000', '', '5', 'yes', 'no', 'yes'],
-            ['P-0101', 'goods', 'GINGELLY OIL 1L', 'நல்லெண்ணெய் 1 லி', 'Oils', 'Idhayam', 'PCS', '310', '340', '360', '5', '15155091', '8901234567897', '6', 'yes', 'yes', 'yes'],
-            ['', 'service', 'DOOR DELIVERY', 'வீட்டு டெலிவரி', 'Services', '', 'PCS', '0', '30', '', '18', '996813', '', '', 'no', 'no', 'yes'],
+            ['code', 'type', 'name', 'name_ta', 'category', 'brand', 'unit', 'purchase_price', 'selling_price', 'mrp', 'gst_rate', 'hsn', 'barcode', 'min_stock', 'track_stock', 'highlighted', 'active', 'group', 'size'],
+            ['', 'goods', 'TOOR DAL', 'துவரம் பருப்பு', 'Pulses', '', 'KG', '140', '160', '', '0', '07136000', '', '5', 'yes', 'no', 'yes', '', ''],
+            ['P-0101', 'goods', 'GINGELLY OIL 1L', 'நல்லெண்ணெய் 1 லி', 'Oils', 'Idhayam', 'PCS', '310', '340', '360', '5', '15155091', '8901234567897', '6', 'yes', 'yes', 'yes', '', ''],
+            ['', 'goods', '', '', 'Masala', 'Sakthi', 'PCS', '18', '22', '24', '5', '09042211', '', '10', 'yes', 'no', 'yes', 'SAKTHI CHILLI POWDER', '50 g'],
+            ['', 'goods', '', '', 'Masala', 'Sakthi', 'PCS', '34', '42', '45', '5', '09042211', '', '10', 'yes', 'no', 'yes', 'SAKTHI CHILLI POWDER', '100 g'],
+            ['', 'service', 'DOOR DELIVERY', 'வீட்டு டெலிவரி', 'Services', '', 'PCS', '0', '30', '', '18', '996813', '', '', 'no', 'no', 'yes', '', ''],
         ];
 
         $out = fopen('php://temp', 'r+');
@@ -252,14 +307,28 @@ class ProductImporter
         $barcode = $get('barcode');
         $name = $get('name');
 
-        if ($name === '') {
+        $group = $get('group');
+        $size = $get('size');
+        if ($group === '' && $name === '') {
             $errors[] = __('Name is missing.');
         } elseif (mb_strlen($name) > 120) {
             $errors[] = __('Name is longer than 120 characters.');
         }
+        if ($group !== '') {
+            if (mb_strlen($group) > 80) {
+                $errors[] = __('Group is longer than 80 characters.');
+            }
+            if ($size === '') {
+                $errors[] = __('Size is missing (the row has a group).');
+            } elseif (mb_strlen($size) > 18) {
+                $errors[] = __('Size is longer than 18 characters.');
+            }
+        } elseif ($size !== '') {
+            $errors[] = __('Size needs a group: the name of the product the sizes belong to.');
+        }
 
         // Text that a spreadsheet would run as a formula (=, +, -, @ first) is refused rather than stored.
-        foreach (['code', 'name', 'name_ta', 'category', 'brand', 'barcode', 'hsn'] as $field) {
+        foreach (['code', 'name', 'name_ta', 'category', 'brand', 'barcode', 'hsn', 'group', 'size'] as $field) {
             if (preg_match('/^[=+\-@\t\r]/', $get($field))) {
                 $errors[] = __(':field starts with :char, which spreadsheets treat as a formula. Remove it.', [
                     'field' => Str::headline($field), 'char' => mb_substr($get($field), 0, 1),
@@ -351,6 +420,24 @@ class ProductImporter
         if ($productId && $barcode !== '' && isset($existingByBarcode[$barcode]) && $existingByBarcode[$barcode] !== $productId) {
             $errors[] = __('Barcode is already used by another product.');
         }
+        if ($group !== '' && $size !== '') {
+            $sizeKey = mb_strtolower($group.'|'.$size);
+            if (isset($this->seenSizes[$sizeKey])) {
+                $errors[] = __(':size of :group also appears on line :line.', ['size' => $size, 'group' => $group, 'line' => $this->seenSizes[$sizeKey]]);
+            }
+            $this->seenSizes[$sizeKey] = $line;
+            if (isset($this->sizes[$sizeKey]) && $this->sizes[$sizeKey] !== $productId) {
+                $errors[] = __(':group already has a :size size.', ['group' => $group, 'size' => $size]);
+            }
+            if ($isService) {
+                $errors[] = __('Services can\'t be sizes. Only goods can.');
+            }
+        }
+        if ($productId && isset($this->groupOf[$productId]) && $this->groupOf[$productId] !== mb_strtolower($group)) {
+            $errors[] = $group === ''
+                ? __('This product is a size of a group: fill in its group and size, or take it out of the group first.')
+                : __('This product is a size of another group. Take it out of that group first.');
+        }
         if ($productId && $isService && isset($this->stocked[$productId])) {
             $errors[] = __('This item still has stock. Bring its stock to zero (stock count or wastage) before making it a service.');
         }
@@ -379,6 +466,8 @@ class ProductImporter
                 'track_stock' => ! $isService && self::yes($get('track_stock'), true),
                 'highlighted' => self::yes($get('highlighted'), false),
                 'active' => self::yes($get('active'), true),
+                'group' => $group,
+                'size' => $group !== '' ? $size : '',
             ],
         ];
     }

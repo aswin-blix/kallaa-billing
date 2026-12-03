@@ -20,6 +20,7 @@ type Filters = {
     store: string;
     by_store: boolean;
     category: string | null;
+    sizes_together?: boolean;
 };
 
 const props = defineProps<{
@@ -59,6 +60,7 @@ const to = ref(props.filters.to);
 const store = ref(props.filters.store);
 const byStore = ref(props.filters.by_store);
 const category = ref(props.filters.category ?? '');
+const sizesTogether = ref(props.filters.sizes_together ?? false);
 
 const query = computed(() => ({
     from: has('dates') ? from.value : undefined,
@@ -66,9 +68,11 @@ const query = computed(() => ({
     store: store.value === 'current' ? undefined : store.value,
     by_store: store.value === 'all' && byStore.value ? 1 : undefined,
     category: has('category') && category.value ? category.value : undefined,
+    sizes_together:
+        has('sizes_together') && sizesTogether.value ? 1 : undefined,
 }));
 
-watch([from, to, store, byStore, category], () =>
+watch([from, to, store, byStore, category, sizesTogether], () =>
     router.get(show(props.report.key), query.value, {
         preserveState: true,
         preserveScroll: true,
@@ -225,6 +229,18 @@ const printUrl = computed(
                         data-test="report-by-store"
                     />
                     {{ t('Show each store separately') }}
+                </label>
+                <label
+                    v-if="has('sizes_together')"
+                    class="flex items-center gap-2 text-sm"
+                >
+                    <input
+                        v-model="sizesTogether"
+                        type="checkbox"
+                        class="size-4 accent-primary"
+                        data-test="report-sizes-together"
+                    />
+                    {{ t('Add up the sizes of each product') }}
                 </label>
                 <select
                     v-if="has('category')"
