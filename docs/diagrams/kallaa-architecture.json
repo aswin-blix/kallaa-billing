@@ -8,7 +8,7 @@
         "locale": "en",
         "repository": {
             "url": "git@example.invalid:kallaa/kallaa-billing.git",
-            "revision": "fdde58a66bdb238a738454902d9afdc78c9ba674",
+            "revision": "59a2d01701b818f976b4941c4a2ee67071093683",
             "link_mode": "local-only"
         }
     },
@@ -22,8 +22,8 @@
             "sources": [
                 {
                     "path": "routes/web.php",
-                    "line": 42,
-                    "end_line": 46,
+                    "line": 43,
+                    "end_line": 47,
                     "label": "signed public route"
                 }
             ],
@@ -119,8 +119,8 @@
             "sources": [
                 {
                     "path": "routes/web.php",
-                    "line": 63,
-                    "end_line": 79,
+                    "line": 64,
+                    "end_line": 80,
                     "label": "admin routes"
                 },
                 {
@@ -146,8 +146,8 @@
                 },
                 {
                     "path": "resources/js/pages/billing/Pos.vue",
-                    "line": 639,
-                    "end_line": 696,
+                    "line": 681,
+                    "end_line": 738,
                     "label": "Pay: online or queue"
                 },
                 {
@@ -202,8 +202,8 @@
                 },
                 {
                     "path": "resources/js/lib/offline/catalogue.ts",
-                    "line": 89,
-                    "end_line": 105,
+                    "line": 93,
+                    "end_line": 109,
                     "label": "download catalogue"
                 }
             ],
@@ -246,8 +246,8 @@
                 },
                 {
                     "path": "resources/js/pages/sales/Show.vue",
-                    "line": 225,
-                    "end_line": 225
+                    "line": 228,
+                    "end_line": 228
                 }
             ],
             "pos": [155, 600],
@@ -289,8 +289,8 @@
             "sources": [
                 {
                     "path": "app/Http/Controllers/SaleController.php",
-                    "line": 162,
-                    "end_line": 173,
+                    "line": 165,
+                    "end_line": 176,
                     "label": "find as system, render as store"
                 },
                 {
@@ -301,8 +301,8 @@
                 },
                 {
                     "path": "routes/web.php",
-                    "line": 42,
-                    "end_line": 46
+                    "line": 43,
+                    "end_line": 47
                 }
             ],
             "pos": [823, 160],
@@ -428,14 +428,14 @@
             "sources": [
                 {
                     "path": "app/Support/Sales/SaleService.php",
-                    "line": 55,
-                    "end_line": 170,
+                    "line": 58,
+                    "end_line": 173,
                     "label": "counter, desk and offline bills"
                 },
                 {
                     "path": "app/Support/Sales/SaleReturnService.php",
-                    "line": 77,
-                    "end_line": 272,
+                    "line": 78,
+                    "end_line": 286,
                     "label": "items returned: credit note"
                 },
                 {
@@ -452,19 +452,19 @@
             "id": "ledger",
             "type": "backend",
             "label": "Ledger + numbering",
-            "sublabel": "StockLedger, DocumentNumber",
+            "sublabel": "StockLedger by batch, numbers",
             "sources": [
                 {
                     "path": "app/Support/Stock/StockLedger.php",
-                    "line": 80,
-                    "end_line": 126,
-                    "label": "move(): lock row, avg cost"
+                    "line": 118,
+                    "end_line": 161,
+                    "label": "moveAll(): avg cost, one move per batch"
                 },
                 {
                     "path": "app/Support/Stock/StockLedger.php",
-                    "line": 35,
-                    "end_line": 61,
-                    "label": "lock() in id order"
+                    "line": 170,
+                    "end_line": 241,
+                    "label": "first expiry first, never expired"
                 },
                 {
                     "path": "app/Support/Numbering/DocumentNumber.php",
@@ -484,20 +484,20 @@
             "sources": [
                 {
                     "path": "app/Support/Purchases/PurchaseService.php",
-                    "line": 109,
-                    "end_line": 134,
+                    "line": 110,
+                    "end_line": 143,
                     "label": "post a purchase"
                 },
                 {
                     "path": "app/Support/Stock/StockTransferService.php",
-                    "line": 38,
-                    "end_line": 68,
+                    "line": 42,
+                    "end_line": 72,
                     "label": "send a transfer"
                 },
                 {
                     "path": "app/Support/Purchases/PurchaseReturnService.php",
                     "line": 74,
-                    "end_line": 239,
+                    "end_line": 242,
                     "label": "goods sent back: debit note"
                 }
             ],
@@ -518,8 +518,8 @@
                 },
                 {
                     "path": "app/Http/Controllers/ProductController.php",
-                    "line": 340,
-                    "end_line": 362,
+                    "line": 347,
+                    "end_line": 369,
                     "label": "save / delete image"
                 }
             ],
@@ -712,7 +712,7 @@
             "id": "ledger-to-pg",
             "from": "ledger",
             "to": "pg",
-            "label": "stock, sequences"
+            "label": "stock, batches, sequences"
         },
         {
             "id": "backoffice-to-pg",
@@ -768,7 +768,7 @@
             "items": [
                 "Cashier logs in with a passcode on a browser a manager approved as a counter.",
                 "Pay posts the bill with an id made in the browser, so a repeat submit returns the same bill.",
-                "SaleService, in one transaction: takes the next number of the counter's series, moves stock out through StockLedger, saves payments and the customer's due.",
+                "SaleService, in one transaction: takes the next number of the counter's series, moves stock out through StockLedger (batch products: nearest expiry first, never expired stock, never above the batch MRP), saves payments and the customer's due.",
                 "Offline or unreachable: the bill is numbered and printed in the browser, kept in IndexedDB and sent to billing/sync in batches of 25. The server saves it or holds it for a manager.",
                 "At a desk (owner or manager): quotation → order → delivery challan → office invoice, each made from the one before. The challan takes stock out; the invoice from it doesn't again. Office invoices use the store's 0 series (SK10/2627/0001).",
                 "Items brought back: \"Return items\" on the bill makes a credit note in the store's C series, shared with whole-bill credit notes. The money first comes off what is still owed; the rest is paid back. GSTR-1, reports, day closing and e-invoices count it."
@@ -778,7 +778,7 @@
             "dot": "amber",
             "title": "Who may write what",
             "items": [
-                "Stock (product_stocks, stock_movements): only StockLedger::move(), inside a transaction.",
+                "Stock (product_stocks, stock_movements, stock_batches): only StockLedger, inside a transaction. The database refuses a batch product's movement without its batch and checks at commit that the batches add up to the stock. Batch corrections (stock_batch_changes) are append-only.",
                 "Products with sizes: a size's name, Tamil name, category, brand and picture are written by the database from product_groups (trigger), never by the app.",
                 "Document numbers: only DocumentNumber (one atomic upsert per store, series and year).",
                 "Schema, policies and grants: only kallaa_owner, through migrations.",
