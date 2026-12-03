@@ -46,6 +46,8 @@ import { printReceipt } from '@/lib/offline/receipt';
 import { keepBillingOffline } from '@/lib/offline/serviceWorker';
 import type { OfflineReceipt } from '@/lib/offline/receipt';
 import { round } from '@/lib/purchase';
+import { capBatchRates, expiryText, nextBatch } from '@/lib/batches';
+import type { Batch } from '@/lib/batches';
 import { priceFor, reprice } from '@/lib/priceList';
 import type { PriceList } from '@/lib/priceList';
 import { calculateSale, uuidv7, whatsappLink } from '@/lib/sale';
@@ -86,6 +88,9 @@ type Item = {
     group_name?: string | null;
     group_name_ta?: string | null;
     size?: string | null;
+    /** Batch and expiry (Phase 12E): sellable batches, nearest expiry first. */
+    track_batches?: boolean;
+    batches?: Batch[];
 };
 type Line = {
     key: string;
@@ -93,6 +98,8 @@ type Line = {
     qty: string;
     rate: string;
     discount_pct: string;
+    /** The rate the line got by itself (batch MRP), to tell it from a typed one. */
+    auto?: string;
 };
 type Customer = {
     id: string;
@@ -232,6 +239,7 @@ function parseLine(v: unknown): Line | null {
         qty: text(v.qty) || '1',
         rate: text(v.rate),
         discount_pct: text(v.discount_pct),
+        auto: typeof v.auto === 'string' ? v.auto : undefined,
     };
 }
 
@@ -281,6 +289,19 @@ function parseHeld(v: unknown): Held[] | null {
 
 const bill = ref<Bill>(loadJson(cartKey(), parseBill, blankBill()));
 const held = ref<Held[]>(loadJson(heldKey(), parseHeld, []));
+// Never above the MRP of the batch a line will be sold from (Phase 12E); the server checks the same.
+watch(
+    () =>
+        bill.value.lines
+            .map((l) => [l.item.id, l.qty, l.rate].join('|'))
+            .join(),
+    () =>
+        capBatchRates(bill.value.lines, (l) =>
+            priceFor(bill.value.priceList, l.item.id, l.item.price),
+        ),
+    { immediate: true },
+);
+
 watch(bill, (b) => localStorage.setItem(cartKey(), JSON.stringify(b)), {
     deep: true,
 });
@@ -361,10 +382,31 @@ function removeLine(line: Line): void {
     bill.value.lines = bill.value.lines.filter((l) => l.key !== line.key);
 }
 
+/** Stock that can be sold: for batches, only those not expired. */
+const sellable = (item: Item): number =>
+    item.track_batches && item.batches
+        ? item.batches.reduce((sum, b) => sum + Number(b.qty), 0)
+        : Number(item.stock);
+
 const stockWarning = (line: Line) =>
     line.item.track_stock &&
     !line.item.allow_negative_stock &&
-    Number(line.qty) > Number(line.item.stock);
+    Number(line.qty) > sellable(line.item);
+
+/** The batch each line starts from, picked by itself: nearest expiry first. */
+const lineBatch = computed(() => {
+    const taken = new Map<string, number>();
+    const out = new Map<string, Batch | null>();
+    for (const l of bill.value.lines) {
+        if (!l.item.track_batches) continue;
+        const skip = taken.get(l.item.id) ?? 0;
+        out.set(l.key, nextBatch(l.item.batches, skip));
+        taken.set(l.item.id, skip + Number(l.qty));
+    }
+    return out;
+});
+const lineMrp = (line: Line): string | null =>
+    lineBatch.value.get(line.key)?.mrp ?? line.item.mrp;
 
 /* ---------- Search ---------- */
 const searchInput = ref<InstanceType<typeof Input> | null>(null);
@@ -1514,14 +1556,41 @@ const qtyText = (v: string | number, d: number) =>
                                         >
                                         <template
                                             v-if="
-                                                line.item.mrp &&
-                                                Number(line.item.mrp) >
+                                                lineMrp(line) &&
+                                                Number(lineMrp(line)) >
                                                     Number(line.rate)
                                             "
                                         >
                                             · MRP
-                                            {{ money(line.item.mrp) }}</template
+                                            {{
+                                                money(lineMrp(line) ?? 0)
+                                            }}</template
                                         >
+                                        <template
+                                            v-if="
+                                                lineBatch.get(line.key)
+                                                    ?.batch_no
+                                            "
+                                        >
+                                            · {{ t('Batch') }}
+                                            {{
+                                                lineBatch.get(line.key)
+                                                    ?.batch_no
+                                            }}
+                                            <template
+                                                v-if="
+                                                    lineBatch.get(line.key)
+                                                        ?.expiry_date
+                                                "
+                                                >· {{ t('Exp') }}
+                                                {{
+                                                    expiryText(
+                                                        lineBatch.get(line.key)
+                                                            ?.expiry_date,
+                                                    )
+                                                }}</template
+                                            >
+                                        </template>
                                         <span
                                             v-if="stockWarning(line)"
                                             class="font-semibold text-destructive"
@@ -1530,7 +1599,9 @@ const qtyText = (v: string | number, d: number) =>
                                             {{
                                                 t('only :qty in stock', {
                                                     qty: qtyText(
-                                                        line.item.stock,
+                                                        String(
+                                                            sellable(line.item),
+                                                        ),
                                                         line.item.decimals,
                                                     ),
                                                 })

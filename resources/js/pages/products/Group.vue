@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { useBusiness } from '@/composables/useBusiness';
 import { useTrans } from '@/composables/useTrans';
 import { formatQuantity } from '@/lib/format';
 import { resizeImage } from '@/lib/image';
@@ -62,6 +63,7 @@ const props = defineProps<{
         image_url: string | null;
         price_includes_tax: boolean;
         track_stock: boolean;
+        track_batches?: boolean;
         is_highlighted: boolean;
     } | null;
     sizes: SizeRow[];
@@ -76,6 +78,7 @@ const props = defineProps<{
         hsn: string | null;
         price_includes_tax: boolean;
         track_stock: boolean;
+        track_batches?: boolean;
         is_highlighted: boolean;
     } | null;
     categories: (Option & { parent_id: string | null })[];
@@ -103,6 +106,7 @@ const pcs =
     props.units.find((u) => u.short_name === 'pcs')?.id ??
     props.units[0]?.id ??
     '';
+const { has } = useBusiness();
 const start = props.group ?? props.from;
 
 function blankRow(): SizeRow {
@@ -133,6 +137,7 @@ const form = useForm({
     option2_name: props.group?.option2_name ?? '',
     price_includes_tax: start?.price_includes_tax ?? true,
     track_stock: start?.track_stock ?? true,
+    track_batches: start?.track_batches ?? (!props.group && has('batches')),
     is_highlighted: start?.is_highlighted ?? false,
     image: null as File | null,
     remove_image: false,
@@ -218,6 +223,7 @@ function submit(): void {
         option2_name: blank(data.option2_name),
         price_includes_tax: data.price_includes_tax ? 1 : 0,
         track_stock: data.track_stock ? 1 : 0,
+        track_batches: data.track_batches && data.track_stock ? 1 : 0,
         is_highlighted: data.is_highlighted ? 1 : 0,
         image: data.image,
         remove_image: data.remove_image ? 1 : 0,
@@ -427,6 +433,17 @@ const selectClass =
                         <Checkbox v-model="form.track_stock" />
                         {{ t('Keep stock') }}
                     </label>
+                    <label
+                        v-if="
+                            form.track_stock &&
+                            (has('batches') || form.track_batches)
+                        "
+                        class="flex items-center gap-2"
+                    >
+                        <Checkbox v-model="form.track_batches" />
+                        {{ t('Keep batch and expiry') }}
+                    </label>
+                    <InputError :message="form.errors.track_batches" />
                     <label class="flex items-center gap-2">
                         <Checkbox v-model="form.is_highlighted" />
                         {{ t('Show as a tile on the quick billing screen') }}

@@ -714,7 +714,7 @@ class SaleService
             ->select([
                 'products.id', 'products.code', 'products.name', 'products.name_ta', 'products.barcode',
                 'products.category_id', 'products.gst_rate', 'products.price_includes_tax', 'products.track_stock',
-                'products.allow_negative_stock', 'products.image_path', 'products.scale_code', 'products.is_highlighted',
+                'products.track_batches', 'products.allow_negative_stock', 'products.image_path', 'products.scale_code', 'products.is_highlighted',
                 'products.group_id', 'products.option1_value', 'products.option2_value', 'g.name as group_name', 'g.name_ta as group_name_ta',
                 'u.short_name as unit', 'u.decimals as decimals',
             ])

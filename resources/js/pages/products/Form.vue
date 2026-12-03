@@ -159,6 +159,10 @@ const form = useForm({
     scale_code: String(value('scale_code')),
     track_stock: Boolean(value('track_stock', true)),
     allow_negative_stock: Boolean(value('allow_negative_stock', false)),
+    // Batch and expiry (Phase 12E): on by default for a new product of a medical store.
+    track_batches: Boolean(
+        value('track_batches', !props.product && has('batches')),
+    ),
     min_stock: String(value('min_stock', '0')),
     is_highlighted: Boolean(value('is_highlighted', false)),
     description: String(value('description')),
@@ -242,6 +246,7 @@ function submit(addAnother = false): void {
         price_includes_tax: data.price_includes_tax ? 1 : 0,
         track_stock: data.track_stock ? 1 : 0,
         allow_negative_stock: data.allow_negative_stock ? 1 : 0,
+        track_batches: data.track_batches && data.track_stock ? 1 : 0,
         is_highlighted: data.is_highlighted ? 1 : 0,
         is_active: data.is_active ? 1 : 0,
         remove_image: data.remove_image ? 1 : 0,
@@ -865,6 +870,30 @@ const selectClass =
                             />
                             {{ t('Allow billing when stock shows zero') }}
                         </label>
+                        <label
+                            v-if="has('batches') || form.track_batches"
+                            class="flex items-start gap-2 text-sm sm:col-span-2"
+                        >
+                            <Checkbox
+                                id="track_batches"
+                                v-model="form.track_batches"
+                                class="mt-0.5"
+                            />
+                            <span class="grid gap-0.5"
+                                ><span class="font-semibold">{{
+                                    t('Keep batch and expiry')
+                                }}</span
+                                ><span class="text-xs text-muted-foreground">{{
+                                    t(
+                                        'Purchases ask for the batch and expiry date. Bills sell the nearest expiry first and never expired stock.',
+                                    )
+                                }}</span></span
+                            >
+                        </label>
+                        <InputError
+                            class="sm:col-span-2"
+                            :message="form.errors.track_batches"
+                        />
                     </template>
                     <div class="grid gap-1.5">
                         <Label for="secondary_unit_id"

@@ -1,0 +1,111 @@
+import { add, dec, toText } from '@/lib/decimal';
+
+/**
+ * Batch and expiry on the counter (Phase 12E). The server sends, for a batch-tracked product, the
+ * batches that can be sold today in the order they are used: the "no batch" row first, then the
+ * nearest expiry (App\Support\Stock\Batches::fefoRows). The batch is picked by itself; the cashier
+ * never chooses one.
+ */
+export type Batch = {
+    batch_no: string | null;
+    expiry_date: string | null;
+    mrp: string | null;
+    qty: string;
+};
+
+export type BatchItem = {
+    id: string;
+    track_batches?: boolean;
+    batches?: Batch[];
+};
+
+/**
+ * The lowest MRP among the batches that would cover `qty` after `skip` already taken (an earlier
+ * line of the same item), first expiry first. Null when none of them has an MRP. Same as
+ * App\Support\Stock\Batches::coverMrp.
+ */
+export function coverMrp(
+    batches: Batch[],
+    skip: string | number,
+    qty: string | number,
+): string | null {
+    const from = dec(skip, 3);
+    const to = add(from, dec(qty, 3));
+    let at = 0n;
+    let lowest: bigint | null = null;
+    for (const b of batches) {
+        const end = add(at, dec(b.qty, 3));
+        if (end > from && at < to && b.mrp !== null && b.mrp !== '') {
+            const mrp = dec(b.mrp, 2);
+            if (lowest === null || mrp < lowest) lowest = mrp;
+        }
+        at = end;
+        if (at >= to) break;
+    }
+    return lowest === null ? null : toText(lowest);
+}
+
+/** The batch the next unit of this item comes from, to show on the line. */
+export function nextBatch(
+    batches: Batch[] | undefined,
+    skip: string | number = 0,
+): Batch | null {
+    if (!batches) return null;
+    const from = dec(skip, 3);
+    let at = 0n;
+    for (const b of batches) {
+        at = add(at, dec(b.qty, 3));
+        if (at > from) return b;
+    }
+    return null;
+}
+
+type RatedLine = {
+    item: BatchItem;
+    qty: string;
+    rate: string;
+    /** The rate this line was last given by itself (not typed), to tell it from a typed one. */
+    auto?: string;
+};
+
+/**
+ * Keep each batch-tracked line at or below the MRP of the batches it will be sold from, as the
+ * server checks (App\Support\Stock\BatchMrpCap). Lines of one item are taken one after another.
+ * A rate the line got by itself follows the batch (it can go back up when fewer are sold); a rate
+ * typed by hand is only brought down to the MRP. `base` is the line's rate before batches: the
+ * selling price or the customer's price list rate.
+ */
+export function capBatchRates<L extends RatedLine>(
+    lines: L[],
+    base: (line: L) => string,
+): void {
+    const taken = new Map<string, string>();
+    for (const line of lines) {
+        if (!line.item.track_batches || !line.item.batches) continue;
+        const skip = taken.get(line.item.id) ?? '0';
+        taken.set(line.item.id, toText(add(dec(skip, 3), dec(line.qty, 3)), 3));
+
+        const start = dec(base(line), 2);
+        const cap = coverMrp(line.item.batches, skip, line.qty);
+        const auto = cap !== null && dec(cap, 2) < start ? cap : toText(start);
+        const rate = dec(line.rate, 2);
+        const byItself =
+            line.rate === '' ||
+            rate === start ||
+            (line.auto !== undefined && rate === dec(line.auto, 2));
+
+        if (byItself) {
+            if (rate !== dec(auto, 2)) line.rate = String(Number(auto));
+        } else if (cap !== null && rate > dec(cap, 2)) {
+            line.rate = String(Number(cap));
+        }
+        line.auto = auto;
+    }
+}
+
+/** An expiry date as printed on strips: MM/YY (a batch is good through its expiry date). */
+export function expiryText(date: string | null | undefined): string {
+    if (!date) return '';
+    const [y, m] = date.split('-');
+    return y && m ? `${m}/${y.slice(2)}` : date;
+}

@@ -1,5 +1,6 @@
 import { kvGet, kvSet } from '@/lib/offline/db';
 import type { PriceList } from '@/lib/priceList';
+import type { Batch } from '@/lib/batches';
 
 /** Product as the billing screen uses it (same shape as billing/lookup). */
 export type CatalogueItem = {
@@ -18,6 +19,9 @@ export type CatalogueItem = {
     track_stock: boolean;
     allow_negative_stock: boolean;
     stock: string;
+    /** Batch and expiry (Phase 12E): sellable batches, nearest expiry first. Absent in a catalogue saved before. */
+    track_batches?: boolean;
+    batches?: Batch[];
     image_url: string | null;
     scale_code?: string | null;
     is_highlighted?: boolean;

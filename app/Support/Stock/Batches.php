@@ -103,4 +103,36 @@ final class Batches
 
         return $row === null ? null : ['mrp' => StockLedger::dec($row->mrp, 2), 'batch_no' => $row->batch_no];
     }
+
+    /**
+     * For the counter: each product's batches that can be sold on this day, in the order they are
+     * used, with what the screen shows (resources/js/lib/batches.ts).
+     *
+     * @param  list<string>|null  $productIds  only batch-tracked products need be given; null = every product of the store
+     * @return array<string, list<array{batch_no: string|null, expiry_date: string|null, mrp: string|null, qty: string}>>
+     */
+    public static function forProducts(string $storeId, ?array $productIds, string $date): array
+    {
+        if ($productIds === []) {
+            return [];
+        }
+        $rows = DB::select(
+            'SELECT b.product_id, b.batch_no, b.expiry_date, b.mrp, b.qty FROM stock_batches b
+             JOIN products p ON p.id = b.product_id AND p.track_batches
+             WHERE b.store_id = ? AND (?::uuid[] IS NULL OR b.product_id = ANY (?::uuid[])) AND b.qty > 0 AND (b.expiry_date IS NULL OR b.expiry_date >= ?)
+             ORDER BY b.product_id, (b.batch_no IS NOT NULL), b.expiry_date NULLS LAST, b.created_at, b.id',
+            [$storeId, $ids = $productIds === null ? null : '{'.implode(',', array_unique($productIds)).'}', $ids, $date],
+        );
+        $out = [];
+        foreach ($rows as $r) {
+            $out[(string) $r->product_id][] = [
+                'batch_no' => $r->batch_no,
+                'expiry_date' => $r->expiry_date,
+                'mrp' => $r->mrp === null ? null : StockLedger::dec($r->mrp, 2),
+                'qty' => StockLedger::dec($r->qty, 3),
+            ];
+        }
+
+        return $out;
+    }
 }

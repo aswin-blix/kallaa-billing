@@ -1468,5 +1468,7 @@
     "Enter the batch number and expiry date of :product.": ":product பொருளின் பேட்ச் எண்ணையும் காலாவதி தேதியையும் உள்ளிடவும்.",
     ":product is priced above the MRP of batch :batch (:mrp).": ":product விலை பேட்ச் :batch-இன் MRP-ஐ (:mrp) விட அதிகமாக உள்ளது.",
     "Choose a batch of this product.": "இந்தப் பொருளின் ஒரு பேட்சைத் தேர்ந்தெடுக்கவும்.",
-    "Some batches of this product still have stock. Sell them, write them off, or count them to zero before switching batches off.": "இந்தப் பொருளின் சில பேட்ச்களில் இன்னும் இருப்பு உள்ளது. பேட்ச் கண்காணிப்பை நிறுத்தும் முன் அவற்றை விற்கவும், கழிக்கவும், அல்லது இருப்பு எண்ணிக்கையில் பூஜ்ஜியமாக்கவும்."
+    "Some batches of this product still have stock. Sell them, write them off, or count them to zero before switching batches off.": "இந்தப் பொருளின் சில பேட்ச்களில் இன்னும் இருப்பு உள்ளது. பேட்ச் கண்காணிப்பை நிறுத்தும் முன் அவற்றை விற்கவும், கழிக்கவும், அல்லது இருப்பு எண்ணிக்கையில் பூஜ்ஜியமாக்கவும்.",
+    "Keep batch and expiry": "பேட்ச், காலாவதி தேதியைப் பதிவு செய்",
+    "Purchases ask for the batch and expiry date. Bills sell the nearest expiry first and never expired stock.": "கொள்முதலில் பேட்ச், காலாவதி தேதி கேட்கப்படும். பில்களில் அருகிலுள்ள காலாவதி முதலில் விற்கப்படும்; காலாவதியான இருப்பு ஒருபோதும் விற்கப்படாது."
 }

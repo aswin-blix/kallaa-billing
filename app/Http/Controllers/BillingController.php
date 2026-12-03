@@ -16,6 +16,7 @@ use App\Support\Sales\PriceLists;
 use App\Support\Sales\SaleService;
 use App\Support\Sales\ScaleBarcode;
 use App\Support\Sales\UpiQr;
+use App\Support\Stock\Batches;
 use App\Support\Stock\InsufficientStock;
 use App\Support\Stock\StockLedger;
 use App\Support\Tenancy\TenantContext;
@@ -64,7 +65,7 @@ class BillingController extends Controller
             'canChangePrice' => $user->can('billing.change-price'),
             'canManageCounters' => $user->can('counters.manage'),
             'canReview' => $user->can('billing.review'),
-            'tiles' => $tiles->map(fn (Product $p) => self::present($p))->values(),
+            'tiles' => self::presentAll($tiles, $store->id),
             'categories' => Category::query()->where('is_active', true)->orderBy('name')->get(['id', 'name', 'name_ta']),
             'maxLines' => self::MAX_LINES,
         ]);
@@ -89,7 +90,7 @@ class BillingController extends Controller
                     ? $scale['value']
                     : (bccomp($price, '0', 2) > 0 ? bcround(bcdiv($scale['value'], $price, 8), 3) : '1.000');
 
-                return response()->json(['data' => [[...self::present($product), 'scale_qty' => $qty]], 'exact' => true]);
+                return response()->json(['data' => [[...self::present($product, Batches::forProducts($store->id, $product->track_batches ? [$product->id] : [], now()->toDateString())), 'scale_qty' => $qty]], 'exact' => true]);
             }
         }
 
@@ -109,7 +110,7 @@ class BillingController extends Controller
             && ($products->first()->barcode === $term || mb_strtolower($products->first()->code) === mb_strtolower($term));
 
         return response()->json([
-            'data' => $products->map(fn (Product $p) => self::present($p))->values(),
+            'data' => self::presentAll($products, $store->id),
             'exact' => $exact,
         ]);
     }
@@ -222,9 +223,16 @@ class BillingController extends Controller
         return Store::query()->findOrFail($this->context->requireCurrentStoreId());
     }
 
-    /** @return array<string, mixed> */
-    public static function present(Product $product): array
+    /**
+     * @param  array<string, list<array<string, mixed>>>|null  $batches  from Batches::forProducts() for a list; null loads them
+     * @return array<string, mixed>
+     */
+    public static function present(Product $product, ?array $batches = null): array
     {
+        if ($product->track_batches && $batches === null) {
+            $batches = Batches::forProducts(app(TenantContext::class)->requireCurrentStoreId(), [$product->id], now()->toDateString());
+        }
+
         return [
             'id' => $product->id,
             'code' => $product->code,
@@ -241,9 +249,27 @@ class BillingController extends Controller
             'track_stock' => $product->track_stock,
             'allow_negative_stock' => $product->allow_negative_stock,
             'stock' => (string) $product->getAttribute('stock_qty'),
+            // Batch and expiry (Phase 12E): the batches it will be sold from, nearest expiry first.
+            'track_batches' => $product->track_batches,
+            'batches' => $product->track_batches ? ($batches[$product->id] ?? []) : [],
             'image_url' => $product->image_url,
             ...self::groupFields($product->group_id, $product->getAttribute('group_name'), $product->getAttribute('group_name_ta'), $product->sizeLabel()),
         ];
+    }
+
+    /**
+     * A list of products for the billing screen, with the batches of those that keep them (one query).
+     *
+     * @param  iterable<Product>  $products
+     * @return list<array<string, mixed>>
+     */
+    public static function presentAll(iterable $products, string $storeId): array
+    {
+        $list = is_array($products) ? array_values($products) : iterator_to_array($products, false);
+        $tracked = array_values(array_map(fn (Product $p) => $p->id, array_filter($list, fn (Product $p) => $p->track_batches)));
+        $batches = Batches::forProducts($storeId, $tracked, now()->toDateString());
+
+        return array_map(fn (Product $p) => self::present($p, $batches), $list);
     }
 
     /**

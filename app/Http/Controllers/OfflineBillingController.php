@@ -17,6 +17,7 @@ use App\Support\Numbering\DocumentNumber;
 use App\Support\Numbering\FiscalYear;
 use App\Support\Sales\PriceLists;
 use App\Support\Sales\SaleService;
+use App\Support\Stock\Batches;
 use App\Support\Stock\InsufficientStock;
 use App\Support\Stock\StockLedger;
 use App\Support\Tenancy\TenantContext;
@@ -75,6 +76,9 @@ class OfflineBillingController extends Controller
         $now = now();
         $images = Storage::disk('public');
 
+        // Batch and expiry (Phase 12E): the batches each product will be sold from, nearest expiry first.
+        $batches = Batches::forProducts($store->id, null, $now->toDateString());
+
         // Each product is encoded as it is read, so memory stays near the size of the JSON.
         $products = [];
         foreach (SaleService::sellableRows($store->id)->orderBy('products.name')->orderBy('products.id')->cursor() as $p) {
@@ -94,6 +98,8 @@ class OfflineBillingController extends Controller
                 'track_stock' => (bool) $p->track_stock,
                 'allow_negative_stock' => (bool) $p->allow_negative_stock,
                 'stock' => StockLedger::dec((string) $p->stock_qty, 3),
+                'track_batches' => (bool) $p->track_batches,
+                'batches' => $batches[$p->id] ?? [],
                 'image_url' => $p->image_path ? $images->url($p->image_path) : null,
                 'scale_code' => $p->scale_code !== null ? (ltrim($p->scale_code, '0') ?: '0') : null,
                 'is_highlighted' => (bool) $p->is_highlighted,
