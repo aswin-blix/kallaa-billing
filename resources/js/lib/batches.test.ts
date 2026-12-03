@@ -76,6 +76,26 @@ describe('capBatchRates', () => {
         expect(lines[0].rate).toBe('28');
     });
 
+    it('takes the MRP from the batches a line already left from (a bill from a challan)', () => {
+        const fromChallan = [
+            {
+                ...line('3', '30'),
+                batches: [
+                    {
+                        batch_no: 'B9',
+                        expiry_date: '2027-06-30',
+                        mrp: '26.00',
+                        qty: '3.000',
+                    },
+                ],
+            },
+            line('2', '30'),
+        ];
+        capBatchRates(fromChallan, () => '30');
+        // The challan line doesn't use up the shelf's batches: the next line starts at B2 (MRP 28).
+        expect(fromChallan.map((l) => l.rate)).toEqual(['26', '28']);
+    });
+
     it('does nothing for items without batches', () => {
         const lines = [{ item: { id: 'rice' }, qty: '2', rate: '60' }];
         capBatchRates(lines, () => '60');

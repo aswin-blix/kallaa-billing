@@ -11,6 +11,7 @@ use App\Support\Einvoice\EinvoiceService;
 use App\Support\Sales\SaleDocumentService;
 use App\Support\Sales\SaleService;
 use App\Support\Sales\SoldBatches;
+use App\Support\Stock\Batches;
 use App\Support\Stock\InsufficientStock;
 use App\Support\Tenancy\TenantContext;
 use Illuminate\Contracts\View\View;
@@ -295,6 +296,9 @@ class SaleDocumentController extends Controller
         $products = $filled
             ? SaleService::priced($store->id)->whereIn('products.id', $filled->items->pluck('product_id'))->get()->keyBy('id')
             : collect();
+        $batches = Batches::forProducts($store->id, Batches::trackedIds($products), now()->toDateString());
+        // A bill from a challan: the goods left with the challan, so its batches set the MRP (Phase 12E).
+        $challanBatches = $kind === 'invoice' && $source?->isChallan() === true ? SoldBatches::forDocument($source) : [];
 
         return Inertia::render('documents/Form', [
             'kind' => $kind,
@@ -308,7 +312,8 @@ class SaleDocumentController extends Controller
                 'bill_discount' => $filled->bill_discount,
                 'notes' => $filled->notes,
                 'items' => $filled->items->map(fn (SaleDocumentItem $i) => [
-                    'item' => ($p = $products->get($i->product_id)) ? BillingController::present($p) : null,
+                    'item' => ($p = $products->get($i->product_id)) ? BillingController::present($p, $batches) : null,
+                    'batches' => $challanBatches[$i->id] ?? null,
                     'qty' => $i->qty,
                     'rate' => $i->rate,
                     'discount_pct' => $i->discount_pct,

@@ -212,6 +212,12 @@ class SaleService
         $fromChallan = $source !== null && $source->isChallan();
         /** @var list<SaleDocumentItem> $challanLines */
         $challanLines = $fromChallan ? $source->items()->get()->all() : [];
+        // From a challan the goods left with the challan: its batches set the MRP (Phase 12E).
+        $challanMoves = $fromChallan ? StockMovement::query()
+            ->whereIn('source_line_id', array_map(fn (SaleDocumentItem $l) => $l->id, $challanLines))
+            ->where('type', 'challan')->get()->groupBy('source_line_id') : null;
+        $challanMrp = fn (int $i): ?array => $challanMoves === null || ! isset($challanLines[$i])
+            ? null : Batches::lowestMrp($challanMoves->get($challanLines[$i]->id, []));
 
         $lines = [];
         $mrpCap = new BatchMrpCap($store->id, now()->toDateString());
@@ -227,6 +233,8 @@ class SaleService
             $qty = StockLedger::dec((string) $line['qty'], 3);
             if (! $fromChallan) {
                 $expected = $mrpCap->apply($product, $expected, $qty);
+            } elseif (($lowest = $challanMrp($i)) !== null && bccomp($expected, $lowest['mrp'], 2) > 0) {
+                $expected = $lowest['mrp'];
             }
             $rate = isset($line['rate']) && $line['rate'] !== '' ? StockLedger::dec((string) $line['rate'], 2) : $expected;
             $pct = StockLedger::dec((string) ($line['discount_pct'] ?? 0), 2);
@@ -370,6 +378,10 @@ class SaleService
             if ($fromChallan) {
                 $unitCost = StockLedger::dec((string) $challanLines[$i]->unit_cost, 4);
                 $mrp = $challanLines[$i]->mrp ?? $mrp;
+                if (($lowest = $challanMrp($i)) !== null) {
+                    $mrp = $lowest['mrp'];
+                    $this->checkBatchMrp($lowest, $calculated['rate'], $i, $product, $offline !== null, $issues);
+                }
             } elseif ($product->track_stock) {
                 $movements = $this->ledger->moveAll($product, [
                     'type' => 'sale',
@@ -387,13 +399,7 @@ class SaleService
                 $unitCost = $movement->unit_cost;
                 if (($lowest = Batches::lowestMrp($movements)) !== null) {
                     $mrp = $lowest['mrp'];
-                    if (bccomp(StockLedger::dec($calculated['rate'], 2), $lowest['mrp'], 2) > 0) {
-                        $replace = ['product' => $product->name, 'batch' => (string) $lowest['batch_no'], 'mrp' => $lowest['mrp']];
-                        if ($offline === null) {
-                            throw ValidationException::withMessages(["items.{$i}.rate" => __(':product is priced above the MRP of batch :batch (:mrp).', $replace)]);
-                        }
-                        $issues[] = self::issue('above_mrp', ':product is priced above the MRP of batch :batch (:mrp).', $replace);
-                    }
+                    $this->checkBatchMrp($lowest, $calculated['rate'], $i, $product, $offline !== null, $issues);
                 }
                 if ($offline !== null && bccomp($movement->qty_after, '0', 3) < 0 && ! $product->allow_negative_stock) {
                     $issues[] = self::issue('negative_stock', ':product stock is now :qty.', ['product' => $product->name, 'qty' => rtrim(rtrim($movement->qty_after, '0'), '.')]);
@@ -727,12 +733,25 @@ class SaleService
     public const MAX_CATALOGUE_AGE_DAYS = 30;
 
     /**
-     * Was $rate this store's selling price at some moment between when the counter's catalogue was
-     * made and when the bill was sold? Only then did the cashier bill at a real price. Without the
-     * catalogue time only the price at the moment of sale counts.
+     * Shops may not sell above the MRP on the pack: a bill line's rate must not pass the lowest MRP of
+     * the batches its goods came from. Refused online; an offline bill (goods already gone) is kept
+     * and marked for review.
      *
-     * @param  numeric-string  $rate
+     * @param  array{mrp: numeric-string, batch_no: string|null}  $lowest  from Batches::lowestMrp()
+     * @param  list<array{code: string, message: string}>  $issues
      */
+    private function checkBatchMrp(array $lowest, string $rate, int $i, Product $product, bool $offline, array &$issues): void
+    {
+        if (bccomp(StockLedger::dec($rate, 2), $lowest['mrp'], 2) <= 0) {
+            return;
+        }
+        $replace = ['product' => $product->name, 'batch' => (string) $lowest['batch_no'], 'mrp' => $lowest['mrp']];
+        if (! $offline) {
+            throw ValidationException::withMessages(["items.{$i}.rate" => __(':product is priced above the MRP of batch :batch (:mrp).', $replace)]);
+        }
+        $issues[] = self::issue('above_mrp', ':product is priced above the MRP of batch :batch (:mrp).', $replace);
+    }
+
     /**
      * An offline bill's rate differs from today's: was it right on the counter when the bill was made?
      * Yes when it was that time's selling price (the counter may not have known of the customer's list
@@ -755,6 +774,10 @@ class SaleService
     }
 
     /**
+     * Was $rate this store's selling price at some moment between when the counter's catalogue was
+     * made and when the bill was sold? Only then did the cashier bill at a real price. Without the
+     * catalogue time only the price at the moment of sale counts.
+     *
      * @param  numeric-string  $rate
      * @param  (callable(numeric-string): numeric-string)|null  $asBilled  turns that time's selling price into the rate the counter would bill
      */

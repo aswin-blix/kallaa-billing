@@ -19,6 +19,8 @@ import { useTrans } from '@/composables/useTrans';
 import { addDays, documentLabel, documentPlural } from '@/lib/documents';
 import type { DocumentKind, FormKind } from '@/lib/documents';
 import { formatMoney } from '@/lib/format';
+import { capBatchRates } from '@/lib/batches';
+import type { Batch } from '@/lib/batches';
 import { priceFor, reprice } from '@/lib/priceList';
 import type { PriceList } from '@/lib/priceList';
 import { calculateSale, uuidv7 } from '@/lib/sale';
@@ -51,6 +53,10 @@ type Line = {
     qty: string;
     rate: string;
     discount_pct: string;
+    /** The rate the line last got by itself (lib/batches.ts). */
+    auto?: string;
+    /** A bill from a challan: the batches the goods already left from. */
+    batches?: Batch[] | null;
 };
 type Method = { id: string; name: string; kind: string };
 
@@ -67,6 +73,7 @@ const props = defineProps<{
         notes: string | null;
         items: {
             item: SellItem;
+            batches: Batch[] | null;
             qty: string;
             rate: string;
             discount_pct: string;
@@ -163,6 +170,7 @@ const form = useForm<Form>({
     notes: props.filled?.notes ?? '',
     items: (props.filled?.items ?? []).map((l) => ({
         item: l.item,
+        batches: l.batches,
         qty: trim(l.qty),
         rate: trim(l.rate),
         discount_pct: trim(l.discount_pct) === '0' ? '' : trim(l.discount_pct),
@@ -274,6 +282,18 @@ async function addItem(item: SellItem): Promise<void> {
 function removeLine(i: number): void {
     form.items.splice(i, 1);
 }
+
+// Never above the MRP of the batches the goods come from (the server checks it too, Phase 12E).
+watch(
+    () =>
+        form.items.map((l) => [l.item.id, l.qty, l.rate].join('|')).join() +
+        String(priceList.value?.id ?? ''),
+    () =>
+        capBatchRates(form.items, (l) =>
+            priceFor(priceList.value, l.item.id, l.item.price),
+        ),
+    { immediate: true },
+);
 
 const isInterstate = computed(
     () =>

@@ -54,7 +54,7 @@ final class SoldBatches
      * The named batches each bill line was sold from, nearest expiry first. Lines from stock with
      * no batch, or of products without batches, are left out.
      *
-     * @return array<string, list<array{batch_no: string, expiry_date: string|null, qty: numeric-string}>>
+     * @return array<string, list<array{batch_no: string, expiry_date: string|null, mrp: numeric-string|null, qty: numeric-string}>>
      */
     public static function forSale(Sale $sale): array
     {
@@ -74,7 +74,7 @@ final class SoldBatches
     /**
      * The named batches each line of a delivery challan took. Other documents take no stock.
      *
-     * @return array<string, list<array{batch_no: string, expiry_date: string|null, qty: numeric-string}>>
+     * @return array<string, list<array{batch_no: string, expiry_date: string|null, mrp: numeric-string|null, qty: numeric-string}>>
      */
     public static function forDocument(SaleDocument $document): array
     {
@@ -89,7 +89,7 @@ final class SoldBatches
 
     /**
      * @param  list<string>  $lineIds  sale item or challan item ids
-     * @return array<string, list<array{batch_no: string, expiry_date: string|null, qty: numeric-string}>>
+     * @return array<string, list<array{batch_no: string, expiry_date: string|null, mrp: numeric-string|null, qty: numeric-string}>>
      */
     public static function forLines(array $lineIds): array
     {
@@ -97,10 +97,10 @@ final class SoldBatches
             return [];
         }
         $rows = DB::select(
-            "SELECT m.source_line_id, b.batch_no, b.expiry_date, -sum(m.qty) AS qty
+            "SELECT m.source_line_id, b.batch_no, b.expiry_date, b.mrp, -sum(m.qty) AS qty
              FROM stock_movements m JOIN stock_batches b ON b.id = m.batch_id
              WHERE m.source_line_id = ANY (?::uuid[]) AND m.type IN ('sale', 'challan') AND b.batch_no IS NOT NULL
-             GROUP BY m.source_line_id, b.batch_no, b.expiry_date
+             GROUP BY m.source_line_id, b.batch_no, b.expiry_date, b.mrp
              ORDER BY m.source_line_id, b.expiry_date NULLS LAST, b.batch_no",
             ['{'.implode(',', array_unique($lineIds)).'}'],
         );
@@ -110,6 +110,7 @@ final class SoldBatches
             $out[(string) $r->source_line_id][] = [
                 'batch_no' => (string) $r->batch_no,
                 'expiry_date' => $r->expiry_date,
+                'mrp' => $r->mrp === null ? null : StockLedger::dec($r->mrp, 2),
                 'qty' => StockLedger::dec($r->qty, 3),
             ];
         }

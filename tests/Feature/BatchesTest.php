@@ -15,6 +15,7 @@ use App\Models\StockTransfer;
 use App\Models\Store;
 use App\Models\Supplier;
 use App\Models\User;
+use App\Support\Stock\BatchCorrection;
 use App\Support\Stock\InsufficientStock;
 use App\Support\Stock\StockLedger;
 use Illuminate\Database\QueryException;
@@ -238,8 +239,8 @@ class BatchesTest extends TestCase
 
         $this->actingAs($this->manager)->get(route('sales.show', $sale))->assertOk()
             ->assertInertia(fn ($page) => $page->where('sale.items.0.batches', [
-                ['batch_no' => 'B2', 'expiry_date' => '2027-01-31', 'qty' => '4.000'],
-                ['batch_no' => 'B3', 'expiry_date' => '2027-12-31', 'qty' => '2.000'],
+                ['batch_no' => 'B2', 'expiry_date' => '2027-01-31', 'mrp' => '28.00', 'qty' => '4.000'],
+                ['batch_no' => 'B3', 'expiry_date' => '2027-12-31', 'mrp' => '30.00', 'qty' => '2.000'],
             ]));
         $this->actingAs($this->manager)->get(route('sales.print', $sale))->assertOk()->assertSee('Batch B2 Exp 01/27 ×4, B3 Exp 12/27 ×2');
 
@@ -253,11 +254,20 @@ class BatchesTest extends TestCase
             ->assertInertia(fn ($page) => $page->where('document.items.0.batches.0.batch_no', 'B3'));
         $this->actingAs($this->manager)->get(route('documents.print', $challan))->assertOk()->assertSee('Batch B3 Exp 12/27');
 
-        $this->actingAs($this->manager)->post(route('invoices.store'), [
+        // The bill made from it: its form gets the challan's batches, and its rate can't pass their MRP,
+        // whatever batches the shelf holds now.
+        $this->actingAs($this->manager)->get(route('invoices.create', ['from' => $challan->id]))->assertOk()
+            ->assertInertia(fn ($page) => $page->where('filled.items.0.batches', [['batch_no' => 'B3', 'expiry_date' => '2027-12-31', 'mrp' => '30.00', 'qty' => '2.000']]));
+        $b3 = $this->asSystem(fn () => StockBatch::query()->where('batch_no', 'B3')->firstOrFail());
+        $this->inShop($this->shop, fn () => app(BatchCorrection::class)->correct($b3, '2027-12-31', '25', $this->manager->id));
+        $invoice = fn (array $line) => $this->actingAs($this->manager)->post(route('invoices.store'), [
             'id' => (string) Str::uuid7(), 'customer_id' => $customer->id, 'from' => $challan->id,
-            'items' => [['product_id' => $this->dolo->id, 'qty' => 2]], 'payments' => [],
-        ])->assertSessionHasNoErrors();
+            'items' => [['product_id' => $this->dolo->id, 'qty' => 2, ...$line]], 'payments' => [],
+        ]);
+        $invoice(['rate' => '26'])->assertSessionHasErrors(['items.0.rate' => 'DOLO 650 is priced above the MRP of batch B3 (25.00).']);
+        $invoice([])->assertSessionHasNoErrors();
         $fromChallan = $this->lastSale();
+        $this->assertSame(['25.00', '25.00'], [$fromChallan->items[0]->rate, $fromChallan->items[0]->mrp], 'No rate given: the challan batch\'s MRP.');
         $this->assertSame($challan->id, $fromChallan->source_document_id);
         $this->actingAs($this->manager)->get(route('sales.print', $fromChallan))->assertOk()->assertSee('Batch B3 Exp 12/27');
     }

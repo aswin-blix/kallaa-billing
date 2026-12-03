@@ -4,6 +4,7 @@ import { onBeforeUnmount, ref, watch } from 'vue';
 import { Input } from '@/components/ui/input';
 import { useTrans } from '@/composables/useTrans';
 import { formatMoney, formatQuantity } from '@/lib/format';
+import type { Batch } from '@/lib/batches';
 import { lookup } from '@/routes/billing';
 
 /** An item as the billing lookup gives it (BillingController::present): this store's price and stock. */
@@ -20,6 +21,9 @@ export type SellItem = {
     price_includes_tax: boolean;
     track_stock: boolean;
     stock: string;
+    /** Phase 12E: the batches that can be sold today, first expiry first. */
+    track_batches?: boolean;
+    batches?: Batch[];
 };
 
 const props = withDefaults(defineProps<{ autofocus?: boolean }>(), {

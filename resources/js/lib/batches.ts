@@ -66,6 +66,11 @@ type RatedLine = {
     rate: string;
     /** The rate this line was last given by itself (not typed), to tell it from a typed one. */
     auto?: string;
+    /**
+     * The batches this line's goods already left from (a bill made from a delivery challan). When
+     * set they decide the MRP instead of the item's batches on the shelf.
+     */
+    batches?: Batch[] | null;
 };
 
 /**
@@ -81,12 +86,20 @@ export function capBatchRates<L extends RatedLine>(
 ): void {
     const taken = new Map<string, string>();
     for (const line of lines) {
-        if (!line.item.track_batches || !line.item.batches) continue;
-        const skip = taken.get(line.item.id) ?? '0';
-        taken.set(line.item.id, toText(add(dec(skip, 3), dec(line.qty, 3)), 3));
+        let cap: string | null;
+        if (line.batches) {
+            cap = coverMrp(line.batches, 0, line.qty);
+        } else {
+            if (!line.item.track_batches || !line.item.batches) continue;
+            const skip = taken.get(line.item.id) ?? '0';
+            taken.set(
+                line.item.id,
+                toText(add(dec(skip, 3), dec(line.qty, 3)), 3),
+            );
+            cap = coverMrp(line.item.batches, skip, line.qty);
+        }
 
         const start = dec(base(line), 2);
-        const cap = coverMrp(line.item.batches, skip, line.qty);
         const auto = cap !== null && dec(cap, 2) < start ? cap : toText(start);
         const rate = dec(line.rate, 2);
         const byItself =
@@ -114,6 +127,7 @@ export function expiryText(date: string | null | undefined): string {
 export type SoldBatch = {
     batch_no: string;
     expiry_date: string | null;
+    mrp?: string | null;
     qty: string;
 };
 
