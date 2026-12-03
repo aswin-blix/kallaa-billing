@@ -139,9 +139,20 @@ const form = useForm<PurchaseForm>({
 
 const showMore = ref(
     form.items.some(
-        (i) => i.batch_no || i.expiry_date || i.mrp || i.selling_price,
+        (i) =>
+            i.batch_no ||
+            i.expiry_date ||
+            i.mrp ||
+            i.selling_price ||
+            i.product?.track_batches,
     ),
 );
+/** Phase 12E: batch and expiry must be entered for these, so their columns open by themselves. */
+const needsBatch = (line: Line): boolean => !!line.product?.track_batches;
+const hasBatchLines = computed(() => form.items.some(needsBatch));
+watch(hasBatchLines, (on) => {
+    if (on) showMore.value = true;
+});
 
 const supplier = computed(() =>
     props.suppliers.find((s) => s.id === form.supplier_id),
@@ -375,6 +386,7 @@ const money = (v: number | string) => formatMoney(v, locale.value);
                         v-model="showMore"
                         type="checkbox"
                         class="accent-primary"
+                        :disabled="hasBatchLines"
                     />
                     {{ t('Show batch, expiry and new prices') }}
                 </label>
@@ -507,13 +519,30 @@ const money = (v: number | string) => formatMoney(v, locale.value);
                                     <Input
                                         v-model="line.batch_no"
                                         maxlength="30"
+                                        class="uppercase"
+                                        :required="needsBatch(line)"
+                                        :placeholder="
+                                            needsBatch(line)
+                                                ? t('Required')
+                                                : ''
+                                        "
+                                        :aria-invalid="
+                                            needsBatch(line) &&
+                                            !!err(i, 'batch_no')
+                                        "
                                         :aria-label="t('Batch')"
                                     />
+                                    <InputError :message="err(i, 'batch_no')" />
                                 </td>
                                 <td class="py-2 pr-2">
                                     <Input
                                         v-model="line.expiry_date"
                                         type="date"
+                                        :required="needsBatch(line)"
+                                        :aria-invalid="
+                                            needsBatch(line) &&
+                                            !!err(i, 'expiry_date')
+                                        "
                                         :aria-label="t('Expiry')"
                                     />
                                     <InputError

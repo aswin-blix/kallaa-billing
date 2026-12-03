@@ -19,6 +19,8 @@ export type PickedProduct = {
     selling_price: string;
     mrp: string | null;
     track_stock: boolean;
+    /** Phase 12E: batch number and expiry are kept for this product. */
+    track_batches?: boolean;
     stock?: string;
 };
 

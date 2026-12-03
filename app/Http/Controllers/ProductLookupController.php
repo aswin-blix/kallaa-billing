@@ -57,6 +57,7 @@ class ProductLookupController extends Controller
             'selling_price' => $product->selling_price,
             'mrp' => $product->mrp,
             'track_stock' => $product->track_stock,
+            'track_batches' => $product->track_batches,
             'group_id' => $product->group_id,
         ];
     }

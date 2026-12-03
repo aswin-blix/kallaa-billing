@@ -111,8 +111,9 @@ class BatchesTest extends TestCase
 
     public function test_purchases_keep_stock_per_batch_and_need_batch_and_expiry(): void
     {
-        $this->purchase('', null, 5)->assertSessionHasErrors('items');
-        $this->purchase('B1', null, 5)->assertSessionHasErrors('items');
+        // The message also lands on the line's own field, where the purchase form shows it.
+        $this->purchase('', null, 5)->assertSessionHasErrors(['items', 'items.0.batch_no']);
+        $this->purchase('B1', null, 5)->assertSessionHasErrors(['items', 'items.0.expiry_date']);
         $this->assertSame('0.000', $this->stockQty($this->dolo));
 
         $this->threeBatches();
@@ -127,6 +128,10 @@ class BatchesTest extends TestCase
 
         $b2 = $this->asSystem(fn () => StockBatch::query()->where('batch_no', 'B2')->firstOrFail());
         $this->assertSame(['2027-01-31', '28.00'], [$b2->expiry_date?->toDateString(), $b2->mrp]);
+
+        // The purchase form's item search says which products need a batch.
+        $this->actingAs($this->manager)->getJson(route('products.lookup', ['q' => $this->dolo->name]))
+            ->assertOk()->assertJsonPath('data.0.track_batches', true);
     }
 
     public function test_a_bill_takes_the_nearest_expiry_first_and_never_expired_stock(): void

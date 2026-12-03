@@ -132,7 +132,11 @@ class PurchaseService
                 $product = $item->product;
 
                 if ($product->track_batches && ($item->batch_no === null || $item->expiry_date === null)) {
-                    throw ValidationException::withMessages(['items' => __('Enter the batch number and expiry date of :product.', ['product' => $product->name])]);
+                    $message = __('Enter the batch number and expiry date of :product.', ['product' => $product->name]);
+                    // The form shows it on the line's own field too.
+                    $field = 'items.'.($item->line_no - 1).'.'.($item->batch_no === null ? 'batch_no' : 'expiry_date');
+
+                    throw ValidationException::withMessages(['items' => $message, $field => $message]);
                 }
 
                 if ($product->track_stock) {
