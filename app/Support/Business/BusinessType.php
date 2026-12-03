@@ -15,6 +15,7 @@ use App\Support\Catalogue\AccountDefaults;
  *  - stock:      stock pages (balance, movements, counts, reorder, wastage, transfers)
  *  - scale:      weighing-scale labels (bill settings, scale code on products)
  *  - processing: processing / yield (cleaning, cutting, repacking)
+ *  - documents:  office invoices, quotations, sales orders and delivery challans (Phase 12C)
  *
  * An account that hasn't answered works as a grocery shop: that is what Kallaa was built for.
  */
@@ -37,14 +38,14 @@ final class BusinessType
             'label' => 'Other shop',
             'hint' => 'Garments, electronics, hardware, stationery, footwear and other shops.',
             'item_type' => 'goods',
-            'features' => ['stock'],
+            'features' => ['stock', 'documents'],
             'units' => ['PCS', 'NOS', 'BOX', 'PKT', 'MTR'],
         ],
         'wholesale' => [
             'label' => 'Wholesale / distributor',
             'hint' => 'Selling in bulk to shops and businesses.',
             'item_type' => 'goods',
-            'features' => ['stock', 'processing'],
+            'features' => ['stock', 'processing', 'documents'],
             'units' => ['PCS', 'BOX', 'BAG', 'KG', 'PKT', 'DZ'],
         ],
         'medical' => [
@@ -58,14 +59,14 @@ final class BusinessType
             'label' => 'Services',
             'hint' => 'Salon, repairs, clinic, tuition, consultant: you sell work, not goods.',
             'item_type' => 'service',
-            'features' => [],
+            'features' => ['documents'],
             'units' => ['NOS', 'HRS', 'VISIT', 'JOB', 'SESSION'],
         ],
         'mixed' => [
             'label' => 'Goods and services',
             'hint' => 'Both, like a repair shop that also sells parts.',
             'item_type' => 'goods',
-            'features' => ['stock'],
+            'features' => ['stock', 'documents'],
             'units' => ['PCS', 'NOS', 'HRS', 'JOB'],
         ],
     ];

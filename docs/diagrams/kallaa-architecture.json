@@ -423,20 +423,20 @@
         {
             "id": "billing",
             "type": "backend",
-            "label": "Billing + sync",
-            "sublabel": "SaleService, sync, e-invoice",
+            "label": "Billing + documents",
+            "sublabel": "bills, quotes, sync, e-invoice",
             "sources": [
                 {
-                    "path": "app/Http/Controllers/BillingController.php",
-                    "line": 163,
-                    "end_line": 190,
-                    "label": "POST /billing, then e-invoice"
+                    "path": "app/Support/Sales/SaleService.php",
+                    "line": 55,
+                    "end_line": 170,
+                    "label": "counter, desk and offline bills"
                 },
                 {
-                    "path": "app/Http/Controllers/OfflineBillingController.php",
-                    "line": 178,
-                    "end_line": 224,
-                    "label": "sync: save or hold"
+                    "path": "app/Support/Sales/SaleDocumentService.php",
+                    "line": 42,
+                    "end_line": 76,
+                    "label": "quotation, order, challan"
                 },
                 {
                     "path": "app/Support/Einvoice/EinvoiceService.php",
@@ -653,7 +653,7 @@
             "id": "gate-to-billing",
             "from": "gate",
             "to": "billing",
-            "label": "billing.use",
+            "label": "billing, documents",
             "variant": "emphasis"
         },
         {
@@ -705,7 +705,7 @@
             "id": "billing-to-pg",
             "from": "billing",
             "to": "pg",
-            "label": "sales, payments",
+            "label": "sales, documents",
             "variant": "emphasis"
         },
         {
@@ -769,7 +769,8 @@
                 "Cashier logs in with a passcode on a browser a manager approved as a counter.",
                 "Pay posts the bill with an id made in the browser, so a repeat submit returns the same bill.",
                 "SaleService, in one transaction: takes the next number of the counter's series, moves stock out through StockLedger, saves payments and the customer's due.",
-                "Offline or unreachable: the bill is numbered and printed in the browser, kept in IndexedDB and sent to billing/sync in batches of 25. The server saves it or holds it for a manager."
+                "Offline or unreachable: the bill is numbered and printed in the browser, kept in IndexedDB and sent to billing/sync in batches of 25. The server saves it or holds it for a manager.",
+                "At a desk (owner or manager): quotation → order → delivery challan → office invoice, each made from the one before. The challan takes stock out; the invoice from it doesn't again. Office invoices use the store's 0 series (SK10/2627/0001)."
             ]
         },
         {
@@ -779,7 +780,7 @@
                 "Stock (product_stocks, stock_movements): only StockLedger::move(), inside a transaction.",
                 "Document numbers: only DocumentNumber (one atomic upsert per store, series and year).",
                 "Schema, policies and grants: only kallaa_owner, through migrations.",
-                "kallaa_app cannot DELETE sales, receipts, stock movements, expenses or price history.",
+                "kallaa_app cannot DELETE sales, receipts, stock movements, expenses, price history or sale documents (only the lines of an open quotation or order).",
                 "Transfers: only the sending store may insert. Audit log: only the admin area, append-only.",
                 "GST filing only reads bills and purchases. It writes two things: the uploaded GSTR-2B lines (owner only) and a purchase's \"do not claim credit\" mark."
             ]

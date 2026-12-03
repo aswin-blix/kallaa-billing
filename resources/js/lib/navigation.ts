@@ -13,6 +13,8 @@ import {
     ChartColumn,
     ClipboardList,
     Factory,
+    FilePlus2,
+    FileText,
     HandCoins,
     Landmark,
     History,
@@ -56,7 +58,9 @@ import { index as productsIndex } from '@/routes/products';
 import { index as purchasesIndex } from '@/routes/purchases';
 import { index as receiptsIndex } from '@/routes/receipts';
 import { index as reorderIndex } from '@/routes/reorder';
+import { index as documentsIndex } from '@/routes/documents';
 import { index as einvoicesIndex } from '@/routes/einvoices';
+import { create as invoicesCreate } from '@/routes/invoices';
 import { index as gstIndex } from '@/routes/gst';
 import { index as reportsIndex } from '@/routes/reports';
 import { index as salesIndex } from '@/routes/sales';
@@ -120,6 +124,24 @@ export const appNavigation: AppNavGroup[] = [
                 href: salesIndex(),
                 permission: 'billing.use',
                 keywords: 'sales list invoices reprint cancel',
+            },
+            {
+                title: 'New invoice',
+                icon: FilePlus2,
+                href: invoicesCreate(),
+                permission: 'documents.manage',
+                feature: 'documents',
+                keywords:
+                    'office invoice credit due date wholesale tax invoice desk',
+            },
+            {
+                title: 'Quotes, orders & challans',
+                icon: FileText,
+                href: documentsIndex(),
+                permission: 'documents.manage',
+                feature: 'documents',
+                keywords:
+                    'quotation quote estimate proforma sales order delivery challan dc',
             },
             {
                 title: 'Customers',

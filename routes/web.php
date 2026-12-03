@@ -26,6 +26,7 @@ use App\Http\Controllers\ReceiptController;
 use App\Http\Controllers\ReorderController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SaleController;
+use App\Http\Controllers\SaleDocumentController;
 use App\Http\Controllers\StaffController;
 use App\Http\Controllers\StockAdjustmentController;
 use App\Http\Controllers\StockController;
@@ -162,6 +163,20 @@ Route::middleware(['auth', 'shop'])->group(function () {
             Route::get('receipts', [ReceiptController::class, 'index'])->name('receipts.index');
             Route::post('receipts', [ReceiptController::class, 'store'])->name('receipts.store');
             Route::post('receipts/{receipt}/cancel', [ReceiptController::class, 'cancel'])->whereUuid('receipt')->middleware('can:billing.cancel')->name('receipts.cancel');
+        });
+
+        // Office invoices, quotations, sales orders and delivery challans (Phase 12C).
+        Route::middleware(['can:documents.manage', 'can:billing.use'])->group(function () {
+            Route::get('invoices/create', [SaleDocumentController::class, 'createInvoice'])->name('invoices.create');
+            Route::post('invoices', [SaleDocumentController::class, 'storeInvoice'])->name('invoices.store');
+            Route::get('documents', [SaleDocumentController::class, 'index'])->name('documents.index');
+            Route::get('documents/create', [SaleDocumentController::class, 'create'])->name('documents.create');
+            Route::post('documents', [SaleDocumentController::class, 'store'])->name('documents.store');
+            Route::get('documents/{document}', [SaleDocumentController::class, 'show'])->whereUuid('document')->name('documents.show');
+            Route::get('documents/{document}/edit', [SaleDocumentController::class, 'edit'])->whereUuid('document')->name('documents.edit');
+            Route::put('documents/{document}', [SaleDocumentController::class, 'update'])->whereUuid('document')->name('documents.update');
+            Route::post('documents/{document}/cancel', [SaleDocumentController::class, 'cancel'])->whereUuid('document')->name('documents.cancel');
+            Route::get('documents/{document}/print', [SaleDocumentController::class, 'print'])->whereUuid('document')->name('documents.print');
         });
 
         Route::middleware('can:cash.manage')->group(function () {

@@ -73,12 +73,15 @@
             @endif
         @endif
         <tr><td style="white-space:nowrap">Bill <span class="b">{{ $sale->number }}</span></td><td class="r" style="white-space:nowrap">{{ $sale->sold_at->timezone(\App\Support\BusinessTime::ZONE)->format('d-m-y') }}</td></tr>
-        <tr><td class="muted">{{ $counterName ?? 'Counter '.$sale->counter_code }}@if ($sale->createdBy && ! $public) · {{ $sale->createdBy->name }}@endif</td><td class="r muted" style="white-space:nowrap">{{ $sale->sold_at->timezone(\App\Support\BusinessTime::ZONE)->format('h:i A') }}</td></tr>
+        <tr><td class="muted">{{ $sale->isOffice() ? 'Office' : ($counterName ?? 'Counter '.$sale->counter_code) }}@if ($sale->createdBy && ! $public) · {{ $sale->createdBy->name }}@endif</td><td class="r muted" style="white-space:nowrap">{{ $sale->sold_at->timezone(\App\Support\BusinessTime::ZONE)->format('h:i A') }}</td></tr>
         @if ($sale->customer_name || $sale->customer_phone)
             <tr><td colspan="2">To: {{ $sale->customer_name }} {{ $public && $sale->customer_phone ? '******'.substr($sale->customer_phone, -4) : $sale->customer_phone }}</td></tr>
         @endif
         @if ($sale->customer_gstin)
             <tr><td colspan="2">GSTIN: {{ $sale->customer_gstin }}</td></tr>
+        @endif
+        @if ($sale->sourceDocument)
+            <tr><td colspan="2" class="muted">Ref. {{ $sale->sourceDocument->number }}</td></tr>
         @endif
     </table>
 
@@ -169,6 +172,9 @@
         @endif
         @if ((float) $sale->balance_due > 0)
             <tr class="b"><td>BALANCE DUE</td><td class="r">₹{{ $money($sale->balance_due) }}</td></tr>
+            @if ($sale->due_date)
+                <tr><td>Please pay by</td><td class="r">{{ $sale->due_date->format('d-m-Y') }}</td></tr>
+            @endif
         @endif
     </table>
 

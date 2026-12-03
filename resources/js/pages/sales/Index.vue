@@ -6,7 +6,7 @@ import Pagination from '@/components/Pagination.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useTrans } from '@/composables/useTrans';
-import { formatDateTime, formatMoney } from '@/lib/format';
+import { formatDate, formatDateTime, formatMoney } from '@/lib/format';
 import { create as newBill } from '@/routes/billing';
 import { index, show } from '@/routes/sales';
 
@@ -21,6 +21,8 @@ type Row = {
     grand_total: string;
     balance_due: string;
     counter: string;
+    office: boolean;
+    due_date: string | null;
 };
 
 const props = defineProps<{
@@ -240,6 +242,11 @@ function onlyToday(): void {
                                 class="ml-2 rounded-full bg-destructive/10 px-2 py-0.5 font-sans text-xs font-semibold text-destructive"
                                 >{{ t('Cancelled') }}</span
                             >
+                            <span
+                                v-else-if="s.office"
+                                class="ml-2 rounded-full bg-muted px-2 py-0.5 font-sans text-xs font-semibold text-muted-foreground"
+                                >{{ t('Office') }}</span
+                            >
                         </td>
                         <td class="px-4 py-2.5">
                             {{ s.customer ?? t('Walk-in') }}
@@ -270,6 +277,20 @@ function onlyToday(): void {
                                     ? formatMoney(s.balance_due, locale)
                                     : '—'
                             }}
+                            <span
+                                v-if="Number(s.balance_due) > 0 && s.due_date"
+                                class="block text-xs font-normal"
+                                :class="
+                                    s.due_date < today
+                                        ? 'text-destructive'
+                                        : 'text-muted-foreground'
+                                "
+                                >{{
+                                    t('by :date', {
+                                        date: formatDate(s.due_date, locale),
+                                    })
+                                }}</span
+                            >
                         </td>
                     </tr>
                     <tr v-if="sales.data.length === 0">

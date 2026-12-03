@@ -81,6 +81,8 @@ class SaleController extends Controller
                 'grand_total' => $s->grand_total,
                 'balance_due' => $s->balance_due,
                 'counter' => $s->counter_code,
+                'office' => $s->isOffice(),
+                'due_date' => $s->due_date?->toDateString(),
             ]),
             'filters' => $filters,
             'summary' => [
@@ -93,7 +95,7 @@ class SaleController extends Controller
 
     public function show(Request $request, Sale $sale): Response
     {
-        $sale->load(['items.product.unit', 'payments.paymentMethod', 'createdBy:id,name', 'customer:id,code,name,phone,due_amount']);
+        $sale->load(['items.product.unit', 'payments.paymentMethod', 'createdBy:id,name', 'customer:id,code,name,phone,due_amount', 'sourceDocument:id,kind,number']);
         /** @var User $user */
         $user = $request->user();
 
@@ -106,6 +108,9 @@ class SaleController extends Controller
                     'tendered_amount', 'change_returned', 'refunded_amount', 'balance_due', 'notes', 'cancel_reason',
                 ]),
                 'sold_at' => $sale->sold_at->toIso8601String(),
+                'office' => $sale->isOffice(),
+                'due_date' => $sale->due_date?->toDateString(),
+                'source_document' => $sale->sourceDocument?->only(['id', 'kind', 'number']),
                 'cancelled_at' => $sale->cancelled_at?->toIso8601String(),
                 'created_by' => $sale->createdBy?->name,
                 'customer' => $sale->customer?->only(['id', 'code', 'name', 'phone', 'due_amount']),
@@ -199,7 +204,7 @@ class SaleController extends Controller
 
     private function receiptView(Request $request, Sale $sale, bool $autoPrint, bool $public = false, bool $creditNote = false): View
     {
-        $sale->load(['items.product.unit', 'payments.paymentMethod', 'store', 'createdBy:id,name']);
+        $sale->load(['items.product.unit', 'payments.paymentMethod', 'store', 'createdBy:id,name', 'sourceDocument:id,number']);
         $store = $sale->store;
         abort_if($store === null, 404);
 

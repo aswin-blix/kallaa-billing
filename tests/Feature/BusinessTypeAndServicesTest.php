@@ -117,7 +117,7 @@ class BusinessTypeAndServicesTest extends TestCase
         $this->actingAs($this->owner)->get(route('dashboard'))->assertInertia(fn (AssertableInertia $page) => $page
             ->where('businessTypeOptions', null)
             ->where('tenant.business.type', 'services')
-            ->where('tenant.business.features', [])
+            ->where('tenant.business.features', ['documents'])
             ->where('tenant.business.itemType', 'service'));
     }
 
@@ -279,7 +279,7 @@ class BusinessTypeAndServicesTest extends TestCase
     {
         $this->actingAs($this->owner)->put(route('business-type.update'), ['business_type' => 'services']);
         $this->actingAs($this->owner)->get(route('bill-settings.edit'))->assertOk()
-            ->assertInertia(fn (AssertableInertia $page) => $page->where('tenant.business.features', []));
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('tenant.business.features', ['documents']));
         // Hiding is only for the eyes: the pages still open (stock bought earlier can still be checked).
         $this->actingAs($this->owner)->get(route('stock.index'))->assertOk();
         $this->actingAs($this->owner)->get(route('business-type.edit'))->assertOk()

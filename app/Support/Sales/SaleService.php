@@ -9,6 +9,8 @@ use App\Models\PaymentMethod;
 use App\Models\PriceList;
 use App\Models\Product;
 use App\Models\Sale;
+use App\Models\SaleDocument;
+use App\Models\SaleDocumentItem;
 use App\Models\StockMovement;
 use App\Models\Store;
 use App\Models\User;
@@ -28,7 +30,7 @@ use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 
 /**
- * Saves bills made at a counter and cancels them.
+ * Saves bills made at a counter or in the back office (office invoices) and cancels them.
  *
  * Saving a bill: number from the counter's series, stock out at average cost,
  * payments (cash change worked out here), and any unpaid balance added to the
@@ -65,6 +67,34 @@ class SaleService
             return DB::transaction(fn (): Sale => $this->store($id, $data, $user, $counter), 3);
         } catch (UniqueConstraintViolationException $e) {
             // Two submits of the same bill raced; the first one won.
+            return $this->existing($id) ?? throw $e;
+        }
+    }
+
+    /**
+     * An invoice made in the back office (Phase 12C): no counter, numbered in the store's "0" series,
+     * any part may be left unpaid (to a customer from the list) with a due date. Made from a quotation,
+     * order or delivery challan, that document is marked done; from a challan the goods have already
+     * left, so the invoice must carry the challan's items and quantities and takes no stock again.
+     *
+     * @param  array<string, mixed>  $data  validated: id, customer_id, customer_name, customer_phone, bill_discount, notes, due_date, items[], payments[], from
+     */
+    public function createInOffice(array $data, User $user): Sale
+    {
+        $id = (string) $data['id'];
+
+        if ($existing = $this->existing($id)) {
+            return $existing;
+        }
+
+        $office = [
+            'due_date' => is_string($data['due_date'] ?? null) && $data['due_date'] !== '' ? $data['due_date'] : null,
+            'from' => is_string($data['from'] ?? null) && $data['from'] !== '' ? $data['from'] : null,
+        ];
+
+        try {
+            return DB::transaction(fn (): Sale => $this->store($id, $data, $user, null, office: $office), 3);
+        } catch (UniqueConstraintViolationException $e) {
             return $this->existing($id) ?? throw $e;
         }
     }
@@ -129,14 +159,19 @@ class SaleService
     /**
      * @param  array<string, mixed>  $data
      * @param  array{number: string, sold_at: string, trusted: bool, created_by: int|null, synced_by: int|null, issues: list<array{code: string, message: string}>, catalogue_at: string|null}|null  $offline
+     * @param  array{due_date: string|null, from: string|null}|null  $office  an office invoice (then $counter is null)
      */
-    private function store(string $id, array $data, User $user, Device $counter, ?array $offline = null): Sale
+    private function store(string $id, array $data, User $user, ?Device $counter, ?array $offline = null, ?array $office = null): Sale
     {
         $issues = $offline['issues'] ?? [];
         $trusted = $offline['trusted'] ?? false;
         $store = Store::query()->findOrFail($this->context->requireCurrentStoreId());
-        // A manager accepting a held offline bill may do so after its counter was removed.
-        if ($counter->store_id !== $store->id || (! $trusted && $counter->status !== 'approved') || ! $counter->counter_code) {
+        if ($counter === null) {
+            if ($office === null) {
+                throw new InvalidArgumentException('A bill needs a counter unless it is an office invoice.');
+            }
+        } elseif ($counter->store_id !== $store->id || (! $trusted && $counter->status !== 'approved') || ! $counter->counter_code) {
+            // A manager accepting a held offline bill may do so after its counter was removed.
             throw ValidationException::withMessages(['sale' => __('This browser is not an approved counter of this store.')]);
         }
 
@@ -154,6 +189,9 @@ class SaleService
                 $issues[] = self::issue('item_inactive', ':product is no longer sold here.', ['product' => $product->name]);
             }
             $products = $products->union($missing); // union keeps the id keys (merge re-indexes)
+        } elseif (($office['from'] ?? null) !== null && $products->count() < count(array_unique($ids))) {
+            // Billing goods a challan already delivered: an item switched off since is still billed.
+            $products = $products->union(self::priced($store->id)->whereIn('products.id', array_diff($ids, $products->keys()->all()))->get()->keyBy('id'));
         }
 
         // The customer first (locked: credit is checked below), so their price list sets the expected rates.
@@ -165,6 +203,12 @@ class SaleService
         }
         $priceList = PriceLists::of($customer);
         $fixedPrices = $priceList ? PriceLists::fixedPrices($priceList, array_values(array_unique($ids))) : [];
+
+        // The document it is made from, locked (customer → document → stock) so it can't be used twice.
+        $source = $office !== null && $office['from'] !== null ? $this->lockSource($office['from'], $customer, $input) : null;
+        $fromChallan = $source !== null && $source->isChallan();
+        /** @var list<SaleDocumentItem> $challanLines */
+        $challanLines = $fromChallan ? $source->items()->get()->all() : [];
 
         $lines = [];
         foreach ($input as $i => $line) {
@@ -222,6 +266,9 @@ class SaleService
         $grand = $totals['grand_total'];
 
         [$payments, $tendered, $change] = $this->payments((array) ($data['payments'] ?? []), $grand, online: $offline === null);
+        if ($office !== null && bccomp($change, '0', 2) > 0) {
+            throw ValidationException::withMessages(['payments' => __('The amount received can\'t be more than the invoice (:total).', ['total' => $grand])]);
+        }
         $paid = bccomp($tendered, $grand, 2) > 0 ? $grand : $tendered;
         $balance = bcsub($grand, $paid, 2);
 
@@ -243,7 +290,9 @@ class SaleService
 
         $now = now();
         $printed = null;
-        if ($offline === null) {
+        if ($counter === null) {
+            $number = $this->numbers->next(self::DOC_TYPE, Sale::OFFICE_SERIES, $now);
+        } elseif ($offline === null) {
             $number = $this->numbers->next(self::DOC_TYPE, $counter->counter_code, $now);
         } else {
             // The counter's clock: when the bill was really made (never in the future).
@@ -272,9 +321,11 @@ class SaleService
             'status' => Sale::COMPLETED,
             'sale_date' => $now->toDateString(),
             'sold_at' => $now,
-            'counter_code' => $counter->counter_code,
-            'device_id' => $counter->id,
-            'mode' => in_array($data['mode'] ?? null, Sale::MODES, true) ? $data['mode'] : 'quick',
+            'counter_code' => $counter->counter_code ?? Sale::OFFICE_SERIES,
+            'device_id' => $counter?->id,
+            'mode' => $counter === null ? Sale::OFFICE : (in_array($data['mode'] ?? null, Sale::MODES, true) ? $data['mode'] : 'quick'),
+            'due_date' => $office !== null && bccomp($balance, '0', 2) > 0 ? $office['due_date'] : null,
+            'source_document_id' => $source?->id,
             'customer_id' => $customer?->id,
             'customer_name' => $customer->name ?? (($data['customer_name'] ?? null) ?: null),
             'customer_phone' => (($data['customer_phone'] ?? null) ?: null) ?? $customer?->phone,
@@ -295,8 +346,11 @@ class SaleService
         ]);
         $sale->save();
 
-        // All stock rows of the bill at once, in a fixed order (see StockLedger::lock()).
-        $this->ledger->lock(array_map(fn (array $l) => $l['product']->id, array_filter($lines, fn (array $l) => $l['product']->track_stock)));
+        // All stock rows of the bill at once, in a fixed order (see StockLedger::lock()). From a delivery
+        // challan the goods have already left: no stock moves.
+        if (! $fromChallan) {
+            $this->ledger->lock(array_map(fn (array $l) => $l['product']->id, array_filter($lines, fn (array $l) => $l['product']->track_stock)));
+        }
 
         $cost = '0';
         foreach ($result['lines'] as $i => $calculated) {
@@ -304,7 +358,9 @@ class SaleService
             $product = $lines[$i]['product'];
             $unitCost = '0';
 
-            if ($product->track_stock) {
+            if ($fromChallan) {
+                $unitCost = StockLedger::dec((string) $challanLines[$i]->unit_cost, 4);
+            } elseif ($product->track_stock) {
                 $movement = $this->ledger->move($product, [
                     'type' => 'sale',
                     'qty' => bcmul($calculated['qty'], '-1', 3),
@@ -353,6 +409,8 @@ class SaleService
             'sync_issues' => $issues === [] ? null : $issues,
         ])->save();
 
+        $source?->forceFill(['status' => SaleDocument::DONE, 'sale_id' => $sale->id])->save();
+
         // A bill to a GST customer of a store with e-invoicing gets its "to register" row now; it is sent
         // once the bill is saved (EinvoiceService::sendFor).
         $this->einvoices->queue($store, $sale, Einvoice::INVOICE, $sale->number, $sale->sale_date->toDateString());
@@ -362,6 +420,43 @@ class SaleService
         }
 
         return $sale->refresh();
+    }
+
+    /**
+     * The open document an office invoice is made from, locked. From a delivery challan the invoice must
+     * be for the same customer and carry the challan's items and quantities in the same order, because
+     * those goods have already left; only rates and discounts may change.
+     *
+     * @param  list<array<string, mixed>>  $input
+     */
+    private function lockSource(string $id, ?Customer $customer, array $input): SaleDocument
+    {
+        /** @var SaleDocument|null $source */
+        $source = SaleDocument::query()->where('store_id', $this->context->requireCurrentStoreId())->whereKey($id)->lockForUpdate()->first();
+        if ($source === null) {
+            throw ValidationException::withMessages(['from' => __('That document was not found in this store.')]);
+        }
+        if (! $source->isOpen()) {
+            throw ValidationException::withMessages(['from' => __(':number is already done or cancelled.', ['number' => $source->number])]);
+        }
+        if (! $source->isChallan()) {
+            return $source;
+        }
+
+        if ($source->customer_id !== null && $source->customer_id !== $customer?->id) {
+            throw ValidationException::withMessages(['customer_id' => __('This invoice must be for the customer the goods went to (:name).', ['name' => $source->customer_name])]);
+        }
+        $lines = $source->items()->get(['product_id', 'qty'])->all();
+        $same = count($lines) === count($input);
+        foreach ($lines as $i => $line) {
+            $same = $same && (string) $input[$i]['product_id'] === $line->product_id
+                && bccomp(StockLedger::dec((string) $input[$i]['qty'], 3), StockLedger::dec((string) $line->qty, 3), 3) === 0;
+        }
+        if (! $same) {
+            throw ValidationException::withMessages(['items' => __('An invoice from a delivery challan must have the challan\'s items and quantities. Only rates and discounts can change.')]);
+        }
+
+        return $source;
     }
 
     /**
@@ -468,6 +563,12 @@ class SaleService
             $balance = $locked->balance_due;
             if ($customer !== null && bccomp($balance, '0', 2) > 0) {
                 $this->dues->adjust($customer, bcsub('0', $balance, 2), "bill {$locked->number} cancelled");
+            }
+
+            // The quotation, order or challan it was made from is open again (a challan's goods are still out).
+            if ($locked->source_document_id !== null) {
+                SaleDocument::query()->whereKey($locked->source_document_id)->where('sale_id', $locked->id)->lockForUpdate()->first()
+                    ?->forceFill(['status' => SaleDocument::OPEN, 'sale_id' => null])->save();
             }
 
             $locked->forceFill([

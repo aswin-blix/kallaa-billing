@@ -31,6 +31,8 @@ import { whatsappLink } from '@/lib/sale';
 import { create as newBill } from '@/routes/billing';
 import { send as sendEinvoiceRoute } from '@/routes/einvoices';
 import { index as receiptsIndex } from '@/routes/receipts';
+import { documentLabel } from '@/lib/documents';
+import { show as showDocument } from '@/routes/documents';
 import { cancel, index } from '@/routes/sales';
 
 type Item = {
@@ -59,6 +61,13 @@ const props = defineProps<{
         status: 'completed' | 'cancelled';
         counter_code: string;
         mode: string;
+        office: boolean;
+        due_date: string | null;
+        source_document: {
+            id: string;
+            kind: 'quotation' | 'order' | 'challan';
+            number: string;
+        } | null;
         customer_name: string | null;
         customer_phone: string | null;
         customer_gstin: string | null;
@@ -139,6 +148,7 @@ watch(
     { immediate: true },
 );
 
+const today = new Date().toLocaleDateString('en-CA');
 const confirming = ref(false);
 const reason = ref('');
 const cancelError = ref<string | undefined>();
@@ -206,13 +216,31 @@ const shareText = () =>
                     </h1>
                     <p class="text-sm text-muted-foreground">
                         {{ formatDateTime(sale.sold_at, locale) }} ·
-                        {{ t('Counter') }} {{ sale.counter_code }} ·
+                        <template v-if="sale.office"
+                            >{{ t('Office invoice') }} ·</template
+                        >
+                        <template v-else
+                            >{{ t('Counter') }}
+                            {{ sale.counter_code }} ·</template
+                        >
                         {{ sale.created_by ?? '—' }} ·
                         {{
                             sale.is_tax_invoice
                                 ? t('Tax invoice')
                                 : t('Bill of supply')
                         }}
+                    </p>
+                    <p
+                        v-if="sale.source_document"
+                        class="text-sm text-muted-foreground"
+                    >
+                        {{ t('Made from') }}
+                        <Link
+                            :href="showDocument(sale.source_document.id)"
+                            class="font-mono font-semibold text-primary hover:underline"
+                            >{{ sale.source_document.number }}</Link
+                        >
+                        ({{ t(documentLabel(sale.source_document.kind)) }})
                     </p>
                 </div>
             </div>
@@ -537,6 +565,30 @@ const shareText = () =>
                         >
                     </span>
                 </div>
+                <p
+                    v-if="
+                        sale.status === 'completed' &&
+                        Number(sale.balance_due) > 0 &&
+                        sale.due_date
+                    "
+                    class="text-right text-sm"
+                    :class="
+                        sale.due_date < today
+                            ? 'font-semibold text-destructive'
+                            : 'text-muted-foreground'
+                    "
+                    data-test="due-date"
+                >
+                    {{
+                        sale.due_date < today
+                            ? t('Overdue since :date', {
+                                  date: formatDate(sale.due_date, locale),
+                              })
+                            : t('To be paid by :date', {
+                                  date: formatDate(sale.due_date, locale),
+                              })
+                    }}
+                </p>
             </section>
 
             <dl

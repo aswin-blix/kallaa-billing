@@ -13,7 +13,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\URL;
 
 /**
- * A customer bill made at a counter. Final when saved; cancelling reverses stock and credit.
+ * A customer bill made at a counter, or an invoice made in the back office (mode 'office'). Final when saved; cancelling reverses stock and credit.
  * The id is made by the browser so a repeated submit returns the same bill.
  *
  * @property string $id
@@ -64,6 +64,8 @@ use Illuminate\Support\Facades\URL;
  * @property Carbon|null $reviewed_at
  * @property int|null $reviewed_by
  * @property string|null $price_list_name
+ * @property Carbon|null $due_date when an unpaid office invoice should be paid
+ * @property string|null $source_document_id the quotation, order or challan it was made from
  * @property-read numeric-string $balance_due
  */
 #[Fillable([
@@ -74,6 +76,7 @@ use Illuminate\Support\Facades\URL;
     'refunded_amount', 'cost_amount', 'notes', 'created_by', 'cancelled_by', 'cancelled_at', 'cancel_reason',
     'credit_note_number', 'credit_note_date',
     'origin', 'synced_at', 'synced_by', 'printed_number', 'sync_issues', 'reviewed_at', 'reviewed_by',
+    'due_date', 'source_document_id',
 ])]
 class Sale extends Model
 {
@@ -87,6 +90,12 @@ class Sale extends Model
     public const CANCELLED = 'cancelled';
 
     public const MODES = ['simple', 'quick', 'expert'];
+
+    /** An invoice made in the back office (no counter): mode 'office', counter code '0'. */
+    public const OFFICE = 'office';
+
+    /** The series letter of office invoices. Counters use A–Z and 1–9, never 0. */
+    public const OFFICE_SERIES = '0';
 
     public const ONLINE = 'online';
 
@@ -120,6 +129,7 @@ class Sale extends Model
             'synced_at' => 'datetime',
             'sync_issues' => 'array',
             'reviewed_at' => 'datetime',
+            'due_date' => 'date',
         ];
     }
 
@@ -130,6 +140,11 @@ class Sale extends Model
             ->where('store_id', app(TenantContext::class)->currentStoreId())
             ->where($field ?? $this->getRouteKeyName(), $value)
             ->firstOrFail();
+    }
+
+    public function isOffice(): bool
+    {
+        return $this->mode === self::OFFICE;
     }
 
     public function isCompleted(): bool
@@ -165,6 +180,12 @@ class Sale extends Model
     public function payments(): HasMany
     {
         return $this->hasMany(SalePayment::class)->orderBy('paid_on')->orderBy('created_at');
+    }
+
+    /** @return BelongsTo<SaleDocument, $this> */
+    public function sourceDocument(): BelongsTo
+    {
+        return $this->belongsTo(SaleDocument::class, 'source_document_id');
     }
 
     /** @return BelongsTo<User, $this> */

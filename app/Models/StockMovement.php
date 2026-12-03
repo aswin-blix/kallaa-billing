@@ -45,7 +45,7 @@ class StockMovement extends Model
 
     public const TYPES = [
         'opening', 'purchase', 'purchase_cancel', 'purchase_return', 'sale', 'sale_cancel', 'sale_return', 'adjustment',
-        'wastage', 'transfer_in', 'transfer_out', 'processing_in', 'processing_out',
+        'wastage', 'transfer_in', 'transfer_out', 'processing_in', 'processing_out', 'challan', 'challan_cancel',
     ];
 
     protected static function booted(): void

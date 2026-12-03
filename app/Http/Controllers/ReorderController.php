@@ -43,7 +43,7 @@ class ReorderController extends Controller
 
         $sold = DB::table('stock_movements')
             ->where('store_id', $storeId)
-            ->whereIn('type', ['sale', 'sale_cancel', 'sale_return'])
+            ->whereIn('type', ['sale', 'sale_cancel', 'sale_return', 'challan', 'challan_cancel'])
             ->where('moved_at', '>=', now()->subDays(self::SALES_DAYS))
             ->groupBy('product_id')
             ->selectRaw('product_id, -sum(qty) as sold');
