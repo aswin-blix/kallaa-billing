@@ -222,7 +222,29 @@ function submit(post: boolean, addAnother = false): void {
 
     const options = {
         preserveScroll: true,
-        onSuccess: () => (confirmingPost.value = false),
+        onSuccess: () => {
+            confirmingPost.value = false;
+            // "Enter another" comes back to this same page: start the next bill empty, or the
+            // lines just saved would be bought a second time.
+            if (addAnother) {
+                form.defaults({
+                    supplier_id: '',
+                    supplier_invoice_no: '',
+                    supplier_invoice_date: '',
+                    purchase_date: today,
+                    prices_include_tax: false,
+                    other_charges: '',
+                    notes: '',
+                    items: [],
+                    post_now: false,
+                    add_another: false,
+                    paid_now: '',
+                    payment_reference: '',
+                });
+                form.reset();
+                showMore.value = false;
+            }
+        },
         onError: () => (confirmingPost.value = false),
     };
 
@@ -393,7 +415,14 @@ const money = (v: number | string) => formatMoney(v, locale.value);
             </div>
 
             <ProductPicker :autofocus="!purchase" @pick="addProduct" />
-            <InputError :message="form.errors.items" />
+            <!-- Said once: on the line's own field when the server names one. -->
+            <InputError
+                :message="
+                    Object.keys(form.errors).some((k) => k.startsWith('items.'))
+                        ? undefined
+                        : form.errors.items
+                "
+            />
 
             <div v-if="form.items.length" class="overflow-x-auto">
                 <table
@@ -519,7 +548,7 @@ const money = (v: number | string) => formatMoney(v, locale.value);
                                     <Input
                                         v-model="line.batch_no"
                                         maxlength="30"
-                                        class="uppercase"
+                                        class="uppercase placeholder:normal-case"
                                         :required="needsBatch(line)"
                                         :placeholder="
                                             needsBatch(line)

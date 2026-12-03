@@ -239,7 +239,7 @@ function save(): void {
                                     <Input
                                         v-model="e.batch_no"
                                         maxlength="30"
-                                        class="h-8 uppercase"
+                                        class="h-8 uppercase placeholder:normal-case"
                                         :placeholder="t('Batch')"
                                         :aria-label="t('Batch')"
                                     />

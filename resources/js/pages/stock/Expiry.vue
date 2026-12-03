@@ -165,21 +165,21 @@ function saveEdit(): void {
             >
         </header>
 
-        <div class="grid gap-3 sm:grid-cols-3">
+        <div class="grid grid-cols-3 gap-2 sm:gap-3">
             <button
                 type="button"
-                class="rounded-xl border bg-card p-4 text-left shadow-xs hover:bg-muted/40"
+                class="rounded-xl border bg-card p-3 text-left shadow-xs hover:bg-muted/40 sm:p-4"
                 :class="show === 'expired' ? 'ring-2 ring-destructive' : ''"
                 data-test="expired"
                 @click="toggle('expired')"
             >
                 <p
-                    class="text-xs font-semibold tracking-wide text-muted-foreground uppercase"
+                    class="text-[11px] leading-tight font-semibold tracking-wide text-muted-foreground uppercase sm:text-xs"
                 >
                     {{ t('Expired') }}
                 </p>
                 <p
-                    class="text-2xl font-extrabold text-destructive tabular-nums"
+                    class="text-xl font-extrabold text-destructive tabular-nums sm:text-2xl"
                 >
                     {{ summary.expired.count }}
                 </p>
@@ -189,16 +189,18 @@ function saveEdit(): void {
             </button>
             <button
                 type="button"
-                class="rounded-xl border bg-card p-4 text-left shadow-xs hover:bg-muted/40"
+                class="rounded-xl border bg-card p-3 text-left shadow-xs hover:bg-muted/40 sm:p-4"
                 :class="show === '30' ? 'ring-2 ring-saffron' : ''"
                 @click="toggle('30')"
             >
                 <p
-                    class="text-xs font-semibold tracking-wide text-muted-foreground uppercase"
+                    class="text-[11px] leading-tight font-semibold tracking-wide text-muted-foreground uppercase sm:text-xs"
                 >
                     {{ t('Expiring in 30 days') }}
                 </p>
-                <p class="text-2xl font-extrabold text-saffron tabular-nums">
+                <p
+                    class="text-xl font-extrabold text-saffron tabular-nums sm:text-2xl"
+                >
                     {{ summary.within30.count }}
                 </p>
                 <p class="text-xs text-muted-foreground tabular-nums">
@@ -207,16 +209,16 @@ function saveEdit(): void {
             </button>
             <button
                 type="button"
-                class="rounded-xl border bg-card p-4 text-left shadow-xs hover:bg-muted/40"
+                class="rounded-xl border bg-card p-3 text-left shadow-xs hover:bg-muted/40 sm:p-4"
                 :class="show === '90' ? 'ring-2 ring-primary' : ''"
                 @click="toggle('90')"
             >
                 <p
-                    class="text-xs font-semibold tracking-wide text-muted-foreground uppercase"
+                    class="text-[11px] leading-tight font-semibold tracking-wide text-muted-foreground uppercase sm:text-xs"
                 >
                     {{ t('Expiring in 90 days') }}
                 </p>
-                <p class="text-2xl font-extrabold tabular-nums">
+                <p class="text-xl font-extrabold tabular-nums sm:text-2xl">
                     {{ summary.within90.count }}
                 </p>
                 <p class="text-xs text-muted-foreground tabular-nums">
