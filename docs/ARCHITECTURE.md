@@ -168,6 +168,15 @@ Account (a business)  ──<  Store (a shop, login_code e.g. SKS1, invoice_pref
 - GST: `Gstr1Builder::returnsIn()` adds returns to cdnr / b2cs / hsn (negative) and table 13; `Cmp08Builder` subtracts returns on bills of supply; `ItcMatcher` subtracts purchase-return tax from the books. Line reports read `Report::saleLines()` (sale lines minus return lines, each on its own date).
 - `SaleReturnController` / `PurchaseReturnController`: pages `sales/Return`, `purchases/Return` (shared `ReturnItemsForm.vue`), A4 print `resources/views/receipts/return.blade.php` (credit and debit notes).
 
+## Products with sizes (Phase 12F)
+
+- Table `product_groups` (account RLS): name, name_ta, category_id, brand_id, image_path, option1_name, option2_name. `products.group_id` (composite FK, restrict) + `option1_value` / `option2_value`; check: values only with a group; unique `(group_id, lower(option1_value), lower(coalesce(option2_value, '')))`. Migration `2026_12_03_000300`.
+- **Shared fields live in the database, not the app**: trigger `products_group_fields` (BEFORE INSERT OR UPDATE on products) writes a grouped product's name (`group name + values`), name_ta, category_id, brand_id and image_path from its group; trigger `product_groups_push_down` (AFTER UPDATE on product_groups) touches the group's products so the first trigger runs for each. Whatever the app sends for those columns of a size is replaced. A product that leaves the group keeps the values it had.
+- A size is an ordinary product, so nothing that reads `product_id` changed. `Product::GROUP_FIELDS`; `ProductController::validated` drops them for a size and refuses making it a service.
+- `App\Support\Catalogue\ProductGroups`: `save` (group + size rows in one transaction, price history per size), `attach`, `detach`, `deleteImageIfUnused` (a photo file can be shared by a group, its sizes and products that left it). `ProductGroupController` (`product-groups.*`, `products.leave-group`, under `masters.manage`), page `products/Group.vue`.
+- Billing: `SaleService::priced` / `sellableRows` join `product_groups` for `group_name`; `BillingController::groupFields` adds `group_id`, `group_name`, `group_name_ta`, `size` to lookup results and the offline catalogue. `resources/js/lib/sizes.ts` (`groupBySize`, `flattenSizes`) groups search results and tiles in `billing/Pos.vue`.
+- Reports: `ReportFilters::$sizesTogether` (`sizes_together`), used by `ItemSales`. Import: `ProductImporter` columns `group`, `size` (group made if missing, sizes called "Size").
+
 ## Admin panel (Phase 8)
 
 - Routes `/admin/*` (`admin.` names) use `auth`, `platform.admin` (`EnsurePlatformAdmin`: 403 unless `is_platform_admin`, then runs the request inside `TenantContext::runAsSystem`) and `RequirePassword`. `EnsurePlatformAdmin` is in the middleware priority list before `SubstituteBindings`, so `{account}` / `{store}` bind inside the system context.

@@ -48,7 +48,7 @@ It uses the old HSBill app (https://sivatask.free.nf) as a **functional referenc
 | 9   | Offline PWA              | 🔍 Awaiting owner check                                                                         | See "Phase 9 scope" below                                                                                                                                                                      |
 | 10  | GST filing and e-invoice | 🔍 10A awaiting owner check · 10B built in practice mode, IRIS connection waits for credentials | See "Phase 10 scope" below                                                                                                                                                                     |
 | 11  | Launch                   | Not started                                                                                     | Hostinger KVM 1 setup, CloudPanel, Postgres/Redis tuning for 4 GB ([SIZING.md](SIZING.md)), backups, domain kallaa.in — only after the owner confirms                                          |
-| 12  | Other trades (India)     | 🔍 12A–12D awaiting owner check · 12E not started                                               | Wholesale, services and medical stores on the same core. See "Phase 12 proposal" below                                                                                                         |
+| 12  | Other trades (India)     | 🔍 12A–12D and 12F awaiting owner check · 12E not started                                       | Wholesale, services and medical stores on the same core. See "Phase 12 proposal" below                                                                                                         |
 
 Status values: `Not started`, `⏭ Next`, `🚧 In progress`, `🔍 Awaiting owner check`, `✅ Done`.
 
@@ -143,15 +143,16 @@ Owner's choices (2026-12-02): build 10A first, then 10B; plan 10B for the IRIS I
 
 ### Phase 12 proposal (wholesale, services, medical stores)
 
-Owner's choices (2026-12-02): India only; wholesale and services first, medical stores as an example customer. Order agreed: 12A → 12B → 12C → 12D → 12E. 12A and 12B built 2026-12-02, 12C and 12D built 2026-12-03 (see "as built" below); 12E is not started. The owner asked for the plan to be confirmed against the code before any building, and for it to stay easy to use. Checked by reading the code, not by building; sizes are rough.
+Owner's choices (2026-12-02): India only; wholesale and services first, medical stores as an example customer. Order agreed: 12A → 12B → 12C → 12D → 12E; on 2026-12-03 the owner added 12F (products with sizes) before 12E. 12A and 12B built 2026-12-02, 12C, 12D and 12F built 2026-12-03 (see "as built" below); 12E is not started. The owner asked for the plan to be confirmed against the code before any building, and for it to stay easy to use. Checked by reading the code, not by building; sizes are rough.
 
-| Step | What                                                  | Checked against the code                                                                                                                                                                            | Size   |
-| ---- | ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
-| 12A  | Business type and service items                       | Items without stock already bill correctly (`products.track_stock`). Missing: an item type, SAC wording, units such as hour / visit / job, the e-invoice service flag (fixed to "N" today).         | Small  |
-| 12B  | Price lists (wholesale and dealer rates per customer) | One price per store today. The cashier price lock compares with the store price, so it must compare with the customer's price; offline counters must download the lists.                            | Medium |
-| 12C  | Office invoice, quotation, order, delivery challan    | Bills can only be made at an approved counter and are paid on the spot. `SaleService` and numbering (mark letters) can be reused for an office invoice form with a due date.                        | Large  |
-| 12D  | Sale returns (part of a bill) and purchase returns    | Only a whole bill can be cancelled; the credit note is two columns on the bill. Returns need their own document with lines, and reports, GSTR-1 and e-invoices must count them.                     | Large  |
-| 12E  | Batch and expiry (medical stores)                     | Batch and expiry are already saved on purchase lines and stock movements, but stock is one quantity per product. Needs stock per batch, oldest expiry sold first, expiry alerts, batch on the bill. | Large  |
+| Step | What                                                       | Checked against the code                                                                                                                                                                                                  | Size   |
+| ---- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| 12A  | Business type and service items                            | Items without stock already bill correctly (`products.track_stock`). Missing: an item type, SAC wording, units such as hour / visit / job, the e-invoice service flag (fixed to "N" today).                               | Small  |
+| 12B  | Price lists (wholesale and dealer rates per customer)      | One price per store today. The cashier price lock compares with the store price, so it must compare with the customer's price; offline counters must download the lists.                                                  | Medium |
+| 12C  | Office invoice, quotation, order, delivery challan         | Bills can only be made at an approved counter and are paid on the spot. `SaleService` and numbering (mark letters) can be reused for an office invoice form with a due date.                                              | Large  |
+| 12D  | Sale returns (part of a bill) and purchase returns         | Only a whole bill can be cancelled; the credit note is two columns on the bill. Returns need their own document with lines, and reports, GSTR-1 and e-invoices must count them.                                           | Large  |
+| 12F  | Products with sizes (50 g / 100 g / 1 kg; 500 mg / 650 mg) | Each size had to be typed as a separate product with the same name, category, brand, HSN and GST. Every bill, stock, GST and offline path points at a product, so a size must stay a product; only a group on top is new. | Medium |
+| 12E  | Batch and expiry (medical stores)                          | Batch and expiry are already saved on purchase lines and stock movements, but stock is one quantity per product. Needs stock per batch, oldest expiry sold first, expiry alerts, batch on the bill.                       | Large  |
 
 Ease-of-use rules for every step:
 
@@ -205,6 +206,20 @@ Open questions: refunds on a return (cash back or reduce the due); medical-store
 - **Counted everywhere**: dues (bills, customers, suppliers, dashboard, receipts), GSTR-1 (credit notes in cdnr / b2cs / HSN, numbers in table 13), CMP-08, ITC from the books, item / category / GST / HSN / profit / sales summary reports and the sales and purchase registers (dated by the return date), day closing ("cash given back") and e-invoices (a credit note e-invoice per return when the bill has one).
 - **Final**: a return can't be changed or cancelled. A bill or purchase with returns can't be cancelled; a receipt can't be cancelled once a return on its bill paid money back.
 - Not in 12D: returns without the original bill, exchanges in one step, changing or cancelling a return, a returns report of its own. Returns are online-only.
+
+### 12F as built (2026-12-03)
+
+The owner asked how to sell one item in several sizes (chilli powder 50 g / 100 g / 1 kg, a tablet in 500 mg / 650 mg) without typing it again for each size, and asked for the right solution, not a patch. Checked against the code and against how ERPNext, Odoo and Shopify do it (a shared template on top, each variant the thing that is stocked and sold).
+
+- **A product with sizes** (Products → **New product with sizes**): name, Tamil name, category, brand and photo are typed once; one row per size with its own price, MRP, purchase price, GST rate, HSN, unit, barcode, code (automatic if left empty), minimum stock and on / off. "What are the sizes called?" (Size, Weight, Volume, Strength, Pack, Colour or any word) and an optional second choice (e.g. Colour).
+- **Each size is a product**: own code, barcode, prices, GST rate, HSN and stock, so billing, stock, purchases, GST returns, returns, price lists and offline billing work unchanged. Its name is the group's name plus the size ("SAKTHI CHILLI POWDER 100 g").
+- **One source of truth**: the database writes each size's name, Tamil name, category, brand and photo from its group, and passes a change on the group to every size at once; it refuses the same size twice in a group (100 g and 100 G count as the same). GST rate and HSN stay per size, because packs of one item can be taxed differently; **Same GST and HSN for all sizes** copies the first size's to every size.
+- **Existing products**: **Add sizes** on a product starts a group with it as one size; on a group, **Already have this size as a product?** adds one. Stock, codes and history stay; bills already made keep the name they printed. **Take out of group** makes a size a product on its own again, with its full name. Only an empty group can be deleted.
+- **Billing**: search shows the sizes of one product in one row with a button per size (arrow keys and Enter work); a barcode still goes straight to its size; quick-bill tiles show one tile per product with sizes and then the sizes to pick. Works offline (the catalogue carries the group).
+- **Reports**: item-wise sales has **Add up the sizes of each product** (quantities are added only when every size is sold in the same unit).
+- **Import**: optional `group` and `size` columns; rows with the same group become its sizes.
+- Loose goods sold by weight stay one product in kg; a strip of 10 tablets versus one tablet stays the second unit on one product; repacking a bag into packets uses Processing.
+- Not in 12F: services with sizes, sizes in the purchase entry picker shown together (each size is picked by its full name), a separate photo per size, generating every size-and-colour combination at once.
 
 ## Verification for every phase
 

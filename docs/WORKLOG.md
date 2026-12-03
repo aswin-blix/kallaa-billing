@@ -3,6 +3,15 @@
 > Append-only, newest entry at the top. One entry per working session or phase step: what was done, checks run, problems hit and how they were fixed, what is left.
 > Format: `## YYYY-MM-DD — short title`.
 
+## 2026-12-03 — Phase 12F built: products with sizes
+
+- Owner asked how to handle one item in several sizes (chilli powder 50 g / 100 g / 1 kg; tablets 500 mg / 650 mg) without duplication, asked for the right solution and no patch-work, then "add it to the plan and go ahead". Checked the proposal against the code (81 files, 13 tables point at a product) and against ERPNext / Odoo / Shopify; two corrections made before building: GST rate and HSN stay per size, and the shared fields are kept by the database, not by app code.
+- Built: `product_groups` (account RLS), `products.group_id` + option values, triggers `products_group_fields` and `product_groups_push_down`, unique size per group (migration `000300`); `ProductGroup`, `ProductGroups` service, `ProductGroupController`, page `products/Group.vue`, size banner and "Add sizes" on the product page, "All sizes" in the list; billing lookup and offline catalogue carry the group; `lib/sizes.ts` groups search results and tiles; item sales "add up the sizes"; import `group` / `size` columns. Tamil texts. Decisions #91–94.
+- Tests: `ProductSizesTest` (11, including the database rule, isolation and import), `sizes.test.ts` (3). 286 PHP and 294 Vitest in all; all six checks pass.
+- Problems hit: a test helper named `size()` clashed with PHPUnit's final method; the first test bills had no stock; in the browser, saving failed because number inputs give numbers (the save code now accepts any value); the stored word "Size" showed in English on the Tamil page (now translated where shown); the "switch them off" hint on deleting a group was wrong (switched-off sizes still count) and was removed.
+- Browser check (SK Group owner, port 8010): made SAKTHI CHILLI POWDER (50 g, 100 g, 1 kg) with "same GST and HSN for all", saved a price change, billing search with one row and size buttons, arrow + Enter added 100 g (not saved), tiles at phone width in Tamil, a size's own page, report option. The group stays in the local data.
+- Diagram: rule for sizes added, citations moved; re-pinned to fdde58a.
+
 ## 2026-12-03 — Phase 12D built: sale returns and purchase returns
 
 - Owner said "go ahead with 12D".

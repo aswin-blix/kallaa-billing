@@ -190,6 +190,15 @@ Local data: no documents are left from the 2026-12-03 check (everything made was
 
 Local data: returns are final, so the 2026-12-03 check left credit note SK10/2627/C0001 (1 oil from bill SK1A/2627/0010, ₹195 paid back in cash, practice e-invoice) and debit note SK10/2627/P0001 (2 oil from purchase SK10/2627/0001, ₹362 off what SK Supermarket owes) in SK Supermarket.
 
+## Trying products with sizes (Phase 12F)
+
+1. **Products → New product with sizes**: type the name once, pick what the sizes are called (Size, Strength…), fill one row per size (price, MRP, GST, HSN, barcode), **Save**. Or open an existing product and press **Add sizes**.
+2. Each size appears in **Products** with an "All sizes" link; its own page shows that name, category, brand and photo are set on the group.
+3. On the billing screen type the name: one row with a button per size (arrow keys + Enter work). In Simple mode, tick "Show as a tile" on the group and tap the tile to pick a size.
+4. **Reports → Item-wise sales**: tick **Add up the sizes of each product**.
+
+Local data: the 2026-12-03 check left the group SAKTHI CHILLI POWDER (50 g P-0009, 100 g P-0010, 1 kg P-0011, no stock) in the SK Group account. It can be switched off or its sizes taken out; products can't be deleted.
+
 ## Bill numbers
 
 `{store prefix}{counter}/{financial year}/{number}`, e.g. `SK1A/2627/0123` — store SK1, counter A, FY 2026-27, bill 123.

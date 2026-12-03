@@ -3,7 +3,7 @@
 > Update this file at the end of every working session and whenever a phase changes status.
 > Keep it short and current: it is the first thing the next agent reads after [README.md](README.md).
 
-_Last updated: 2026-12-03 (Phase 12D built: sale returns and purchase returns, awaiting owner check; 12C, 12A, 12B, 10A / 10B awaiting owner check; nothing deployed)_
+_Last updated: 2026-12-03 (Phase 12F built: products with sizes, awaiting owner check; 12D, 12C, 12A, 12B, 10A / 10B awaiting owner check; nothing deployed)_
 
 ## Where we are
 
@@ -23,13 +23,14 @@ _Last updated: 2026-12-03 (Phase 12D built: sale returns and purchase returns, a
 - **Phase 12B (price lists: wholesale and dealer rates per customer) is built (2026-12-02), awaiting owner check.** What it does: [PLAN.md](PLAN.md) "12B as built". How to try it: [local-dev.md](local-dev.md#trying-price-lists-phase-12b). Clicked through as the Murugan Stores owner at desktop and phone width, in English and Tamil (list, rates, customer, bill screen); the test list, test counter and customer setting were removed afterwards.
 - **Phase 12C (office invoice, quotation, sales order, delivery challan) is built (2026-12-03), awaiting owner check.** The owner said "continue" after 12B; taken as the go-ahead for 12C, the next step of the agreed order. What it does: [PLAN.md](PLAN.md) "12C as built"; decisions #81–85 (the delivery challan takes stock out). How to try it: [local-dev.md](local-dev.md#trying-quotations-challans-and-office-invoices-phase-12c). Clicked through as the SK Group owner (account set to Wholesale for the check, then back to "not answered"): quotation → challan → office invoice with a due date and practice e-invoice in SK Supermarket; a challan refused for lack of stock in SK Fresh; phone width; Tamil; A4 challan print. Everything made in the check was cancelled afterwards.
 - **Phase 12D (sale returns and purchase returns) is built (2026-12-03), awaiting owner check.** "Return items" on a bill makes a credit note (C series); the money comes off what is still owed first, the rest is paid back. "Return items" on a purchase makes a debit note (P series). Dues, GSTR-1, CMP-08, ITC, reports, day closing and e-invoices count them. What it does: [PLAN.md](PLAN.md) "12D as built"; decisions #86–90. How to try it: [local-dev.md](local-dev.md#trying-returns-phase-12d). Clicked through as the SK Group owner in SK Supermarket: a part return with a cash refund and practice e-invoice (desktop), a purchase return at phone width in Tamil, both A4 prints. **Returns are final, so the check left credit note SK10/2627/C0001 and debit note SK10/2627/P0001 in the local data.**
+- **Phase 12F (products with sizes) is built (2026-12-03), awaiting owner check.** The owner asked how to handle one item in several sizes without typing it again, asked for the right solution rather than a patch, then said "add it to the plan and go ahead". A group holds the shared details; each size stays a product; the database keeps the shared details the same on every size. What it does: [PLAN.md](PLAN.md) "12F as built"; decisions #91–94. How to try it: [local-dev.md](local-dev.md#trying-products-with-sizes-phase-12f). Clicked through as the SK Group owner: made SAKTHI CHILLI POWDER with three sizes, changed a price, billing search and keyboard, tiles at phone width in Tamil, a size's own page, the report option. **The group and its three sizes stay in the local data** (products can't be deleted).
 
-## Last check results (after Phase 12D, 2026-12-03)
+## Last check results (after Phase 12F, 2026-12-03)
 
 | Check                                  | Result     |
 | -------------------------------------- | ---------- |
-| `php artisan test`                     | 275 passed |
-| `npm test` (Vitest)                    | 291 passed |
+| `php artisan test`                     | 286 passed |
+| `npm test` (Vitest)                    | 294 passed |
 | `vendor/bin/phpstan analyse`           | 0 errors   |
 | `vendor/bin/pint --test`               | pass       |
 | `npm run types:check && npm run check` | pass       |
@@ -132,7 +133,12 @@ _Last updated: 2026-12-03 (Phase 12D built: sale returns and purchase returns, a
 3. With an accountant or a real GSTIN: upload one GSTR-1 JSON on the portal and load one real GSTR-2B. Ask the accountant about DECISIONS #59 and #64.
 4. Production e-invoicing needs 1–4 Indian static server IPs, so it goes with Phase 11 (hosting). Do not start Phase 11 unasked.
 
-5. Phase 12: 12A–12D are built and wait for the owner's check. Next, when the owner asks: 12E (batch and expiry for medical stores: stock per batch, oldest expiry sold first, expiry alerts, batch on the bill). See [PLAN.md](PLAN.md) "Phase 12 proposal".
+5. Phase 12: 12A–12D and 12F are built and wait for the owner's check. Next, when the owner asks: 12E (batch and expiry for medical stores: stock per batch, oldest expiry sold first, expiry alerts, batch on the bill). See [PLAN.md](PLAN.md) "Phase 12 proposal".
+
+### Handoff notes (2026-12-03, Phase 12F)
+
+- Migration `2026_12_03_000300` (product_groups, products.group_id, two triggers) ran locally as owner. A size's shared fields are written by the database; don't copy them in code.
+- Next is the owner's check of 12A–12D and 12F; 12E only when the owner asks.
 
 ### Handoff notes (2026-12-03, Phase 12D)
 
