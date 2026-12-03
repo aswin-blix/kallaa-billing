@@ -3,6 +3,15 @@
 > Append-only, newest entry at the top. One entry per working session or phase step: what was done, checks run, problems hit and how they were fixed, what is left.
 > Format: `## YYYY-MM-DD — short title`.
 
+## 2026-12-03 — Phase 12E started: stock per batch (paused mid-phase)
+
+- Owner said "go ahead with 12E"; ease-of-use rule: the batch with the nearest expiry is picked by itself.
+- Built and committed (eeba569): migration `000400` (`products.track_batches`, `stock_batches` with a "no batch" row per product and store, store RLS, no delete; `stock_transfer_batches`; `stock_movements.batch_id` / `source_line_id`; `stock_adjustment_items.batch_id`; trigger that a batch product's movement names its batch; deferred trigger that batches add up to stock). `StockLedger::moveAll()` with first expiry first, expired batches skipped, negatives only on the "no batch" row. Purchases need batch + expiry (same batch number with another expiry refused); purchase cancel / return, sale and challan out and cancel, sale return (back into the batches sold from), transfers (batches carried with the same expiry and MRP), counts and wastage by batch, opening stock by batch. Bills never above the batch MRP (`BatchMrpCap`; the line keeps the batch's MRP). Product / group switch with `BatchTracking` (stock on hand becomes "no batch" stock; switching off refused while a batch has stock). Medical stores get the `batches` feature. Decisions #95–99.
+- Committed (263ba8b): billing lookup, tiles and offline catalogue carry sellable batches; `lib/batches.ts` (`coverMrp`, `nextBatch`, `capBatchRates`, `expiryText`) with 6 Vitest; POS rate follows the batch MRP, line shows batch and expiry; product and group forms show "Keep batch and expiry".
+- Tests: `BatchesTest` (11). Checked fail-before: with the batch update removed from the ledger, 10 of 11 fail. 297 PHP and 300 Vitest; all six checks pass.
+- Problems hit: the add-up trigger is deferred and tests never commit, so it never ran; each batch test now ends with `SET CONSTRAINTS ALL IMMEDIATE`. A factory product had `allow_negative_stock` null (now cast). Test lookups by `latest()` under a frozen clock picked the wrong transfer.
+- Left: purchase form fields, batch on bill and prints, Stock > Expiry page and dashboard alert, batch pickers on count / wastage / opening / transfer pages, document form rate cap, browser check, diagram, PLAN / local-dev. List in PROGRESS "Handoff notes (Phase 12E)".
+
 ## 2026-12-03 — Phase 12F built: products with sizes
 
 - Owner asked how to handle one item in several sizes (chilli powder 50 g / 100 g / 1 kg; tablets 500 mg / 650 mg) without duplication, asked for the right solution and no patch-work, then "add it to the plan and go ahead". Checked the proposal against the code (81 files, 13 tables point at a product) and against ERPNext / Odoo / Shopify; two corrections made before building: GST rate and HSN stay per size, and the shared fields are kept by the database, not by app code.

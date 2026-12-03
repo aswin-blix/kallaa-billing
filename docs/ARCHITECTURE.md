@@ -177,6 +177,18 @@ Account (a business)  ──<  Store (a shop, login_code e.g. SKS1, invoice_pref
 - Billing: `SaleService::priced` / `sellableRows` join `product_groups` for `group_name`; `BillingController::groupFields` adds `group_id`, `group_name`, `group_name_ta`, `size` to lookup results and the offline catalogue. `resources/js/lib/sizes.ts` (`groupBySize`, `flattenSizes`) groups search results and tiles in `billing/Pos.vue`.
 - Reports: `ReportFilters::$sizesTogether` (`sizes_together`), used by `ItemSales`. Import: `ProductImporter` columns `group`, `size` (group made if missing, sizes called "Size").
 
+## Batches (Phase 12E)
+
+_Part built (2026-12-03); screens still to finish, see PROGRESS._
+
+- `products.track_batches` (goods with stock only). `stock_batches`: per store, product and batch number; expiry, MRP, qty. One `batch_no NULL` row per product and store holds stock of unknown age and is the only row that may go negative. Store RLS, no DELETE.
+- Only `StockLedger` changes batches, under the product's `product_stocks` lock. `moveAll()` returns one movement per batch: `batch_id` given → that batch; `batch` spec → that number (created coming in); neither coming in → no-batch row; neither going out → first expiry first (`Batches::fefoRows`: no-batch row, then unexpired by expiry). `move()` returns the last movement.
+- Database rules: `stock_movements_batch_required` (BEFORE INSERT) and `stock_batches_total` / `product_stocks_batches_total` (deferred constraint triggers: batches add up to stock at commit). Tests never commit, so batch tests run `SET CONSTRAINTS ALL IMMEDIATE` in `tearDown`.
+- Movements carry `source_line_id` (sale item, challan item, purchase item, transfer item). Sale returns use it to go back into the batches sold from (`SaleReturnService::soldBatches`).
+- MRP: `BatchMrpCap` caps the expected rate (SaleService, SaleDocumentService); after the move `Batches::lowestMrp` checks the rate and sets the line MRP. Counter: `resources/js/lib/batches.ts`.
+- Switching on/off: `BatchTracking` (stock on hand → no-batch row in every store; off only when no named batch has stock).
+- Transfers: `stock_transfer_batches` (two-store RLS) records what was sent; receive and cancel bring each batch in by number.
+
 ## Admin panel (Phase 8)
 
 - Routes `/admin/*` (`admin.` names) use `auth`, `platform.admin` (`EnsurePlatformAdmin`: 403 unless `is_platform_admin`, then runs the request inside `TenantContext::runAsSystem`) and `RequirePassword`. `EnsurePlatformAdmin` is in the middleware priority list before `SubstituteBindings`, so `{account}` / `{store}` bind inside the system context.

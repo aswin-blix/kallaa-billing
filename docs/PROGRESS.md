@@ -3,7 +3,7 @@
 > Update this file at the end of every working session and whenever a phase changes status.
 > Keep it short and current: it is the first thing the next agent reads after [README.md](README.md).
 
-_Last updated: 2026-12-03 (Phase 12F built: products with sizes, awaiting owner check; 12D, 12C, 12A, 12B, 10A / 10B awaiting owner check; nothing deployed)_
+_Last updated: 2026-12-03 (Phase 12E in progress: stock per batch built and tested, screens half done; 12F, 12D, 12C, 12A, 12B, 10A / 10B awaiting owner check; nothing deployed)_
 
 ## Where we are
 
@@ -25,12 +25,14 @@ _Last updated: 2026-12-03 (Phase 12F built: products with sizes, awaiting owner 
 - **Phase 12D (sale returns and purchase returns) is built (2026-12-03), awaiting owner check.** "Return items" on a bill makes a credit note (C series); the money comes off what is still owed first, the rest is paid back. "Return items" on a purchase makes a debit note (P series). Dues, GSTR-1, CMP-08, ITC, reports, day closing and e-invoices count them. What it does: [PLAN.md](PLAN.md) "12D as built"; decisions #86–90. How to try it: [local-dev.md](local-dev.md#trying-returns-phase-12d). Clicked through as the SK Group owner in SK Supermarket: a part return with a cash refund and practice e-invoice (desktop), a purchase return at phone width in Tamil, both A4 prints. **Returns are final, so the check left credit note SK10/2627/C0001 and debit note SK10/2627/P0001 in the local data.**
 - **Phase 12F (products with sizes) is built (2026-12-03), awaiting owner check.** The owner asked how to handle one item in several sizes without typing it again, asked for the right solution rather than a patch, then said "add it to the plan and go ahead". A group holds the shared details; each size stays a product; the database keeps the shared details the same on every size. What it does: [PLAN.md](PLAN.md) "12F as built"; decisions #91–94. How to try it: [local-dev.md](local-dev.md#trying-products-with-sizes-phase-12f). Clicked through as the SK Group owner: made SAKTHI CHILLI POWDER with three sizes, changed a price, billing search and keyboard, tiles at phone width in Tamil, a size's own page, the report option. **The group and its three sizes stay in the local data** (products can't be deleted).
 
-## Last check results (after Phase 12F, 2026-12-03)
+- **Phase 12E (batch and expiry, medical stores) is in progress (started 2026-12-03, paused by the owner mid-way).** The owner said "go ahead with 12E", with the rule that the batch with the nearest expiry is picked by itself. **Done and committed** (eeba569, 263ba8b): stock per batch with database checks, first expiry first on every stock-out, expired stock never sold by itself, cancels / returns / transfers keep the batch, purchases need batch + expiry, bills never above the batch's MRP, the product switch "Keep batch and expiry" (on by default for medical stores), batches on the billing screen. Decisions #95–99. **Not done yet:** see "Handoff notes (Phase 12E)" below. Not clicked through in the browser yet; the system diagram is not updated yet.
+
+## Last check results (Phase 12E part way, 2026-12-03)
 
 | Check                                  | Result     |
 | -------------------------------------- | ---------- |
-| `php artisan test`                     | 286 passed |
-| `npm test` (Vitest)                    | 294 passed |
+| `php artisan test`                     | 297 passed |
+| `npm test` (Vitest)                    | 300 passed |
 | `vendor/bin/phpstan analyse`           | 0 errors   |
 | `vendor/bin/pint --test`               | pass       |
 | `npm run types:check && npm run check` | pass       |
@@ -133,7 +135,20 @@ _Last updated: 2026-12-03 (Phase 12F built: products with sizes, awaiting owner 
 3. With an accountant or a real GSTIN: upload one GSTR-1 JSON on the portal and load one real GSTR-2B. Ask the accountant about DECISIONS #59 and #64.
 4. Production e-invoicing needs 1–4 Indian static server IPs, so it goes with Phase 11 (hosting). Do not start Phase 11 unasked.
 
-5. Phase 12: 12A–12D and 12F are built and wait for the owner's check. Next, when the owner asks: 12E (batch and expiry for medical stores: stock per batch, oldest expiry sold first, expiry alerts, batch on the bill). See [PLAN.md](PLAN.md) "Phase 12 proposal".
+5. Phase 12: 12A–12D and 12F are built and wait for the owner's check. **12E is half built**: finish it when the owner says to continue (list below), then browser check, diagram, docs. See [PLAN.md](PLAN.md) "Phase 12 proposal".
+
+### Handoff notes (2026-12-03, Phase 12E, paused mid-phase)
+
+- The owner stopped the session ("update doc and memories, will continue later"). Working tree clean, all six checks green at 263ba8b.
+- Migration `2026_12_03_000400_create_stock_batches` ran locally as owner. How it works: [ARCHITECTURE.md](ARCHITECTURE.md#batches-phase-12e).
+- Built: `stock_batches`, `stock_transfer_batches`, `stock_movements.batch_id` / `source_line_id`, `stock_adjustment_items.batch_id`; triggers `stock_movements_batch_required` and deferred `stock_batches_total`; `StockLedger::moveAll()`; `Batches`, `BatchMrpCap`, `BatchTracking`; every stock caller batch-aware; `tests/Feature/BatchesTest.php` (11, ends each test with `SET CONSTRAINTS ALL IMMEDIATE` because tests never commit); billing lookup / offline catalogue send `batches`; `lib/batches.ts` (+ tests); POS caps rates and shows batch; product and group forms have the switch.
+- **Still to do, in this order:**
+    1. Purchase form: add `track_batches` to `ProductLookupController::present`; show batch / expiry / MRP fields by themselves and mark them required for batch products (the server already refuses posting without them).
+    2. Batch and expiry on the bill: sale page, thermal and A4 print, from the movements (`source_line_id` = sale item id; a bill from a challan uses the challan line with the same `line_no`). Same on challan print.
+    3. Stock > Expiry page: batches with expiry, days left, value; "expired" and "expiring in 30/60/90 days"; correct a batch's expiry / MRP (the ledger's mismatch message already points there). Dashboard alert for expired and soon-expiring stock. Navigation item under Stock behind the `batches` feature.
+    4. Stock count / wastage form: batch picker for batch products (write off an expired batch). Opening stock page: batch, expiry, MRP per row and "another batch". Transfer page: show the batches sent.
+    5. Office invoice / quotation / challan form: run `capBatchRates` like the POS (the server already caps).
+    6. Tamil texts; all six checks; browser check (desktop, phone, Tamil) with a medical-store test product; system diagram (stock_batches in the database box, ledger rule) and re-pin; PLAN "12E as built", local-dev "Trying batch and expiry", PROGRESS, WORKLOG.
 
 ### Handoff notes (2026-12-03, Phase 12F)
 
