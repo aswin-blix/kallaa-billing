@@ -4,6 +4,7 @@ import { onBeforeUnmount, ref, watch } from 'vue';
 import { Input } from '@/components/ui/input';
 import { useTrans } from '@/composables/useTrans';
 import { formatMoney, formatQuantity } from '@/lib/format';
+import type { HeldBatch } from '@/lib/batches';
 import { lookup } from '@/routes/products';
 
 export type PickedProduct = {
@@ -22,11 +23,18 @@ export type PickedProduct = {
     /** Phase 12E: batch number and expiry are kept for this product. */
     track_batches?: boolean;
     stock?: string;
+    /** With `with-batches`: the batches this store holds, expired ones too. */
+    batches?: HeldBatch[];
 };
 
 const props = withDefaults(
-    defineProps<{ placeholder?: string; autofocus?: boolean }>(),
-    { placeholder: undefined, autofocus: false },
+    defineProps<{
+        placeholder?: string;
+        autofocus?: boolean;
+        /** Ask for each product's batches on hand (stock counts, write-offs, transfers). */
+        withBatches?: boolean;
+    }>(),
+    { placeholder: undefined, autofocus: false, withBatches: false },
 );
 const emit = defineEmits<{ pick: [product: PickedProduct] }>();
 
@@ -44,7 +52,10 @@ async function search(term: string): Promise<void> {
     controller = new AbortController();
     loading.value = true;
     try {
-        const response = await fetch(lookup.url({ query: { q: term } }), {
+        const params = props.withBatches
+            ? { q: term, batches: 1 }
+            : { q: term };
+        const response = await fetch(lookup.url({ query: params }), {
             headers: { Accept: 'application/json' },
             signal: controller.signal,
         });

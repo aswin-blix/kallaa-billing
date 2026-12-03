@@ -136,3 +136,20 @@ export function soldBatchText(
     });
     return `${t('Batch')} ${parts.join(', ')}`;
 }
+
+/** A batch row the store holds, as stock counts, write-offs and transfers receive it. */
+export type HeldBatch = {
+    id: string;
+    batch_no: string | null;
+    expiry_date: string | null;
+    mrp: string | null;
+    qty: string;
+};
+
+/** A batch is good through its expiry date; `today` is YYYY-MM-DD in the shop's day. */
+export function isExpired(
+    batch: { expiry_date: string | null } | null | undefined,
+    today: string,
+): boolean {
+    return !!batch?.expiry_date && batch.expiry_date < today;
+}

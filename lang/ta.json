@@ -1489,5 +1489,8 @@
     "Stock without a batch has no expiry or MRP to correct.": "பேட்ச் இல்லாத இருப்புக்குத் திருத்த காலாவதியோ MRP-யோ இல்லை.",
     "Batch :batch corrected.": "பேட்ச் :batch திருத்தப்பட்டது.",
     "Nothing to change.": "மாற்ற எதுவும் இல்லை.",
-    "Expired / expiring in 30 days": "காலாவதியானவை / 30 நாட்களில் காலாவதி"
+    "Expired / expiring in 30 days": "காலாவதியானவை / 30 நாட்களில் காலாவதி",
+    "No batch": "பேட்ச் இல்லை",
+    "Another batch": "இன்னொரு பேட்ச்",
+    "Write off": "கழித்து விடு"
 }

@@ -9,12 +9,16 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useTrans } from '@/composables/useTrans';
+import { expiryText, isExpired } from '@/lib/batches';
+import type { HeldBatch } from '@/lib/batches';
 import { formatQuantity } from '@/lib/format';
 import { reasonLabels } from '@/lib/stock';
 import { create, index, store } from '@/routes/stock/adjustments';
 
 type Line = {
     product: PickedProduct;
+    /** Phase 12E: a batch-tracked product gets one line per batch the store holds. */
+    batch: HeldBatch | null;
     counted_qty: string;
     qty: string;
     reason: string;
@@ -51,6 +55,8 @@ watch(
 );
 
 const lines = ref<Line[]>([]);
+const today = new Date().toLocaleDateString('en-CA');
+const lineKey = (l: Line) => `${l.product.id}:${l.batch?.id ?? ''}`;
 const form = useForm({
     kind: props.kind,
     adjusted_on: new Date().toLocaleDateString('en-CA'),
@@ -60,14 +66,26 @@ const form = useForm({
 function add(product: PickedProduct): void {
     if (!product.track_stock) return;
     if (lines.value.some((l) => l.product.id === product.id)) return;
-    if (lines.value.length >= props.maxLines) return;
-    lines.value.push({
-        product,
-        counted_qty: '',
-        qty: '',
-        reason: 'expired',
-    });
+    const batches: (HeldBatch | null)[] =
+        product.track_batches && product.batches?.length
+            ? product.batches
+            : [null];
+    for (const batch of batches) {
+        if (lines.value.length >= props.maxLines) return;
+        lines.value.push({
+            product,
+            batch,
+            counted_qty: '',
+            qty: '',
+            // Goods still in date are written off for another reason.
+            reason: batch && !isExpired(batch, today) ? 'damaged' : 'expired',
+        });
+    }
 }
+
+/** What the system holds for the line: its batch, or the whole product. */
+const held = (l: Line): string =>
+    l.batch ? l.batch.qty : (l.product.stock ?? '0');
 
 function remove(i: number): void {
     lines.value.splice(i, 1);
@@ -97,7 +115,7 @@ const typed = computed(() =>
 
 function difference(l: Line): number | null {
     if (l.counted_qty.trim() === '') return null;
-    return Number(l.counted_qty) - Number(l.product.stock ?? 0);
+    return Number(l.counted_qty) - Number(held(l));
 }
 
 const lineErrors = computed(() => {
@@ -117,8 +135,17 @@ function save(): void {
         ...data,
         lines: typed.value.map((l) =>
             isCount.value
-                ? { product_id: l.product.id, counted_qty: l.counted_qty }
-                : { product_id: l.product.id, qty: l.qty, reason: l.reason },
+                ? {
+                      product_id: l.product.id,
+                      batch_id: l.batch?.id ?? null,
+                      counted_qty: l.counted_qty,
+                  }
+                : {
+                      product_id: l.product.id,
+                      batch_id: l.batch?.id ?? null,
+                      qty: l.qty,
+                      reason: l.reason,
+                  },
         ),
     })).post(store().url, { preserveScroll: true });
 }
@@ -153,6 +180,7 @@ function save(): void {
             <div class="min-w-60 flex-1">
                 <ProductPicker
                     :placeholder="t('Scan or search a product to add')"
+                    with-batches
                     @pick="add"
                 />
             </div>
@@ -216,11 +244,36 @@ function save(): void {
                     </tr>
                 </thead>
                 <tbody class="divide-y">
-                    <tr v-for="(l, i) in lines" :key="l.product.id">
+                    <tr v-for="(l, i) in lines" :key="lineKey(l)">
                         <td class="px-4 py-2">
                             <p class="font-semibold">{{ l.product.name }}</p>
                             <p class="text-xs text-muted-foreground">
                                 {{ l.product.code }}
+                            </p>
+                            <p
+                                v-if="l.batch"
+                                class="flex flex-wrap items-center gap-1.5 text-xs"
+                                data-test="line-batch"
+                            >
+                                <template v-if="l.batch.batch_no">
+                                    <span class="font-mono font-semibold">{{
+                                        l.batch.batch_no
+                                    }}</span>
+                                    <span class="text-muted-foreground"
+                                        >{{ t('Exp') }}
+                                        {{
+                                            expiryText(l.batch.expiry_date)
+                                        }}</span
+                                    >
+                                    <span
+                                        v-if="isExpired(l.batch, today)"
+                                        class="rounded-full bg-destructive/10 px-1.5 font-semibold text-destructive"
+                                        >{{ t('Expired') }}</span
+                                    >
+                                </template>
+                                <span v-else class="text-muted-foreground">{{
+                                    t('No batch')
+                                }}</span>
                             </p>
                             <p
                                 v-if="lineErrors[i]"
@@ -232,12 +285,7 @@ function save(): void {
                         <td
                             class="px-4 py-2 text-right text-muted-foreground tabular-nums"
                         >
-                            {{
-                                formatQuantity(
-                                    l.product.stock ?? 0,
-                                    l.product.decimals,
-                                )
-                            }}
+                            {{ formatQuantity(held(l), l.product.decimals) }}
                             {{ l.product.unit }}
                         </td>
                         <template v-if="isCount">

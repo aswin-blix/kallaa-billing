@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\StockTransfer;
+use App\Models\StockTransferBatch;
 use App\Models\StockTransferItem;
 use App\Models\Store;
 use App\Support\Stock\StockTransferService;
@@ -88,7 +89,7 @@ class StockTransferController extends Controller
     public function show(StockTransfer $transfer): Response
     {
         $storeId = $this->context->requireCurrentStoreId();
-        $transfer->load(['fromStore:id,name', 'toStore:id,name', 'sentBy:id,name', 'receivedBy:id,name', 'items.product:id,code,name,unit_id', 'items.product.unit:id,short_name,decimals']);
+        $transfer->load(['fromStore:id,name', 'toStore:id,name', 'sentBy:id,name', 'receivedBy:id,name', 'items.product:id,code,name,unit_id', 'items.product.unit:id,short_name,decimals', 'items.batches']);
 
         return Inertia::render('transfers/Show', [
             'transfer' => [
@@ -106,6 +107,9 @@ class StockTransferController extends Controller
                     'qty' => $i->qty,
                     'unit_cost' => $i->unit_cost,
                     'value' => $i->value,
+                    // The batches it was sent from, first expiry first (Phase 12E); stock with no batch is left out.
+                    'batches' => $i->batches->whereNotNull('batch_no')->sortBy(fn (StockTransferBatch $b) => [$b->expiry_date?->toDateString() ?? '9999', $b->batch_no])
+                        ->map(fn (StockTransferBatch $b) => ['batch_no' => (string) $b->batch_no, 'expiry_date' => $b->expiry_date?->toDateString(), 'qty' => $b->qty])->values(),
                 ]),
             ],
             'can' => [

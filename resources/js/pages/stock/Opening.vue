@@ -19,6 +19,18 @@ type Row = {
     unit: string | null;
     decimals: number;
     purchase_price: string;
+    mrp: string | null;
+    track_batches: boolean;
+};
+/** One quantity on the shelf: a product, or one batch of it (Phase 12E). */
+type Entry = {
+    key: number;
+    product_id: string;
+    qty: string;
+    unit_cost: string;
+    batch_no: string;
+    expiry_date: string;
+    mrp: string;
 };
 
 const props = defineProps<{
@@ -53,29 +65,46 @@ watch(search, () => {
     );
 });
 
-const form = useForm({
-    as_of: new Date().toLocaleDateString('en-CA'),
-    rows: props.rows.map((r) => ({
-        product_id: r.id,
-        qty: '',
-        unit_cost: String(Number(r.purchase_price)),
-    })),
+let nextKey = 0;
+const blank = (r: Row): Entry => ({
+    key: nextKey++,
+    product_id: r.id,
+    qty: '',
+    unit_cost: String(Number(r.purchase_price)),
+    batch_no: '',
+    expiry_date: '',
+    mrp: r.mrp === null ? '' : String(Number(r.mrp)),
 });
 
+const form = useForm({
+    as_of: new Date().toLocaleDateString('en-CA'),
+    rows: props.rows.map(blank),
+});
+
+// A new search keeps what was typed for products still listed.
 watch(
     () => props.rows,
     (rows) => {
-        const typed = new Map(form.rows.map((r) => [r.product_id, r]));
-        form.rows = rows.map(
-            (r) =>
-                typed.get(r.id) ?? {
-                    product_id: r.id,
-                    qty: '',
-                    unit_cost: String(Number(r.purchase_price)),
-                },
-        );
+        form.rows = rows.flatMap((r) => {
+            const typed = form.rows.filter((e) => e.product_id === r.id);
+            return typed.length ? typed : [blank(r)];
+        });
     },
 );
+
+const entriesOf = (r: Row) => form.rows.filter((e) => e.product_id === r.id);
+
+/** A batch product can have stock of several batches on the shelf. */
+function anotherBatch(r: Row): void {
+    const last = entriesOf(r).at(-1);
+    const entry = blank(r);
+    if (last) entry.unit_cost = last.unit_cost;
+    form.rows.splice(form.rows.indexOf(last ?? entry) + 1, 0, entry);
+}
+
+function removeEntry(e: Entry): void {
+    form.rows.splice(form.rows.indexOf(e), 1);
+}
 
 const filled = computed(() => form.rows.filter((r) => Number(r.qty) > 0));
 const value = computed(() =>
@@ -84,11 +113,30 @@ const value = computed(() =>
         0,
     ),
 );
+const products = computed(
+    () => new Set(filled.value.map((e) => e.product_id)).size,
+);
+
+/** The server checks only the filled entries; its errors name them by position. */
+function entryError(e: Entry): string | undefined {
+    const sent = filled.value.indexOf(e);
+    if (sent < 0) return undefined;
+    return Object.entries(form.errors as Record<string, string>).find(([key]) =>
+        key.startsWith(`rows.${sent}.`),
+    )?.[1];
+}
 
 function save(): void {
     form.transform((data) => ({
         ...data,
-        rows: data.rows.filter((r) => Number(r.qty) > 0),
+        rows: data.rows
+            .filter((r) => Number(r.qty) > 0)
+            .map(({ key: _key, ...r }) => ({
+                ...r,
+                batch_no: r.batch_no || null,
+                expiry_date: r.expiry_date || null,
+                mrp: r.mrp === '' ? null : r.mrp,
+            })),
     })).post(storeOpening().url, {
         preserveScroll: true,
     });
@@ -167,57 +215,115 @@ function save(): void {
                     </tr>
                 </thead>
                 <tbody class="divide-y">
-                    <tr v-for="(r, i) in rows" :key="r.id">
-                        <td class="px-4 py-2">
-                            <p class="font-semibold">{{ r.name }}</p>
-                            <p class="text-xs text-muted-foreground">
-                                {{ r.code
-                                }}<template v-if="r.category">
-                                    · {{ r.category }}</template
+                    <template v-for="r in rows" :key="r.id">
+                        <tr
+                            v-for="(e, n) in entriesOf(r)"
+                            :key="e.key"
+                            :class="n > 0 ? 'border-t-0' : ''"
+                        >
+                            <td class="px-4 py-2 align-top">
+                                <template v-if="n === 0">
+                                    <p class="font-semibold">{{ r.name }}</p>
+                                    <p class="text-xs text-muted-foreground">
+                                        {{ r.code
+                                        }}<template v-if="r.category">
+                                            · {{ r.category }}</template
+                                        >
+                                    </p>
+                                </template>
+                                <div
+                                    v-if="r.track_batches"
+                                    class="mt-1.5 grid grid-cols-[1fr_9rem_5.5rem] gap-1.5"
+                                    data-test="opening-batch"
                                 >
-                            </p>
-                        </td>
-                        <td class="px-4 py-2">
-                            <div
-                                v-if="form.rows[i]"
-                                class="flex items-center gap-1.5"
-                            >
+                                    <Input
+                                        v-model="e.batch_no"
+                                        maxlength="30"
+                                        class="h-8 uppercase"
+                                        :placeholder="t('Batch')"
+                                        :aria-label="t('Batch')"
+                                    />
+                                    <Input
+                                        v-model="e.expiry_date"
+                                        type="date"
+                                        class="h-8"
+                                        :required="!!e.batch_no"
+                                        :aria-label="t('Expiry')"
+                                    />
+                                    <Input
+                                        v-model="e.mrp"
+                                        inputmode="decimal"
+                                        class="h-8 text-right tabular-nums"
+                                        placeholder="MRP"
+                                        aria-label="MRP"
+                                    />
+                                </div>
+                                <p
+                                    v-if="entryError(e)"
+                                    class="mt-1 text-xs text-destructive"
+                                >
+                                    {{ entryError(e) }}
+                                </p>
+                                <div
+                                    v-if="r.track_batches"
+                                    class="mt-1 flex gap-3 text-xs"
+                                >
+                                    <button
+                                        v-if="n === entriesOf(r).length - 1"
+                                        type="button"
+                                        class="font-semibold text-primary hover:underline"
+                                        @click="anotherBatch(r)"
+                                    >
+                                        + {{ t('Another batch') }}
+                                    </button>
+                                    <button
+                                        v-if="n > 0"
+                                        type="button"
+                                        class="text-muted-foreground hover:underline"
+                                        @click="removeEntry(e)"
+                                    >
+                                        {{ t('Remove') }}
+                                    </button>
+                                </div>
+                            </td>
+                            <td class="px-4 py-2 align-top">
+                                <div class="flex items-center gap-1.5">
+                                    <Input
+                                        v-model="e.qty"
+                                        inputmode="decimal"
+                                        class="text-right tabular-nums"
+                                        placeholder="0"
+                                        :aria-label="t('Quantity')"
+                                    />
+                                    <span
+                                        class="w-8 text-xs text-muted-foreground"
+                                        >{{ r.unit }}</span
+                                    >
+                                </div>
+                            </td>
+                            <td class="px-4 py-2 align-top">
                                 <Input
-                                    v-model="form.rows[i].qty"
+                                    v-model="e.unit_cost"
                                     inputmode="decimal"
                                     class="text-right tabular-nums"
-                                    placeholder="0"
-                                    :aria-label="t('Quantity')"
+                                    :aria-label="t('Cost / unit')"
                                 />
-                                <span
-                                    class="w-8 text-xs text-muted-foreground"
-                                    >{{ r.unit }}</span
-                                >
-                            </div>
-                        </td>
-                        <td class="px-4 py-2">
-                            <Input
-                                v-if="form.rows[i]"
-                                v-model="form.rows[i].unit_cost"
-                                inputmode="decimal"
-                                class="text-right tabular-nums"
-                                :aria-label="t('Cost / unit')"
-                            />
-                        </td>
-                        <td class="px-4 py-2 text-right tabular-nums">
-                            {{
-                                form.rows[i] && Number(form.rows[i].qty) > 0
-                                    ? formatMoney(
-                                          Number(form.rows[i].qty) *
-                                              Number(
-                                                  form.rows[i].unit_cost || 0,
-                                              ),
-                                          locale,
-                                      )
-                                    : '—'
-                            }}
-                        </td>
-                    </tr>
+                            </td>
+                            <td
+                                class="px-4 py-2 pt-4 text-right align-top tabular-nums"
+                            >
+                                {{
+                                    Number(e.qty) > 0
+                                        ? formatMoney(
+                                              Number(e.qty) *
+                                                  Number(e.unit_cost || 0),
+                                              locale,
+                                          )
+                                        : '—'
+                                }}
+                            </td>
+                        </tr>
+                    </template>
                     <tr v-if="rows.length === 0">
                         <td
                             colspan="4"
@@ -246,7 +352,7 @@ function save(): void {
             <span class="mr-auto text-sm text-muted-foreground">
                 {{
                     t(':count products · value :value', {
-                        count: filled.length,
+                        count: products,
                         value: formatMoney(value, locale),
                     })
                 }}

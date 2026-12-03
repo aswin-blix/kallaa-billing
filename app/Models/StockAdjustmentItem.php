@@ -47,4 +47,10 @@ class StockAdjustmentItem extends Model
     {
         return $this->belongsTo(Product::class);
     }
+
+    /** @return BelongsTo<StockBatch, $this> */
+    public function batch(): BelongsTo
+    {
+        return $this->belongsTo(StockBatch::class, 'batch_id');
+    }
 }

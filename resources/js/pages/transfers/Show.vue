@@ -19,6 +19,8 @@ import {
     formatMoney,
     formatQuantity,
 } from '@/lib/format';
+import { soldBatchText } from '@/lib/batches';
+import type { SoldBatch } from '@/lib/batches';
 import { transferStatus } from '@/lib/transfers';
 import { movements } from '@/routes/stock';
 import { cancel, index, receive, show } from '@/routes/transfers';
@@ -26,6 +28,7 @@ import { cancel, index, receive, show } from '@/routes/transfers';
 type Item = {
     id: string;
     product: { id: string; code: string; name: string } | null;
+    batches: SoldBatch[];
     unit: string | null;
     decimals: number;
     qty: string;
@@ -207,6 +210,12 @@ function act(): void {
                             >
                             <p class="text-xs text-muted-foreground">
                                 {{ i.product?.code }}
+                            </p>
+                            <p
+                                v-if="i.batches.length"
+                                class="text-xs text-muted-foreground"
+                            >
+                                {{ soldBatchText(i.batches, t) }}
                             </p>
                         </td>
                         <td class="px-4 py-2.5 text-right tabular-nums">

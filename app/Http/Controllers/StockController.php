@@ -154,6 +154,8 @@ class StockController extends Controller
                 'unit' => $p->unit?->short_name,
                 'decimals' => (int) ($p->unit?->getAttribute('decimals') ?? 0),
                 'purchase_price' => $p->purchase_price,
+                'mrp' => $p->mrp,
+                'track_batches' => $p->track_batches,
             ]),
             'total' => $total,
             'limit' => self::MAX_OPENING_ROWS,

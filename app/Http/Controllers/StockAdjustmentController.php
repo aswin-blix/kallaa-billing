@@ -6,11 +6,13 @@ use App\Models\Category;
 use App\Models\Product;
 use App\Models\StockAdjustment;
 use App\Models\StockAdjustmentItem;
+use App\Support\Stock\Batches;
 use App\Support\Stock\StockAdjustmentService;
 use App\Support\Tenancy\TenantContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -79,14 +81,16 @@ class StockAdjustmentController extends Controller
         $kind = $this->kind($request->query('kind'));
         $category = is_string($request->query('category')) && $request->query('category') !== '' ? $request->query('category') : null;
 
-        // A count can start from a whole category (one shelf at a time).
-        $preload = $kind === 'count' && $category
+        // A count can start from a whole category (one shelf at a time); a write-off from one product
+        // (the Expiry page's "write off").
+        $productId = is_string($request->query('product')) && Str::isUuid($request->query('product')) ? $request->query('product') : null;
+        $products = ($kind === 'count' && $category) || $productId
             ? Product::query()
                 ->where('products.is_active', true)
                 ->where('products.track_stock', true)
-                ->where(fn (Builder $w) => $w
+                ->when($productId, fn (Builder $q, string $id) => $q->whereKey($id), fn (Builder $q) => $q->where(fn (Builder $w) => $w
                     ->where('products.category_id', $category)
-                    ->orWhereIn('products.category_id', Category::query()->where('parent_id', $category)->select('id')))
+                    ->orWhereIn('products.category_id', Category::query()->where('parent_id', $category)->select('id'))))
                 ->leftJoin('product_stocks as ps', fn ($join) => $join->on('ps.product_id', '=', 'products.id')->where('ps.store_id', '=', $storeId))
                 ->select('products.*')
                 ->selectRaw('coalesce(ps.qty, 0) as stock_qty')
@@ -94,8 +98,13 @@ class StockAdjustmentController extends Controller
                 ->orderBy('products.name')
                 ->limit(self::MAX_LINES)
                 ->get()
-                ->map(fn (Product $p) => [...ProductLookupController::present($p), 'stock' => (string) $p->getAttribute('stock_qty')])
             : collect();
+        $batches = Batches::onHand($storeId, Batches::trackedIds($products));
+        $preload = $products->map(fn (Product $p) => [
+            ...ProductLookupController::present($p),
+            'stock' => (string) $p->getAttribute('stock_qty'),
+            'batches' => $batches[$p->id] ?? [],
+        ]);
 
         return Inertia::render('stock/adjustments/Form', [
             'kind' => $kind,
@@ -148,7 +157,7 @@ class StockAdjustmentController extends Controller
 
     public function show(StockAdjustment $adjustment): Response
     {
-        $adjustment->load(['items.product:id,code,name,unit_id', 'items.product.unit:id,short_name,decimals', 'createdBy:id,name']);
+        $adjustment->load(['items.product:id,code,name,unit_id', 'items.product.unit:id,short_name,decimals', 'items.batch:id,batch_no,expiry_date', 'createdBy:id,name']);
 
         return Inertia::render('stock/adjustments/Show', [
             'adjustment' => [
@@ -171,6 +180,7 @@ class StockAdjustmentController extends Controller
                     'unit_cost' => $i->unit_cost,
                     'value' => $i->value,
                     'reason' => $i->reason,
+                    'batch' => $i->batch === null ? null : ['batch_no' => $i->batch->batch_no, 'expiry_date' => $i->batch->expiry_date?->toDateString()],
                 ]),
             ],
         ]);

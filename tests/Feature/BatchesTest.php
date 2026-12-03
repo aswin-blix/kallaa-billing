@@ -7,6 +7,7 @@ use App\Models\Product;
 use App\Models\Purchase;
 use App\Models\Sale;
 use App\Models\SaleDocument;
+use App\Models\StockAdjustment;
 use App\Models\StockBatch;
 use App\Models\StockBatchChange;
 use App\Models\StockMovement;
@@ -295,6 +296,11 @@ class BatchesTest extends TestCase
         $this->assertSame(['B2' => '4.000', 'B3' => '2.000'], $this->batches(null, $branch));
         $b2 = $this->asSystem(fn () => StockBatch::query()->where('store_id', $branch->id)->where('batch_no', 'B2')->firstOrFail());
         $this->assertSame(['2027-01-31', '28.00'], [$b2->expiry_date?->toDateString(), $b2->mrp], 'Same expiry and MRP in the other store.');
+        $this->actingAs($receiver)->get(route('transfers.show', $transfer))->assertOk()
+            ->assertInertia(fn ($page) => $page->where('transfer.items.0.batches', [
+                ['batch_no' => 'B2', 'expiry_date' => '2027-01-31', 'qty' => '4.000'],
+                ['batch_no' => 'B3', 'expiry_date' => '2027-12-31', 'qty' => '2.000'],
+            ]));
 
         // Sent and cancelled: back into the same batches.
         $this->actingAs($this->manager)->post(route('transfers.store'), [
@@ -311,11 +317,26 @@ class BatchesTest extends TestCase
         $b1 = $this->asSystem(fn () => StockBatch::query()->where('batch_no', 'B1')->firstOrFail());
         $b3 = $this->asSystem(fn () => StockBatch::query()->where('batch_no', 'B3')->firstOrFail());
 
+        // "Write off" on the Expiry page opens the form with the product and every batch it holds, expired too.
+        $this->actingAs($this->manager)->get(route('stock.adjustments.create', ['kind' => 'wastage', 'product' => $this->dolo->id]))->assertOk()
+            ->assertInertia(fn ($page) => $page->has('preload', 1)
+                ->where('preload.0.batches', [
+                    ['id' => $b1->id, 'batch_no' => 'B1', 'expiry_date' => '2026-11-30', 'mrp' => '30.00', 'qty' => '5.000'],
+                    ['id' => $this->asSystem(fn () => StockBatch::query()->where('batch_no', 'B2')->value('id')), 'batch_no' => 'B2', 'expiry_date' => '2027-01-31', 'mrp' => '28.00', 'qty' => '4.000'],
+                    ['id' => $b3->id, 'batch_no' => 'B3', 'expiry_date' => '2027-12-31', 'mrp' => '30.00', 'qty' => '10.000'],
+                ]));
+        $this->actingAs($this->manager)->getJson(route('products.lookup', ['q' => 'dolo', 'batches' => 1]))
+            ->assertJsonPath('data.0.batches.0.batch_no', 'B1')->assertJsonCount(3, 'data.0.batches');
+        $this->actingAs($this->manager)->getJson(route('products.lookup', ['q' => 'dolo']))->assertJsonMissingPath('data.0.batches');
+
         $this->actingAs($this->manager)->post(route('stock.adjustments.store'), [
             'kind' => 'wastage', 'adjusted_on' => now()->toDateString(),
             'lines' => [['product_id' => $this->dolo->id, 'batch_id' => $b1->id, 'qty' => 5, 'reason' => 'expired']],
         ])->assertSessionHasNoErrors();
         $this->assertSame('0.000', $this->batches()['B1']);
+        $writeOff = $this->asSystem(fn () => StockAdjustment::query()->latest('created_at')->latest('id')->firstOrFail());
+        $this->actingAs($this->manager)->get(route('stock.adjustments.show', $writeOff))
+            ->assertInertia(fn ($page) => $page->where('adjustment.items.0.batch', ['batch_no' => 'B1', 'expiry_date' => '2026-11-30']));
 
         // A count of one batch sets that batch; the same product twice by the same batch is refused.
         $this->actingAs($this->manager)->post(route('stock.adjustments.store'), [
@@ -328,6 +349,31 @@ class BatchesTest extends TestCase
         ])->assertSessionHasNoErrors();
         $this->assertSame(['B1' => '0.000', 'B2' => '4.000', 'B3' => '9.000'], $this->batches());
         $this->assertSame('13.000', $this->stockQty($this->dolo));
+    }
+
+    public function test_opening_stock_can_be_entered_batch_by_batch(): void
+    {
+        $this->actingAs($this->manager)->get(route('stock.opening'))->assertOk()
+            ->assertInertia(fn ($page) => $page->where('rows.0.track_batches', true)->where('rows.0.mrp', '30.00'));
+
+        $this->actingAs($this->manager)->post(route('stock.opening.store'), [
+            'as_of' => now()->toDateString(),
+            'rows' => [['product_id' => $this->dolo->id, 'qty' => 3, 'unit_cost' => 20, 'batch_no' => 'X1', 'expiry_date' => null]],
+        ])->assertSessionHasErrors('rows.0.expiry_date');
+
+        $this->actingAs($this->manager)->post(route('stock.opening.store'), [
+            'as_of' => now()->toDateString(),
+            'rows' => [
+                ['product_id' => $this->dolo->id, 'qty' => 3, 'unit_cost' => 20, 'batch_no' => 'x1', 'expiry_date' => '2027-03-31', 'mrp' => 29],
+                ['product_id' => $this->dolo->id, 'qty' => 7, 'unit_cost' => 21, 'batch_no' => 'X2', 'expiry_date' => '2027-09-30', 'mrp' => null],
+                ['product_id' => $this->dolo->id, 'qty' => 2, 'unit_cost' => 20, 'batch_no' => null, 'expiry_date' => null, 'mrp' => null],
+            ],
+        ])->assertSessionHasNoErrors();
+
+        $this->assertSame(['' => '2.000', 'X1' => '3.000', 'X2' => '7.000'], $this->batches(), 'Stock of unknown age goes to "no batch".');
+        $this->assertSame('12.000', $this->stockQty($this->dolo));
+        $x2 = $this->asSystem(fn () => StockBatch::query()->where('batch_no', 'X2')->firstOrFail());
+        $this->assertSame('30.00', $x2->mrp, 'No MRP typed: the product\'s MRP.');
     }
 
     public function test_an_offline_bill_is_kept_even_without_enough_good_stock(): void

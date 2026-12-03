@@ -10,6 +10,7 @@ import {
     formatMoney,
     formatQuantity,
 } from '@/lib/format';
+import { expiryText } from '@/lib/batches';
 import { reasonLabels } from '@/lib/stock';
 import { movements } from '@/routes/stock';
 import { index, show } from '@/routes/stock/adjustments';
@@ -17,6 +18,7 @@ import { index, show } from '@/routes/stock/adjustments';
 type Item = {
     id: string;
     product: { id: string; code: string; name: string } | null;
+    batch: { batch_no: string | null; expiry_date: string | null } | null;
     unit: string | null;
     decimals: number;
     qty_before: string;
@@ -136,6 +138,20 @@ const signed = (v: string, decimals: number) =>
                             >
                             <p class="text-xs text-muted-foreground">
                                 {{ i.product?.code }}
+                                <template v-if="i.batch">
+                                    ·
+                                    <template v-if="i.batch.batch_no"
+                                        >{{ t('Batch') }}
+                                        {{ i.batch.batch_no }} ·
+                                        {{ t('Exp') }}
+                                        {{
+                                            expiryText(i.batch.expiry_date)
+                                        }}</template
+                                    >
+                                    <template v-else>{{
+                                        t('No batch')
+                                    }}</template>
+                                </template>
                             </p>
                         </td>
                         <td

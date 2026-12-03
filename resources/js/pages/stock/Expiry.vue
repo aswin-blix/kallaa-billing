@@ -1,6 +1,12 @@
 <script setup lang="ts">
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
-import { CalendarClock, History, PencilLine, Search } from '@lucide/vue';
+import {
+    CalendarClock,
+    History,
+    PencilLine,
+    Search,
+    Trash2,
+} from '@lucide/vue';
 import { ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
 import Pagination from '@/components/Pagination.vue';
@@ -18,6 +24,7 @@ import { Label } from '@/components/ui/label';
 import { useTrans } from '@/composables/useTrans';
 import { formatDate, formatMoney, formatQuantity } from '@/lib/format';
 import { expiry, movements } from '@/routes/stock';
+import { create as newAdjustment } from '@/routes/stock/adjustments';
 import { update as updateBatch } from '@/routes/stock/batches';
 
 type Show = 'all' | 'expired' | '30' | '60' | '90';
@@ -255,7 +262,7 @@ function saveEdit(): void {
                         <th class="px-4 py-3 text-right">{{ t('On hand') }}</th>
                         <th class="px-4 py-3 text-right">MRP</th>
                         <th class="px-4 py-3 text-right">{{ t('Value') }}</th>
-                        <th class="w-12 px-4 py-3"></th>
+                        <th class="w-24 px-4 py-3"></th>
                     </tr>
                 </thead>
                 <tbody class="divide-y">
@@ -313,7 +320,26 @@ function saveEdit(): void {
                         >
                             {{ money(r.value) }}
                         </td>
-                        <td class="px-4 py-2.5 text-right">
+                        <td class="px-4 py-2.5 text-right whitespace-nowrap">
+                            <Button
+                                v-if="(r.days_left ?? 0) < 0"
+                                variant="ghost"
+                                size="icon"
+                                as-child
+                                :aria-label="t('Write off')"
+                                :title="t('Write off')"
+                                ><Link
+                                    :href="
+                                        newAdjustment({
+                                            query: {
+                                                kind: 'wastage',
+                                                product: r.product_id,
+                                            },
+                                        })
+                                    "
+                                    ><Trash2
+                                        class="size-4 text-destructive" /></Link
+                            ></Button>
                             <Button
                                 variant="ghost"
                                 size="icon"

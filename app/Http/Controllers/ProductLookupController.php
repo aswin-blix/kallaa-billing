@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Product;
 use App\Models\ProductStock;
+use App\Support\Stock\Batches;
 use App\Support\Tenancy\TenantContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -25,13 +26,23 @@ class ProductLookupController extends Controller
             ->limit(20)
             ->get();
 
+        $storeId = $context->requireCurrentStoreId();
         $stock = ProductStock::query()
-            ->where('store_id', $context->requireCurrentStoreId())
+            ->where('store_id', $storeId)
             ->whereIn('product_id', $products->pluck('id'))
             ->pluck('qty', 'product_id');
 
+        // Stock counts, write-offs and transfers ask for the batches on hand (Phase 12E).
+        $batches = $request->boolean('batches')
+            ? Batches::onHand($storeId, Batches::trackedIds($products))
+            : null;
+
         return response()->json([
-            'data' => $products->map(fn (Product $p) => [...self::present($p), 'stock' => $stock[$p->id] ?? '0.000'])->values(),
+            'data' => $products->map(fn (Product $p) => [
+                ...self::present($p),
+                'stock' => $stock[$p->id] ?? '0.000',
+                ...($batches === null ? [] : ['batches' => $batches[$p->id] ?? []]),
+            ])->values(),
         ]);
     }
 

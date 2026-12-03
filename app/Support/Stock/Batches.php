@@ -2,6 +2,7 @@
 
 namespace App\Support\Stock;
 
+use App\Models\Product;
 use App\Models\StockMovement;
 use Illuminate\Support\Facades\DB;
 
@@ -102,6 +103,58 @@ final class Batches
         );
 
         return $row === null ? null : ['mrp' => StockLedger::dec($row->mrp, 2), 'batch_no' => $row->batch_no];
+    }
+
+    /**
+     * The ids of the batch-tracked products among these.
+     *
+     * @param  iterable<Product>  $products
+     * @return list<string>
+     */
+    public static function trackedIds(iterable $products): array
+    {
+        $ids = [];
+        foreach ($products as $product) {
+            if ($product->track_batches) {
+                $ids[] = $product->id;
+            }
+        }
+
+        return $ids;
+    }
+
+    /**
+     * For stock counts, write-offs and transfers: every batch row of these products in the store that
+     * holds stock, expired ones too, "no batch" first and then by expiry. The "no batch" row is listed
+     * when it is not zero (it may be below zero).
+     *
+     * @param  list<string>  $productIds
+     * @return array<string, list<array{id: string, batch_no: string|null, expiry_date: string|null, mrp: string|null, qty: string}>>
+     */
+    public static function onHand(string $storeId, array $productIds): array
+    {
+        if ($productIds === []) {
+            return [];
+        }
+        $rows = DB::select(
+            'SELECT b.id, b.product_id, b.batch_no, b.expiry_date, b.mrp, b.qty FROM stock_batches b
+             JOIN products p ON p.id = b.product_id AND p.track_batches
+             WHERE b.store_id = ? AND b.product_id = ANY (?::uuid[]) AND (b.qty > 0 OR (b.batch_no IS NULL AND b.qty <> 0))
+             ORDER BY b.product_id, (b.batch_no IS NOT NULL), b.expiry_date NULLS LAST, b.created_at, b.id',
+            [$storeId, '{'.implode(',', array_unique($productIds)).'}'],
+        );
+        $out = [];
+        foreach ($rows as $r) {
+            $out[(string) $r->product_id][] = [
+                'id' => (string) $r->id,
+                'batch_no' => $r->batch_no,
+                'expiry_date' => $r->expiry_date,
+                'mrp' => $r->mrp === null ? null : StockLedger::dec($r->mrp, 2),
+                'qty' => StockLedger::dec($r->qty, 3),
+            ];
+        }
+
+        return $out;
     }
 
     /**
