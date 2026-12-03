@@ -2,6 +2,7 @@ import type { InertiaLinkProps } from '@inertiajs/vue3';
 import type { LucideIcon } from '@lucide/vue';
 import {
     Building2,
+    CalendarClock,
     CloudOff,
     ClipboardCheck,
     Plus,
@@ -66,6 +67,7 @@ import { index as reportsIndex } from '@/routes/reports';
 import { index as salesIndex } from '@/routes/sales';
 import { index as staffIndex } from '@/routes/staff';
 import {
+    expiry as stockExpiry,
     index as stockIndex,
     movements as stockMovements,
 } from '@/routes/stock';
@@ -184,6 +186,14 @@ export const appNavigation: AppNavGroup[] = [
                 permission: 'stock.manage',
                 feature: 'stock',
                 keywords: 'ledger history in out',
+            },
+            {
+                title: 'Expiry',
+                icon: CalendarClock,
+                href: stockExpiry(),
+                permission: 'stock.manage',
+                feature: 'batches',
+                keywords: 'batch expired expiring near expiry medicine mrp',
             },
             {
                 title: 'Purchases',

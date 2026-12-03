@@ -33,6 +33,7 @@ use App\Http\Controllers\SaleReturnController;
 use App\Http\Controllers\StaffController;
 use App\Http\Controllers\StockAdjustmentController;
 use App\Http\Controllers\StockController;
+use App\Http\Controllers\StockExpiryController;
 use App\Http\Controllers\StockTransferController;
 use App\Http\Controllers\SyncReviewController;
 use App\Http\Controllers\WorkspaceController;
@@ -245,6 +246,8 @@ Route::middleware(['auth', 'shop'])->group(function () {
 
             Route::get('stock', [StockController::class, 'index'])->name('stock.index');
             Route::get('stock/movements', [StockController::class, 'movements'])->name('stock.movements');
+            Route::get('stock/expiry', [StockExpiryController::class, 'index'])->name('stock.expiry');
+            Route::put('stock/batches/{batch}', [StockExpiryController::class, 'update'])->whereUuid('batch')->name('stock.batches.update');
             Route::get('stock/opening', [StockController::class, 'opening'])->name('stock.opening');
             Route::post('stock/opening', [StockController::class, 'storeOpening'])->name('stock.opening.store');
             Route::get('stock/adjustments', [StockAdjustmentController::class, 'index'])->name('stock.adjustments.index');

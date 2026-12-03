@@ -31,7 +31,7 @@ import { index as purchasesIndex } from '@/routes/purchases';
 import { index as receiptsIndex } from '@/routes/receipts';
 import { index as reorderIndex } from '@/routes/reorder';
 import { index as reportsIndex } from '@/routes/reports';
-import { index as stockIndex } from '@/routes/stock';
+import { expiry as stockExpiry, index as stockIndex } from '@/routes/stock';
 import { switchMethod } from '@/routes/stores';
 import { update as saveBusinessType } from '@/routes/business-type';
 import { index as transfersIndex } from '@/routes/transfers';
@@ -48,6 +48,8 @@ type Stats = {
     attention: {
         outOfStock: number;
         lowStock: number;
+        expiredBatches: number;
+        expiringBatches: number;
         customerDue: string;
         supplierDue: string;
         transfersWaiting: number;
@@ -186,7 +188,7 @@ type AttentionItem = {
     icon: LucideIcon;
     label: string;
     value: string;
-    href: ReturnType<typeof stockIndex>;
+    href: ReturnType<typeof stockIndex> | ReturnType<typeof stockExpiry>;
     tone: 'warn' | 'plain';
 };
 const attention = computed<AttentionItem[]>(() => {
@@ -200,6 +202,17 @@ const attention = computed<AttentionItem[]>(() => {
             value: `${a.outOfStock} / ${a.lowStock}`,
             href: reorderIndex(),
             tone: a.outOfStock > 0 ? 'warn' : 'plain',
+        });
+    }
+    if (a.expiredBatches + a.expiringBatches > 0 && can('stock.manage')) {
+        items.push({
+            icon: CalendarClock,
+            label: 'Expired / expiring in 30 days',
+            value: `${a.expiredBatches} / ${a.expiringBatches}`,
+            href: stockExpiry({
+                query: { show: a.expiredBatches > 0 ? 'expired' : '30' },
+            }),
+            tone: a.expiredBatches > 0 ? 'warn' : 'plain',
         });
     }
     if (a.transfersWaiting > 0 && can('stock.manage')) {

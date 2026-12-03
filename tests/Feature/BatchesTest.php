@@ -8,6 +8,7 @@ use App\Models\Purchase;
 use App\Models\Sale;
 use App\Models\SaleDocument;
 use App\Models\StockBatch;
+use App\Models\StockBatchChange;
 use App\Models\StockMovement;
 use App\Models\StockTransfer;
 use App\Models\Store;
@@ -334,6 +335,51 @@ class BatchesTest extends TestCase
         $this->purchase('B2', '2027-01-31', 2, '28')->assertSessionHasNoErrors();
         $this->inShop($this->shop, fn () => DB::transaction(fn () => app(StockLedger::class)->move($this->dolo, ['type' => 'sale', 'qty' => '-5', 'allow_negative' => true])));
         $this->assertSame(['' => '-3.000', 'B2' => '0.000'], $this->batches(), 'Only the "no batch" row goes below zero.');
+    }
+
+    public function test_the_expiry_page_lists_batches_and_a_wrong_expiry_or_mrp_can_be_corrected(): void
+    {
+        $this->threeBatches(); // today 2026-12-03: B1 expired, B2 in 59 days, B3 in 393 days
+
+        $this->actingAs($this->manager)->get(route('stock.expiry'))->assertOk()
+            ->assertInertia(fn ($page) => $page->component('stock/Expiry')
+                ->where('rows.data.0.batch_no', 'B1')->where('rows.data.0.days_left', -3)->where('rows.data.0.value', '100.00')
+                ->where('rows.data.1.batch_no', 'B2')->where('rows.data.1.days_left', 59)
+                ->where('rows.data.2.batch_no', 'B3')
+                ->where('summary.expired', ['count' => 1, 'value' => '100.00'])
+                ->where('summary.within30.count', 0)
+                ->where('summary.within90', ['count' => 1, 'value' => '80.00']));
+        $this->actingAs($this->manager)->get(route('stock.expiry', ['show' => 'expired']))->assertInertia(fn ($page) => $page->has('rows.data', 1)->where('rows.data.0.batch_no', 'B1'));
+        $this->actingAs($this->manager)->get(route('stock.expiry', ['show' => '60']))->assertInertia(fn ($page) => $page->has('rows.data', 1)->where('rows.data.0.batch_no', 'B2'));
+        $this->actingAs($this->manager)->get(route('stock.expiry', ['search' => 'b3']))->assertInertia(fn ($page) => $page->has('rows.data', 1)->where('rows.data.0.batch_no', 'B3'));
+        $this->actingAs($this->manager)->get(route('dashboard'))->assertInertia(fn ($page) => $page->where('stats.attention.expiredBatches', 1)->where('stats.attention.expiringBatches', 0));
+        $this->actingAs($this->cashier)->get(route('stock.expiry'))->assertForbidden();
+
+        // B1's expiry was typed wrong: once corrected, its goods can be sold again, first.
+        $b1 = $this->asSystem(fn () => StockBatch::query()->where('batch_no', 'B1')->firstOrFail());
+        $this->actingAs($this->cashier)->put(route('stock.batches.update', $b1), ['expiry_date' => '2026-12-31', 'mrp' => '27'])->assertForbidden();
+        $this->actingAs($this->manager)->put(route('stock.batches.update', $b1), ['expiry_date' => '2026-12-31', 'mrp' => '27'])->assertSessionHasNoErrors();
+        $this->actingAs($this->manager)->put(route('stock.batches.update', $b1), ['expiry_date' => '2026-12-31', 'mrp' => '27'])->assertSessionHasNoErrors();
+        $changes = $this->asSystem(fn () => StockBatchChange::query()->orderBy('field')->get());
+        $this->assertSame([['expiry_date', '2026-11-30', '2026-12-31', $this->manager->id], ['mrp', '30.00', '27.00', $this->manager->id]],
+            $changes->map(fn (StockBatchChange $c) => [$c->field, $c->old_value, $c->new_value, $c->changed_by])->all(), 'Each change is kept once, with who made it.');
+        $this->actingAs($this->manager)->put(route('stock.batches.update', $b1), ['expiry_date' => '31/12/2026'])->assertSessionHasErrors('expiry_date');
+
+        $this->bill([['product_id' => $this->dolo->id, 'qty' => 1]])->assertSessionHasNoErrors();
+        $this->assertSame('4.000', $this->batches()['B1']);
+        $this->assertSame('27.00', $this->lastSale()->items[0]->rate);
+
+        // The history can't be rewritten, and another store sees none of it.
+        try {
+            $this->inShop($this->shop, fn () => DB::transaction(fn () => DB::update("UPDATE stock_batch_changes SET new_value = '2030-01-01'")));
+            $this->fail('A batch correction was rewritten.');
+        } catch (QueryException) {
+            $this->addToAssertionCount(1);
+        }
+        $branch = $this->storeWithLicence(['account_id' => $this->shop->account_id, 'name' => 'Branch', 'invoice_prefix' => 'BR']);
+        $this->assertSame(2, $this->inShop($this->shop, fn () => DB::table('stock_batch_changes')->count()));
+        $this->assertSame(0, $this->inShop($branch, fn () => DB::table('stock_batch_changes')->count()));
+        $this->assertSame(0, $this->inShop($this->storeWithLicence(), fn () => DB::table('stock_batch_changes')->count()));
     }
 
     public function test_the_database_keeps_batches_and_stock_in_step(): void

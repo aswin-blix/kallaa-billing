@@ -180,8 +180,12 @@ class DashboardController extends Controller
         $today = now()->toDateString();
         $closedToday = DayClosing::query()->where('store_id', $storeId)->whereDate('closing_date', $today)->exists();
 
+        $expiry = StockExpiryController::summary($storeId, $today);
+
         return [
             'outOfStock' => (int) ($stock->out_count ?? 0),
+            'expiredBatches' => $expiry['expired']['count'],
+            'expiringBatches' => $expiry['within30']['count'],
             'lowStock' => (int) ($stock->low_count ?? 0),
             'customerDue' => StockLedger::dec((string) $customerDue, 2),
             'supplierDue' => StockLedger::dec((string) $supplierDue, 2),
