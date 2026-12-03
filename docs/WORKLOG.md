@@ -3,6 +3,17 @@
 > Append-only, newest entry at the top. One entry per working session or phase step: what was done, checks run, problems hit and how they were fixed, what is left.
 > Format: `## YYYY-MM-DD — short title`.
 
+## 2026-12-03 — Phase 12C built: office invoice, quotation, sales order, delivery challan
+
+- Owner said "continue" in a new chat after 12B; taken as the go-ahead for 12C (next in the agreed order).
+- Built: `sale_documents` / `sale_document_items` (store RLS, no DELETE except lines of an open quotation or order), `SaleDocumentService` (create from scratch or from an earlier document, change open quotations / orders, cancel), `SaleService::createInOffice` (no counter, store's 0 series, part unpaid with a due date, from a challan without a second stock out), `SaleDocumentController`, pages `documents/Index`, `Form`, `Show`, `SellItemPicker`, A4 print, `documents.manage` ability, `documents` business feature, menu items, bills list / page / print showing office invoices, due dates and the source. Migration `000100` (2026-12-03). Tamil texts. Decisions #81–85.
+- Answered the open question from the Phase 12 proposal: a delivery challan takes stock out; the bill from it must keep its items, quantities and customer.
+- Tests: 7 new PHP tests (`SaleDocumentsTest`), 4 Vitest (`documents.test.ts`); two 12A tests updated (services now have the `documents` feature). 268 PHP and 283 Vitest in all; all six checks pass.
+- Problems hit: `sales_mode_check` only allowed the counter screens (found by the tests; the migration now widens it and adds `sales_office_check`). The local database had run the first version of the migration and a rollback was not possible once a challan had moved stock, so the two constraint statements were applied to the local database by hand; `down()` now uses IF EXISTS. In the browser the "saved" pop-up covered the Save button (buttons moved to the left, as on the 12B price list page), the CGST/SGST note showed for a store without a GSTIN, and print column headings were left-aligned; all fixed.
+- Browser check (SK Group owner, port 8010, account set to Wholesale for the check): quotation → challan → office invoice SK10/2627/0001 with "to be paid by", practice e-invoice registered, "Made from" link; SK Fresh challan refused for lack of stock; phone width, Tamil, A4 challan print. Afterwards the invoice, challan and both quotations were cancelled (stock and Lakshmi Mess's due back) and SK Group set back to "not answered".
+- Diagram: billing box now "Billing + documents" (SaleService, SaleDocumentService, EinvoiceService); re-pinned to 85e4ce9.
+- Left: owner check of 12A, 12B and 12C; then 12D (returns) when asked.
+
 ## 2026-12-02 — Phase 12B built: price lists
 
 - Owner said "go ahead with 12B".

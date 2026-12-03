@@ -48,7 +48,7 @@ It uses the old HSBill app (https://sivatask.free.nf) as a **functional referenc
 | 9   | Offline PWA              | 🔍 Awaiting owner check                                                                         | See "Phase 9 scope" below                                                                                                                                                                      |
 | 10  | GST filing and e-invoice | 🔍 10A awaiting owner check · 10B built in practice mode, IRIS connection waits for credentials | See "Phase 10 scope" below                                                                                                                                                                     |
 | 11  | Launch                   | Not started                                                                                     | Hostinger KVM 1 setup, CloudPanel, Postgres/Redis tuning for 4 GB ([SIZING.md](SIZING.md)), backups, domain kallaa.in — only after the owner confirms                                          |
-| 12  | Other trades (India)     | 🔍 12A, 12B awaiting owner check · 12C–12E not started                                          | Wholesale, services and medical stores on the same core. See "Phase 12 proposal" below                                                                                                         |
+| 12  | Other trades (India)     | 🔍 12A, 12B, 12C awaiting owner check · 12D–12E not started                                     | Wholesale, services and medical stores on the same core. See "Phase 12 proposal" below                                                                                                         |
 
 Status values: `Not started`, `⏭ Next`, `🚧 In progress`, `🔍 Awaiting owner check`, `✅ Done`.
 
@@ -143,7 +143,7 @@ Owner's choices (2026-12-02): build 10A first, then 10B; plan 10B for the IRIS I
 
 ### Phase 12 proposal (wholesale, services, medical stores)
 
-Owner's choices (2026-12-02): India only; wholesale and services first, medical stores as an example customer. Order agreed: 12A → 12B → 12C → 12D → 12E. 12A and 12B built 2026-12-02 (see "as built" below); the others are not started. The owner asked for the plan to be confirmed against the code before any building, and for it to stay easy to use. Checked by reading the code, not by building; sizes are rough.
+Owner's choices (2026-12-02): India only; wholesale and services first, medical stores as an example customer. Order agreed: 12A → 12B → 12C → 12D → 12E. 12A and 12B built 2026-12-02, 12C built 2026-12-03 (see "as built" below); 12D and 12E are not started. The owner asked for the plan to be confirmed against the code before any building, and for it to stay easy to use. Checked by reading the code, not by building; sizes are rough.
 
 | Step | What                                                  | Checked against the code                                                                                                                                                                            | Size   |
 | ---- | ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
@@ -160,7 +160,7 @@ Ease-of-use rules for every step:
 - Follow-on documents start from the earlier one: "Make bill" on a quotation, "Return items" on a bill.
 - Plain words, English and Tamil, checked at phone width.
 
-Open questions: whether a delivery challan takes stock out before the bill; refunds on a return (cash back or reduce the due); medical-store legal needs (drug licence number on bills, Schedule H register) need checking with a pharmacist or accountant; returns, quotations and batch choice stay online-only at first.
+Open questions: refunds on a return (cash back or reduce the due); medical-store legal needs (drug licence number on bills, Schedule H register) need checking with a pharmacist or accountant; returns, quotations and batch choice stay online-only at first.
 
 **12A — business type and service items — as built (2026-12-02)**:
 
@@ -181,6 +181,19 @@ Open questions: whether a delivery challan takes stock out before the bill; refu
 - **Bill**: remembers which list was used (`sales.price_list_name`) and shows it on the bill page.
 - A switched-off list means normal prices. A list that customers are on can't be deleted, only switched off.
 - Not in 12B: quantity breaks (cheaper from 10 pieces), lists with start / end dates, per-store fixed rates, a list per store or counter, putting many customers on a list at once, printing a rate card. Weighing-scale labels that carry a price still divide by the normal price.
+
+**12C — office invoice, quotation, sales order, delivery challan — as built (2026-12-03)**:
+
+- **Who and where**: owners and managers (`documents.manage`), from the back office, no counter needed. Menu items **Billing → New invoice** and **Billing → Quotes, orders & challans** show for other shops, wholesale, services, and goods and services; a grocery shop or medical store (and an unanswered account) sees nothing new, though the pages still open.
+- **One form for all four**: customer from the list (their price list applies by itself) or a typed name and phone; items from this store's catalogue at the customer's rate; rate, discount % and a discount on the total for anyone allowed to change prices. Amounts are worked out exactly as on a bill, so the bill made later has the same total.
+- **Quotation** (`SK10/2627/Q0001`): "offer valid until" (15 days by default); shown as Expired after that. Changes nothing in stock or accounts; can be changed while open.
+- **Sales order** (`O0001`): the customer agreed; no stock reserved; can be changed while open.
+- **Delivery challan** (`D0001`): the goods leave, so stock goes down when it is saved (at average cost) and comes back if it is cancelled. Can't be changed, only cancelled. Prints "Not a tax invoice" and a receiver's signature line.
+- **Office invoice** (`SK10/2627/0001`, the store's "0" series; counters never use 0): a normal tax invoice / bill of supply in Bills, GST returns and e-invoices. "Received now" is optional (one payment, never more than the invoice); the rest goes on the customer's account with a "to be paid by" date (7 / 15 / 30 days buttons). Unpaid money needs a customer from the list and respects their credit limit. Bills list shows "Office" and the due date (red once overdue); the bill page says "To be paid by" / "Overdue since" and "Made from".
+- **One click to the next step**: quotation → order, challan or bill; order → challan or bill; challan → bill. The earlier document becomes Done and links both ways. A document can be used once; cancelling what was made from it opens it again (cancelling a bill made from a challan leaves the goods out, so the challan is open to bill again or cancel).
+- **Bill from a challan**: same customer, same items and quantities in the same order (only rates and discounts may change); no second stock out; profit uses the challan's cost.
+- **Print / PDF**: an A4 page for each document (WhatsApp sends the lines and total as text); the invoice uses the existing bill print with due date and reference.
+- Not in 12C: part deliveries or part billing of an order (whole documents only), editing a challan, backdating, quotation PDFs sent as files, terms-and-conditions templates, stock reserved by orders, overdue reminders, a dues-by-age report, sale returns (12D). Documents are online-only.
 
 ## Verification for every phase
 

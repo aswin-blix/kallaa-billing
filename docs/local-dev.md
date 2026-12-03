@@ -170,8 +170,18 @@ Local data: Murugan Stores is back to "not answered" after the 2026-12-02 check.
 
 Local data: no price list is set up in the demo data (the test list from the 2026-12-02 check was removed).
 
+## Trying quotations, challans and office invoices (Phase 12C)
+
+1. Log in as an owner and set **Store → Business type** to Wholesale (or Services, Goods and services, Other shop): **Billing** now shows **New invoice** and **Quotes, orders & challans**. (The pages open by URL for any type.)
+2. **Quotes, orders & challans → New quotation**: pick a customer (or type a name), add items, **Save**. On the quotation: **Make order**, **Make delivery challan** or **Make bill**.
+3. A delivery challan takes the goods out of stock (see **Stock movements**). **Make bill** from it: items and quantities are fixed, rates can change; pick a "to be paid by" date and save. The bill opens with "Made from" and "To be paid by"; Lakshmi Mess's due goes up.
+4. Cancel the bill: the challan is open again with the goods still out. Cancel the challan: stock comes back and the quotation or order is open again.
+5. **Print / PDF** on any document gives the A4 page.
+
+Local data: no documents are left from the 2026-12-03 check (everything made was cancelled: quotations SK10/2627/Q0001 and SK20/2627/Q0001, challan SK10/2627/D0001, office invoice SK10/2627/0001, so the next numbers are 0002); SK Group is back to "not answered".
+
 ## Bill numbers
 
 `{store prefix}{counter}/{financial year}/{number}`, e.g. `SK1A/2627/0123` — store SK1, counter A, FY 2026-27, bill 123.
 Each counter has its own series, so offline counters never clash, and numbers never exceed GST's 16-character limit.
-Back-office documents use series `0`: purchases `SK10/2627/0001`, receipts `R0001`, credit notes `C0001`, expenses `E0001`, stock counts / wastage `A0001`, processing `Y0001`, transfers `T0001` (the letter keeps them apart).
+Back-office documents use series `0`: purchases `SK10/2627/0001`, office invoices (a separate list) `SK10/2627/0001`, quotations `Q0001`, sales orders `O0001`, delivery challans `D0001`, receipts `R0001`, credit notes `C0001`, expenses `E0001`, stock counts / wastage `A0001`, processing `Y0001`, transfers `T0001` (the letter keeps them apart).

@@ -152,6 +152,13 @@ Account (a business)  ──<  Store (a shop, login_code e.g. SKS1, invoice_pref
 - Billing screen: customers carry `price_list_id`; the list comes from the offline catalogue (`priceLists`) or `GET billing/price-lists/{priceList}` (`billing.price-list`). `Bill.priceList` is kept in localStorage with the cart; `reprice()` moves lines still at the old rate.
 - Back office: `PriceListController` (`price-lists.*` under `masters.manage`): index, show (sellable products of the current store with rule and fixed rate, 50 a page), update, destroy, `saveItems` (up to 200 rows, empty = remove, MRP check). Customer field in `MasterResources::party()`.
 
+## Desk documents and office invoices (Phase 12C)
+
+- Tables: `sale_documents` (kind quotation / order / challan, status open / done / cancelled, customer snapshot, totals like `sales`, `source_document_id`, `next_document_id`, `sale_id`) and `sale_document_items` (lines like `sale_items`, `unit_cost` = challan cost); both store RLS, composite FKs, no DELETE for the app role except lines of an open quotation or order (restrictive policy). `sales.due_date`, `sales.source_document_id`; `sales_mode_check` allows `office`, `sales_office_check` ties mode `office` to counter code `0` and no device. Movement types `challan`, `challan_cancel`. Migration `2026_12_03_000100`.
+- `App\Support\Sales\SaleDocumentService`: create (optionally from a source document, locked, must be open and allowed by `SaleDocument::NEXT`), update (open quotation / order), cancel (challan stock back through `StockLedger`, source reopened). Lines priced like a bill (`PriceLists`, `SaleCalculator`); numbers from `DocumentNumber` with marks Q / O / D.
+- `SaleService::createInOffice` → `store()` with `$counter = null`: number `next('sale', '0')`, mode `office`, optional source document locked after the customer (customer → document → stock); from a challan the lines must match it, stock is not moved and `unit_cost` comes from the challan. `cancel()` reopens the source document.
+- `SaleDocumentController` (`documents.*`, `invoices.create/store`, under `documents.manage` + `billing.use`): pages `documents/Index`, `Form` (one form for all four kinds, uses `billing.lookup`, `billing.customers`, `billing.price-list`), `Show`; A4 print `resources/views/receipts/document.blade.php`. Helpers `resources/js/lib/documents.ts`.
+
 ## Admin panel (Phase 8)
 
 - Routes `/admin/*` (`admin.` names) use `auth`, `platform.admin` (`EnsurePlatformAdmin`: 403 unless `is_platform_admin`, then runs the request inside `TenantContext::runAsSystem`) and `RequirePassword`. `EnsurePlatformAdmin` is in the middleware priority list before `SubstituteBindings`, so `{account}` / `{store}` bind inside the system context.
