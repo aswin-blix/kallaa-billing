@@ -180,6 +180,16 @@ Local data: no price list is set up in the demo data (the test list from the 202
 
 Local data: no documents are left from the 2026-12-03 check (everything made was cancelled: quotations SK10/2627/Q0001 and SK20/2627/Q0001, challan SK10/2627/D0001, office invoice SK10/2627/0001, so the next numbers are 0002); SK Group is back to "not answered".
 
+## Trying returns (Phase 12D)
+
+1. Log in as an owner (or manager), open a bill from **Bills** and press **Return items**.
+2. Enter how many came back (or **Return everything**), keep **Put back in stock** ticked for goods that can be sold again, pick how the money is paid back, then **Save credit note**. On a credit bill the amount comes off what the customer owes first.
+3. The bill shows the returned quantities and a Returns list; **Print** gives the A4 credit note. If the bill had an e-invoice, a practice credit note e-invoice is registered too.
+4. For a supplier: open a posted purchase, **Return items**, save the debit note; stock goes down and so does what the store owes the supplier.
+5. See it in **Reports** (sales summary, item sales, GST), **GST filing** (GSTR-1 credit notes) and **Day closing** (cash given back).
+
+Local data: returns are final, so the 2026-12-03 check left credit note SK10/2627/C0001 (1 oil from bill SK1A/2627/0010, ₹195 paid back in cash, practice e-invoice) and debit note SK10/2627/P0001 (2 oil from purchase SK10/2627/0001, ₹362 off what SK Supermarket owes) in SK Supermarket.
+
 ## Bill numbers
 
 `{store prefix}{counter}/{financial year}/{number}`, e.g. `SK1A/2627/0123` — store SK1, counter A, FY 2026-27, bill 123.

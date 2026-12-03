@@ -48,7 +48,7 @@ It uses the old HSBill app (https://sivatask.free.nf) as a **functional referenc
 | 9   | Offline PWA              | 🔍 Awaiting owner check                                                                         | See "Phase 9 scope" below                                                                                                                                                                      |
 | 10  | GST filing and e-invoice | 🔍 10A awaiting owner check · 10B built in practice mode, IRIS connection waits for credentials | See "Phase 10 scope" below                                                                                                                                                                     |
 | 11  | Launch                   | Not started                                                                                     | Hostinger KVM 1 setup, CloudPanel, Postgres/Redis tuning for 4 GB ([SIZING.md](SIZING.md)), backups, domain kallaa.in — only after the owner confirms                                          |
-| 12  | Other trades (India)     | 🔍 12A, 12B, 12C awaiting owner check · 12D–12E not started                                     | Wholesale, services and medical stores on the same core. See "Phase 12 proposal" below                                                                                                         |
+| 12  | Other trades (India)     | 🔍 12A–12D awaiting owner check · 12E not started                                               | Wholesale, services and medical stores on the same core. See "Phase 12 proposal" below                                                                                                         |
 
 Status values: `Not started`, `⏭ Next`, `🚧 In progress`, `🔍 Awaiting owner check`, `✅ Done`.
 
@@ -143,7 +143,7 @@ Owner's choices (2026-12-02): build 10A first, then 10B; plan 10B for the IRIS I
 
 ### Phase 12 proposal (wholesale, services, medical stores)
 
-Owner's choices (2026-12-02): India only; wholesale and services first, medical stores as an example customer. Order agreed: 12A → 12B → 12C → 12D → 12E. 12A and 12B built 2026-12-02, 12C built 2026-12-03 (see "as built" below); 12D and 12E are not started. The owner asked for the plan to be confirmed against the code before any building, and for it to stay easy to use. Checked by reading the code, not by building; sizes are rough.
+Owner's choices (2026-12-02): India only; wholesale and services first, medical stores as an example customer. Order agreed: 12A → 12B → 12C → 12D → 12E. 12A and 12B built 2026-12-02, 12C and 12D built 2026-12-03 (see "as built" below); 12E is not started. The owner asked for the plan to be confirmed against the code before any building, and for it to stay easy to use. Checked by reading the code, not by building; sizes are rough.
 
 | Step | What                                                  | Checked against the code                                                                                                                                                                            | Size   |
 | ---- | ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
@@ -194,6 +194,17 @@ Open questions: refunds on a return (cash back or reduce the due); medical-store
 - **Bill from a challan**: same customer, same items and quantities in the same order (only rates and discounts may change); no second stock out; profit uses the challan's cost.
 - **Print / PDF**: an A4 page for each document (WhatsApp sends the lines and total as text); the invoice uses the existing bill print with due date and reference.
 - Not in 12C: part deliveries or part billing of an order (whole documents only), editing a challan, backdating, quotation PDFs sent as files, terms-and-conditions templates, stock reserved by orders, overdue reminders, a dues-by-age report, sale returns (12D). Documents are online-only.
+
+### 12D as built (2026-12-03)
+
+- **Return items on a bill** (owners and managers, `billing.cancel`): the bill page has **Return items**. Enter how many of each line came back (− / + buttons or typing, or **Return everything**), keep **Put back in stock** ticked for goods that can be sold again (on by default for stock items), add a reason. The screen shows the credit note total, how much comes off what the customer still owes and how much is paid back, exactly as the server saves it.
+- **Credit note** `SK10/2627/C0001`: the store's C series, shared with whole-bill credit notes. A4 print (CREDIT NOTE, with the e-invoice QR when there is one). The bill shows the returned quantities, a Returns list and "Returned" in its totals.
+- **Money**: the return first comes off what is still owed on the bill; the rest is paid back by a chosen method (cash, UPI, card…, with a reference). A cash refund on a closed day is refused. A return can bring back no more than was sold, and only whole numbers for whole-number units.
+- **Amounts**: each line gives back its share of what was charged (after line and bill discounts); the last return of a line takes exactly what is left of it, and bringing everything back takes exactly what is left of the bill. The total is rounded to the rupee.
+- **Return goods to a supplier** (stock managers): **Return items** on a posted purchase makes a **debit note** `SK10/2627/P0001`. Stock goes out at once (refused if there isn't enough). The money comes off what the store owes the supplier first; the rest the supplier pays back. Free goods sent back carry no value.
+- **Counted everywhere**: dues (bills, customers, suppliers, dashboard, receipts), GSTR-1 (credit notes in cdnr / b2cs / HSN, numbers in table 13), CMP-08, ITC from the books, item / category / GST / HSN / profit / sales summary reports and the sales and purchase registers (dated by the return date), day closing ("cash given back") and e-invoices (a credit note e-invoice per return when the bill has one).
+- **Final**: a return can't be changed or cancelled. A bill or purchase with returns can't be cancelled; a receipt can't be cancelled once a return on its bill paid money back.
+- Not in 12D: returns without the original bill, exchanges in one step, changing or cancelling a return, a returns report of its own. Returns are online-only.
 
 ## Verification for every phase
 

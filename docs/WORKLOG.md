@@ -3,6 +3,16 @@
 > Append-only, newest entry at the top. One entry per working session or phase step: what was done, checks run, problems hit and how they were fixed, what is left.
 > Format: `## YYYY-MM-DD — short title`.
 
+## 2026-12-03 — Phase 12D built: sale returns and purchase returns
+
+- Owner said "go ahead with 12D".
+- Settled the open question: the money from a return comes off what is still owed on the bill first; the rest is paid back by a chosen method (DECISIONS #87).
+- Built: `sale_returns` / `sale_return_items`, `purchase_returns` / `purchase_return_items` (store RLS, no DELETE), `sales/purchases.returned_amount`, `einvoices.sale_return_id` (migration `000200`); `LineShare`, `SaleReturnService`, `PurchaseReturnService`, `SaleReturnController`, `PurchaseReturnController`, pages `sales/Return`, `purchases/Return`, shared `ReturnItemsForm.vue`, A4 credit / debit note print. Due queries everywhere subtract `returned_amount`. GSTR-1 (cdnr, b2cs, hsn, table 13), CMP-08, ITC books, reports (`Report::saleLines`, sales summary, registers, profit), day closing and e-invoices (CRN per return) count returns. Cancelling a bill / purchase with returns, or a receipt whose bill had a refund, is blocked. Tamil texts. Decisions #86–90.
+- Tests: `ReturnsTest` (7 PHP tests, including isolation and no-delete), `returns.test.ts` (8 Vitest). 275 PHP and 291 Vitest in all; all six checks pass.
+- Problems hit: an empty refund method reached the database as an invalid uuid (now a form error); a Blade variable clashed with a data key; a test ordered rows by `created_at` under a frozen clock (now by number); tinker as the owner role saw no rows because of FORCE RLS (use `runAsSystem`).
+- Browser check (SK Group owner, SK Supermarket): returned 1 oil from SK1A/2627/0010 → credit note SK10/2627/C0001, ₹195 cash back, practice CRN e-invoice; phone width in Tamil: 2 oil back to the supplier from purchase SK10/2627/0001 → debit note SK10/2627/P0001, ₹362 off the due. Both prints checked. Returns are final, so both stay in the local data.
+- Diagram: billing box "bills, quotes, returns" (SaleReturnService), back office cites PurchaseReturnService, store arrows mention returns; re-pinned to e0593d3.
+
 ## 2026-12-03 — Phase 12C built: office invoice, quotation, sales order, delivery challan
 
 - Owner said "continue" in a new chat after 12B; taken as the go-ahead for 12C (next in the agreed order).
