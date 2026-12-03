@@ -55,6 +55,7 @@ class ProductGroupController extends Controller
                 'hsn' => $first->hsn,
                 'price_includes_tax' => $first->price_includes_tax,
                 'track_stock' => $first->track_stock,
+                'track_batches' => $first->track_batches,
                 'is_highlighted' => $first->is_highlighted,
             ] : null,
         ]);
@@ -127,6 +128,7 @@ class ProductGroupController extends Controller
                 'image_url' => $productGroup->image_url,
                 'price_includes_tax' => $first->price_includes_tax ?? true,
                 'track_stock' => $first->track_stock ?? true,
+                'track_batches' => $first->track_batches ?? false,
                 'is_highlighted' => $first->is_highlighted ?? false,
             ],
             'sizes' => $sizes,
@@ -247,6 +249,7 @@ class ProductGroupController extends Controller
             'option2_name' => ['nullable', 'string', 'max:20', 'different:option1_name'],
             'price_includes_tax' => ['boolean'],
             'track_stock' => ['boolean'],
+            'track_batches' => ['boolean'],
             'is_highlighted' => ['boolean'],
             'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'remove_image' => ['boolean'],
@@ -357,6 +360,7 @@ class ProductGroupController extends Controller
         $shared = [
             'price_includes_tax' => $request->boolean('price_includes_tax'),
             'track_stock' => $request->boolean('track_stock'),
+            'track_batches' => $request->boolean('track_batches') && $request->boolean('track_stock'),
             'is_highlighted' => $request->boolean('is_highlighted'),
         ];
 

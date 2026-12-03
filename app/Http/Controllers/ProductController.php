@@ -10,6 +10,7 @@ use App\Models\StoreProduct;
 use App\Models\Unit;
 use App\Support\Catalogue\PriceHistory;
 use App\Support\Numbering\AccountCodes;
+use App\Support\Stock\BatchTracking;
 use App\Support\Tenancy\TenantContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -69,6 +70,7 @@ class ProductController extends Controller
 
         $product = DB::transaction(function () use ($request, $data): Product {
             $product = Product::query()->create($data);
+            app(BatchTracking::class)->change($product, false, $product->track_batches);
             $this->saveImage($request, $product);
 
             return $product;
@@ -120,7 +122,9 @@ class ProductController extends Controller
         $before = $product->only(PriceHistory::FIELDS);
 
         DB::transaction(function () use ($request, $product, $data, $before): void {
+            $wasTracking = $product->track_batches;
             $product->update($data);
+            app(BatchTracking::class)->change($product, $wasTracking, $product->track_batches);
             $this->history->record($product->id, $before, $data, 'form', $request->user()?->id);
             // A size shows its group's picture (set on the group page).
             if ($product->group_id === null) {
@@ -284,6 +288,7 @@ class ProductController extends Controller
             }],
             'track_stock' => ['boolean'],
             'allow_negative_stock' => ['boolean'],
+            'track_batches' => ['boolean'],
             'min_stock' => ['nullable', 'numeric', 'min:0', 'max:99999999'],
             'is_highlighted' => ['boolean'],
             'description' => ['nullable', 'string', 'max:500'],
@@ -298,7 +303,7 @@ class ProductController extends Controller
             'scale_code.unique' => __('Another product already uses this scale code.'),
         ]);
 
-        foreach (['price_includes_tax', 'track_stock', 'allow_negative_stock', 'is_highlighted', 'is_active'] as $flag) {
+        foreach (['price_includes_tax', 'track_stock', 'track_batches', 'allow_negative_stock', 'is_highlighted', 'is_active'] as $flag) {
             $data[$flag] = $request->boolean($flag);
         }
 
@@ -326,9 +331,11 @@ class ProductController extends Controller
 
         $data['min_stock'] ??= 0;
         $data['purchase_price'] ??= 0;
+        // Batch and expiry are kept only for goods whose stock is counted (Phase 12E).
+        $data['track_batches'] = $data['track_batches'] && $data['track_stock'];
         if ($data['item_type'] === Product::SERVICE) {
             // Work, not goods: nothing to count, weigh, scan or print an MRP for.
-            $data = [...$data, 'track_stock' => false, 'allow_negative_stock' => false, 'min_stock' => 0,
+            $data = [...$data, 'track_stock' => false, 'track_batches' => false, 'allow_negative_stock' => false, 'min_stock' => 0,
                 'mrp' => null, 'barcode' => null, 'scale_code' => null, 'secondary_unit_id' => null];
         }
         $data['secondary_unit_factor'] = $data['secondary_unit_id'] ?? null ? $data['secondary_unit_factor'] : null;

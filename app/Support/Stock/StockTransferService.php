@@ -3,6 +3,7 @@
 namespace App\Support\Stock;
 
 use App\Models\Product;
+use App\Models\StockBatch;
 use App\Models\StockTransfer;
 use App\Models\StockTransferItem;
 use App\Support\Numbering\DocumentNumber;
@@ -21,6 +22,9 @@ use Illuminate\Validation\ValidationException;
  *
  * Each step runs in the context of the store whose stock moves, so row-level security lets each
  * store write only its own stock. Anything short on arrival is fixed with a stock count.
+ *
+ * Batch-tracked products (Phase 12E) leave first expiry first; stock_transfer_batches records which
+ * batches went, and they arrive (or come back) as the same batch numbers, expiry dates and MRPs.
  */
 class StockTransferService
 {
@@ -65,7 +69,7 @@ class StockTransferService
                 $qty = StockLedger::dec($line['qty'], 3);
 
                 try {
-                    $movement = $this->ledger->move($product, [
+                    $movements = $this->ledger->moveAll($product, [
                         'type' => 'transfer_out',
                         'qty' => bcmul($qty, '-1', 3),
                         'source_type' => 'stock_transfer',
@@ -77,11 +81,13 @@ class StockTransferService
                 } catch (InsufficientStock $e) {
                     throw ValidationException::withMessages(["lines.{$index}.qty" => $e->getMessage()]);
                 }
+                $movement = $movements[count($movements) - 1];
 
                 $value = bcround(bcmul($qty, $movement->unit_cost, 6), 2);
                 $total = bcadd($total, $value, 2);
 
-                $transfer->items()->create([
+                /** @var StockTransferItem $item */
+                $item = $transfer->items()->create([
                     'store_id' => $storeId,
                     'to_store_id' => $toStoreId,
                     'product_id' => $product->id,
@@ -90,6 +96,20 @@ class StockTransferService
                     'unit_cost' => $movement->unit_cost,
                     'value' => $value,
                 ]);
+
+                foreach ($movements as $m) {
+                    if ($m->batch_id === null) {
+                        continue;
+                    }
+                    $item->batches()->create([
+                        'store_id' => $storeId,
+                        'to_store_id' => $toStoreId,
+                        'batch_no' => $m->batch_no,
+                        'expiry_date' => $m->expiry_date?->toDateString(),
+                        'mrp' => StockBatch::query()->whereKey($m->batch_id)->value('mrp'),
+                        'qty' => bcmul($m->qty, '-1', 3),
+                    ]);
+                }
             }
 
             $transfer->update(['item_count' => count($lines), 'value' => $total]);
@@ -136,7 +156,7 @@ class StockTransferService
     /** Stock comes into the current store at the unit cost it left with. */
     private function bringIn(StockTransfer $transfer, ?int $userId, mixed $note): void
     {
-        $transfer->load('items.product');
+        $transfer->load(['items.product', 'items.batches']);
         $this->ledger->lock($transfer->items->pluck('product_id'));
 
         foreach ($transfer->items as $item) {
@@ -144,16 +164,29 @@ class StockTransferService
             if ($item->product === null) {
                 continue;
             }
-            $this->ledger->move($item->product, [
+            $movement = [
                 'type' => 'transfer_in',
                 'qty' => $item->qty,
                 'unit_cost' => $item->unit_cost,
                 'source_type' => 'stock_transfer',
                 'source_id' => $transfer->id,
+                'source_line_id' => $item->id,
                 'reference' => $transfer->number,
                 'note' => is_string($note) ? $note : null,
                 'created_by' => $userId,
-            ]);
+            ];
+            if ($item->batches->isEmpty()) {
+                $this->ledger->move($item->product, $movement);
+
+                continue;
+            }
+            foreach ($item->batches as $batch) {
+                $this->ledger->move($item->product, [...$movement, 'qty' => $batch->qty, 'batch' => [
+                    'batch_no' => $batch->batch_no,
+                    'expiry_date' => $batch->expiry_date?->toDateString(),
+                    'mrp' => $batch->mrp,
+                ]]);
+            }
         }
     }
 }

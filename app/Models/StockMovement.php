@@ -25,6 +25,8 @@ use LogicException;
  * @property numeric-string $avg_cost_after
  * @property string|null $batch_no
  * @property Carbon|null $expiry_date
+ * @property string|null $batch_id batch it moved (batch-tracked products)
+ * @property string|null $source_line_id the document line it belongs to
  * @property string|null $source_type
  * @property string|null $source_id
  * @property string|null $reference
@@ -35,7 +37,7 @@ use LogicException;
  */
 #[Fillable([
     'account_id', 'store_id', 'product_id', 'type', 'qty', 'unit_cost', 'value', 'qty_after', 'avg_cost_after',
-    'batch_no', 'expiry_date', 'source_type', 'source_id', 'reference', 'note', 'created_by', 'moved_at',
+    'batch_no', 'expiry_date', 'batch_id', 'source_line_id', 'source_type', 'source_id', 'reference', 'note', 'created_by', 'moved_at',
 ])]
 class StockMovement extends Model
 {

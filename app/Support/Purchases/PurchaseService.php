@@ -12,6 +12,7 @@ use App\Models\Supplier;
 use App\Support\Cash\ClosedDays;
 use App\Support\Catalogue\PriceHistory;
 use App\Support\Numbering\DocumentNumber;
+use App\Support\Stock\Batches;
 use App\Support\Stock\StockLedger;
 use App\Support\Tenancy\TenantContext;
 use Illuminate\Support\Facades\DB;
@@ -92,7 +93,7 @@ class PurchaseService
                     'product_id' => $input['product_id'],
                     'line_no' => $i + 1,
                     ...array_diff_key($calculated, ['gross_amount' => true, 'discount_amount' => true]),
-                    'batch_no' => ($input['batch_no'] ?? null) ?: null,
+                    'batch_no' => Batches::normalise($input['batch_no'] ?? null),
                     'expiry_date' => ($input['expiry_date'] ?? null) ?: null,
                     'mrp' => ($input['mrp'] ?? null) === '' ? null : ($input['mrp'] ?? null),
                     'selling_price' => ($input['selling_price'] ?? null) === '' ? null : ($input['selling_price'] ?? null),
@@ -130,11 +131,16 @@ class PurchaseService
                 /** @var Product $product */
                 $product = $item->product;
 
+                if ($product->track_batches && ($item->batch_no === null || $item->expiry_date === null)) {
+                    throw ValidationException::withMessages(['items' => __('Enter the batch number and expiry date of :product.', ['product' => $product->name])]);
+                }
+
                 if ($product->track_stock) {
                     $this->ledger->move($product, [
                         'type' => 'purchase',
                         'qty' => bcadd($item->qty, $item->free_qty, 3),
                         'unit_cost' => $item->unit_cost,
+                        'batch' => ['batch_no' => $item->batch_no, 'expiry_date' => $item->expiry_date?->toDateString(), 'mrp' => $item->mrp ?? $product->mrp],
                         'batch_no' => $item->batch_no,
                         'expiry_date' => $item->expiry_date?->toDateString(),
                         'source_type' => 'purchase',
@@ -234,6 +240,7 @@ class PurchaseService
                     'qty' => bcmul($movement->qty, '-1', 3),
                     'unit_cost' => $movement->unit_cost,
                     'reverses_cost' => true,
+                    'batch_id' => $movement->batch_id,
                     'batch_no' => $movement->batch_no,
                     'source_type' => 'purchase',
                     'source_id' => $locked->id,

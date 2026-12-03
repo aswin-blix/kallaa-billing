@@ -4,6 +4,7 @@ namespace App\Support\Stock;
 
 use App\Models\Product;
 use App\Models\StockAdjustment;
+use App\Models\StockBatch;
 use App\Support\Numbering\DocumentNumber;
 use App\Support\Tenancy\TenantContext;
 use Illuminate\Support\Carbon;
@@ -18,6 +19,11 @@ use Illuminate\Validation\ValidationException;
  *             Extra stock found comes in at the current average cost (or the purchase price when
  *             there is no average yet); missing stock goes out at the average cost.
  *  - wastage: each line removes a quantity with a reason, at the average cost, as "wastage".
+ *
+ * Batch-tracked products (Phase 12E): a line may name one batch. A count then sets that batch, and a
+ * write-off takes from it even if it has expired (that is how expired goods leave the shelf). A line
+ * with no batch counts the product as a whole: extra stock goes to the "no batch" row, missing stock
+ * comes off first expiry first.
  */
 class StockAdjustmentService
 {
@@ -33,7 +39,7 @@ class StockAdjustmentService
 
     /**
      * @param  'count'|'wastage'  $kind
-     * @param  list<array{product_id: string, counted_qty?: string|int|float|null, qty?: string|int|float|null, reason?: string|null}>  $lines
+     * @param  list<array{product_id: string, batch_id?: string|null, counted_qty?: string|int|float|null, qty?: string|int|float|null, reason?: string|null}>  $lines
      */
     public function record(string $kind, string $date, array $lines, ?string $notes, ?int $userId): StockAdjustment
     {
@@ -67,6 +73,16 @@ class StockAdjustmentService
                 }
 
                 [$before, $avg] = $this->lockStock($storeId, $product->id);
+                $batch = null;
+                if (! empty($line['batch_id'])) {
+                    $batch = $product->track_batches
+                        ? StockBatch::query()->whereKey($line['batch_id'])->where('product_id', $product->id)->first()
+                        : null;
+                    if ($batch === null) {
+                        throw ValidationException::withMessages(["lines.{$index}.batch_id" => __('Choose a batch of this product.')]);
+                    }
+                    $before = StockLedger::dec($batch->qty, 3);
+                }
 
                 if ($kind === 'count') {
                     $counted = StockLedger::dec($line['counted_qty'] ?? null, 3);
@@ -86,6 +102,7 @@ class StockAdjustmentService
                             'type' => $kind === 'count' ? 'adjustment' : 'wastage',
                             'qty' => $qty,
                             'unit_cost' => $cost,
+                            'batch_id' => $batch?->id,
                             // A count sets stock to what is on the shelf, so it is never refused.
                             'allow_negative' => $kind === 'count' || $product->allow_negative_stock,
                             'source_type' => 'stock_adjustment',
@@ -107,6 +124,7 @@ class StockAdjustmentService
                 $adjustment->items()->create([
                     'store_id' => $storeId,
                     'product_id' => $product->id,
+                    'batch_id' => $batch?->id,
                     'line_no' => ++$lineNo,
                     'qty_before' => $before,
                     'counted_qty' => $counted,

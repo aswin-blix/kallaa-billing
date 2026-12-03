@@ -172,6 +172,10 @@ class StockController extends Controller
             'rows.*.product_id' => ['required', 'uuid', Rule::exists('products', 'id')->where('account_id', $accountId)],
             'rows.*.qty' => ['nullable', 'numeric', 'decimal:0,3', 'min:0', 'max:9999999'],
             'rows.*.unit_cost' => ['nullable', 'numeric', 'min:0', 'max:9999999'],
+            // Batch-tracked products (Phase 12E): one row per batch on the shelf.
+            'rows.*.batch_no' => ['nullable', 'string', 'max:30'],
+            'rows.*.expiry_date' => ['nullable', 'date', 'required_with:rows.*.batch_no'],
+            'rows.*.mrp' => ['nullable', 'numeric', 'min:0', 'max:9999999'],
         ]);
 
         $rows = array_values(array_filter($data['rows'], fn (array $r) => is_numeric($r['qty'] ?? null) && (float) $r['qty'] > 0));
@@ -185,7 +189,7 @@ class StockController extends Controller
             $this->ledger->lock($products->keys());
             $already = StockMovement::query()->where('store_id', $storeId)->whereIn('product_id', $products->keys())->distinct()->pluck('product_id')->flip();
             $movedAt = Carbon::parse($data['as_of'])->startOfDay();
-            $count = 0;
+            $saved = [];
 
             foreach ($rows as $row) {
                 /** @var Product $product */
@@ -198,15 +202,20 @@ class StockController extends Controller
                     'type' => 'opening',
                     'qty' => (string) $row['qty'],
                     'unit_cost' => (string) ($row['unit_cost'] ?? $product->purchase_price),
+                    'batch' => [
+                        'batch_no' => $row['batch_no'] ?? null,
+                        'expiry_date' => $row['expiry_date'] ?? null,
+                        'mrp' => isset($row['mrp']) ? (string) $row['mrp'] : $product->mrp,
+                    ],
                     'source_type' => 'opening',
                     'note' => __('Opening stock'),
                     'created_by' => $request->user()?->id,
                     'moved_at' => $movedAt,
                 ]);
-                $count++;
+                $saved[$product->id] = true;
             }
 
-            return $count;
+            return count($saved);
         });
 
         Inertia::flash('toast', ['type' => 'success', 'message' => trans_choice('{0} Nothing saved: those products already have stock entries.|{1} Opening stock saved for 1 product.|[2,*] Opening stock saved for :count products.', $count, ['count' => $count])]);

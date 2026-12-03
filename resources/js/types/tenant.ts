@@ -14,7 +14,12 @@ export type LicenceSummary = {
 };
 
 /** What this kind of business needs (App\\Support\\Business\\BusinessType). */
-export type BusinessFeature = 'stock' | 'scale' | 'processing' | 'documents';
+export type BusinessFeature =
+    | 'stock'
+    | 'scale'
+    | 'processing'
+    | 'documents'
+    | 'batches';
 
 export type BusinessSummary = {
     type: string;

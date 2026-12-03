@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -116,14 +117,25 @@ class StockAdjustmentController extends Controller
             'adjusted_on' => ['required', 'date', 'before_or_equal:today'],
             'notes' => ['nullable', 'string', 'max:500'],
             'lines' => ['required', 'array', 'min:1', 'max:'.self::MAX_LINES],
-            'lines.*.product_id' => ['required', 'uuid', 'distinct', Rule::exists('products', 'id')->where('account_id', $accountId)],
+            'lines.*.product_id' => ['required', 'uuid', Rule::exists('products', 'id')->where('account_id', $accountId)],
+            'lines.*.batch_id' => ['nullable', 'uuid'],
             'lines.*.counted_qty' => [Rule::requiredIf($kind === 'count'), 'nullable', 'numeric', 'decimal:0,3', 'min:0', 'max:9999999'],
             'lines.*.qty' => [Rule::requiredIf($kind === 'wastage'), 'nullable', 'numeric', 'decimal:0,3', 'gt:0', 'max:9999999'],
             'lines.*.reason' => [Rule::requiredIf($kind === 'wastage'), 'nullable', Rule::in(StockAdjustment::REASONS)],
         ], [
             'lines.required' => __('Add at least one product.'),
-            'lines.*.product_id.distinct' => __('This product is already in the list.'),
         ]);
+
+        // A product is listed once, or once per batch (Phase 12E), never both ways.
+        $seen = [];
+        foreach (array_values($data['lines']) as $i => $line) {
+            $product = (string) $line['product_id'];
+            $batch = (string) ($line['batch_id'] ?? '');
+            if (isset($seen[$product][$batch]) || ($batch === '' && isset($seen[$product])) || isset($seen[$product][''])) {
+                throw ValidationException::withMessages(["lines.{$i}.product_id" => __('This product is already in the list.')]);
+            }
+            $seen[$product][$batch] = true;
+        }
 
         $adjustment = $this->service->record($kind, $data['adjusted_on'], array_values($data['lines']), $data['notes'] ?? null, $request->user()?->id);
 

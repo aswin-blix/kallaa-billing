@@ -1462,5 +1462,11 @@
     "Codes starting with 99 are for services. Sizes are for goods.": "99-இல் தொடங்கும் குறியீடுகள் சேவைகளுக்கு. அளவுகள் பொருட்களுக்கு.",
     "Another product with sizes already has this name.": "அளவுகளுடன் உள்ள வேறு பொருளுக்கு ஏற்கனவே இந்தப் பெயர் உள்ளது.",
     ":size is in the list twice.": ":size பட்டியலில் இரண்டு முறை உள்ளது.",
-    "Another product already has this code.": "வேறு பொருளுக்கு ஏற்கனவே இந்தக் குறியீடு உள்ளது."
+    "Another product already has this code.": "வேறு பொருளுக்கு ஏற்கனவே இந்தக் குறியீடு உள்ளது.",
+    "Batch :batch of :product already has expiry :expiry. Check the expiry date, or correct the batch under Stock > Expiry.": ":product பொருளின் பேட்ச் :batch-க்கு ஏற்கனவே காலாவதி தேதி :expiry உள்ளது. காலாவதி தேதியைச் சரிபார்க்கவும், அல்லது இருப்பு > காலாவதி பக்கத்தில் பேட்சைத் திருத்தவும்.",
+    "Not enough stock of :product (only :qty left; :expired more has expired).": ":product போதுமான இருப்பு இல்லை (:qty மட்டுமே உள்ளது; மேலும் :expired காலாவதியானது).",
+    "Enter the batch number and expiry date of :product.": ":product பொருளின் பேட்ச் எண்ணையும் காலாவதி தேதியையும் உள்ளிடவும்.",
+    ":product is priced above the MRP of batch :batch (:mrp).": ":product விலை பேட்ச் :batch-இன் MRP-ஐ (:mrp) விட அதிகமாக உள்ளது.",
+    "Choose a batch of this product.": "இந்தப் பொருளின் ஒரு பேட்சைத் தேர்ந்தெடுக்கவும்.",
+    "Some batches of this product still have stock. Sell them, write them off, or count them to zero before switching batches off.": "இந்தப் பொருளின் சில பேட்ச்களில் இன்னும் இருப்பு உள்ளது. பேட்ச் கண்காணிப்பை நிறுத்தும் முன் அவற்றை விற்கவும், கழிக்கவும், அல்லது இருப்பு எண்ணிக்கையில் பூஜ்ஜியமாக்கவும்."
 }

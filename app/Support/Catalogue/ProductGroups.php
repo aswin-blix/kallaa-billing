@@ -4,6 +4,7 @@ namespace App\Support\Catalogue;
 
 use App\Models\Product;
 use App\Models\ProductGroup;
+use App\Support\Stock\BatchTracking;
 use App\Support\Tenancy\TenantContext;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -29,6 +30,7 @@ class ProductGroups
     public function __construct(
         private readonly PriceHistory $history,
         private readonly TenantContext $context,
+        private readonly BatchTracking $batches,
     ) {}
 
     /**
@@ -36,7 +38,7 @@ class ProductGroups
      *
      * @param  array<string, mixed>  $group  name, name_ta, category_id, brand_id, option1_name, option2_name
      * @param  list<array<string, mixed>>  $sizes  rows with SIZE_FIELDS and an optional id (an existing size)
-     * @param  array<string, mixed>  $shared  price_includes_tax, track_stock, is_highlighted: the same for every size
+     * @param  array<string, mixed>  $shared  price_includes_tax, track_stock, track_batches, is_highlighted: the same for every size
      */
     public function save(?ProductGroup $existing, array $group, array $sizes, array $shared, ?UploadedFile $image, bool $removeImage, ?int $userId): ProductGroup
     {
@@ -79,10 +81,13 @@ class ProductGroups
                         unset($attributes['code']);
                     }
                     $before = $product->only(PriceHistory::FIELDS);
+                    $wasTracking = $product->track_batches;
                     $product->update($attributes);
+                    $this->batches->change($product, $wasTracking, $product->track_batches);
                     $this->history->record($product->id, $before, $attributes, 'form', $userId);
                 } else {
-                    Product::query()->create($attributes);
+                    $product = Product::query()->create($attributes);
+                    $this->batches->change($product, false, $product->track_batches);
                 }
             }
 

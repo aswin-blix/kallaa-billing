@@ -218,8 +218,11 @@ class PurchaseReturnService
                         'qty' => bcmul($line['qty'], '-1', 3),
                         'unit_cost' => $item->unit_cost,
                         'reverses_cost' => true,
+                        // Goods go back from the batch they came in with (first expiry first if none was recorded).
+                        'batch' => ['batch_no' => $item->batch_no],
                         'batch_no' => $item->batch_no,
                         'source_type' => 'purchase_return',
+                        'source_line_id' => $item->id,
                         'source_id' => $return->id,
                         'reference' => $number,
                         'note' => __('Sent back from purchase :number', ['number' => (string) $locked->number]),

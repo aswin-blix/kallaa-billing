@@ -10,9 +10,12 @@ use App\Models\StockMovement;
 use App\Models\Store;
 use App\Models\User;
 use App\Support\Numbering\DocumentNumber;
+use App\Support\Stock\Batches;
+use App\Support\Stock\BatchMrpCap;
 use App\Support\Stock\StockLedger;
 use App\Support\Tenancy\TenantContext;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 
@@ -140,6 +143,8 @@ class SaleDocumentService
                         'type' => 'challan_cancel',
                         'qty' => bcmul($movement->qty, '-1', 3),
                         'unit_cost' => $movement->unit_cost,
+                        'batch_id' => $movement->batch_id,
+                        'source_line_id' => $movement->source_line_id,
                         'source_type' => 'sale_document',
                         'source_id' => $locked->id,
                         'reference' => $locked->number,
@@ -222,6 +227,7 @@ class SaleDocumentService
         $priceList = PriceLists::of($customer);
         $fixed = $priceList ? PriceLists::fixedPrices($priceList, $ids) : [];
         $canChangePrice = $user->can('billing.change-price');
+        $mrpCap = new BatchMrpCap($store->id, now()->toDateString());
 
         $lines = [];
         foreach ($input as $i => $line) {
@@ -232,9 +238,10 @@ class SaleDocumentService
             }
             $storePrice = StockLedger::dec((string) $product->getAttribute('store_price'), 2);
             $expected = $priceList ? PriceLists::price($storePrice, (string) $priceList->discount_pct, $fixed[$product->id] ?? null) : $storePrice;
+            $qty = StockLedger::dec((string) $line['qty'], 3);
+            $expected = $mrpCap->apply($product, $expected, $qty);
             $rate = isset($line['rate']) && $line['rate'] !== '' ? StockLedger::dec((string) $line['rate'], 2) : $expected;
             $pct = StockLedger::dec((string) ($line['discount_pct'] ?? 0), 2);
-            $qty = StockLedger::dec((string) $line['qty'], 3);
 
             if (! $canChangePrice && (bccomp($rate, $expected, 2) !== 0 || bccomp($pct, '0', 2) !== 0)) {
                 throw ValidationException::withMessages(["items.{$i}.rate" => __('Only a manager can change prices or give discounts.')]);
@@ -301,21 +308,33 @@ class SaleDocumentService
             /** @var Product $product */
             $product = $lines[$i]['product'];
             $unitCost = StockLedger::dec((string) $product->purchase_price, 4);
+            $lineId = (string) Str::uuid7();
+            $mrp = $product->getAttribute('store_mrp');
 
             if ($takeStock && $product->track_stock) {
-                $movement = $this->ledger->move($product, [
+                $movements = $this->ledger->moveAll($product, [
                     'type' => 'challan',
                     'qty' => bcmul($amounts['qty'], '-1', 3),
                     'source_type' => 'sale_document',
                     'source_id' => $doc->id,
+                    'source_line_id' => $lineId,
                     'reference' => $doc->number,
                     'created_by' => $doc->created_by,
                     'allow_negative' => $product->allow_negative_stock,
                 ]);
-                $unitCost = $movement->unit_cost;
+                $unitCost = $movements[count($movements) - 1]->unit_cost;
+                if (($lowest = Batches::lowestMrp($movements)) !== null) {
+                    $mrp = $lowest['mrp'];
+                    if (bccomp(StockLedger::dec((string) $amounts['rate'], 2), $lowest['mrp'], 2) > 0) {
+                        throw ValidationException::withMessages(["items.{$i}.rate" => __(':product is priced above the MRP of batch :batch (:mrp).', [
+                            'product' => $product->name, 'batch' => (string) $lowest['batch_no'], 'mrp' => $lowest['mrp'],
+                        ])]);
+                    }
+                }
             }
 
-            $doc->items()->create([
+            // The line id is chosen before the stock moves, so each batch movement can name its line.
+            $doc->items()->make([
                 'store_id' => $doc->store_id,
                 'product_id' => $product->id,
                 'line_no' => $i + 1,
@@ -323,10 +342,10 @@ class SaleDocumentService
                 'name_ta' => $product->name_ta,
                 'hsn' => $product->hsn,
                 'is_service' => $product->isService(),
-                'mrp' => $product->getAttribute('store_mrp'),
+                'mrp' => $mrp,
                 'unit_cost' => $unitCost,
                 ...array_diff_key($amounts, ['gross_amount' => true, 'net' => true]),
-            ]);
+            ])->forceFill(['id' => $lineId])->save();
         }
     }
 

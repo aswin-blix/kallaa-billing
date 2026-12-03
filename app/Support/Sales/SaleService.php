@@ -18,6 +18,8 @@ use App\Support\BusinessTime;
 use App\Support\Cash\ClosedDays;
 use App\Support\Einvoice\EinvoiceService;
 use App\Support\Numbering\DocumentNumber;
+use App\Support\Stock\Batches;
+use App\Support\Stock\BatchMrpCap;
 use App\Support\Stock\StockLedger;
 use App\Support\Tenancy\TenantContext;
 use Carbon\CarbonInterface;
@@ -26,6 +28,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 
@@ -211,6 +214,7 @@ class SaleService
         $challanLines = $fromChallan ? $source->items()->get()->all() : [];
 
         $lines = [];
+        $mrpCap = new BatchMrpCap($store->id, now()->toDateString());
         foreach ($input as $i => $line) {
             $product = $products->get((string) $line['product_id']);
             if (! $product) {
@@ -220,9 +224,12 @@ class SaleService
             $storePrice = StockLedger::dec((string) $product->getAttribute('store_price'), 2);
             // The customer's rate: their price list's, or the store's selling price.
             $expected = $priceList ? PriceLists::price($storePrice, (string) $priceList->discount_pct, $fixedPrices[$product->id] ?? null) : $storePrice;
+            $qty = StockLedger::dec((string) $line['qty'], 3);
+            if (! $fromChallan) {
+                $expected = $mrpCap->apply($product, $expected, $qty);
+            }
             $rate = isset($line['rate']) && $line['rate'] !== '' ? StockLedger::dec((string) $line['rate'], 2) : $expected;
             $pct = StockLedger::dec((string) ($line['discount_pct'] ?? 0), 2);
-            $qty = StockLedger::dec((string) $line['qty'], 3);
 
             if (! $canChangePrice && ! $trusted && bccomp($rate, $expected, 2) !== 0) {
                 if ($offline !== null && $this->offlineRateWasRight($product, $store->id, $rate, $offline, $priceList, $fixedPrices[$product->id] ?? null)) {
@@ -357,22 +364,37 @@ class SaleService
             /** @var Product $product */
             $product = $lines[$i]['product'];
             $unitCost = '0';
+            $lineId = (string) Str::uuid7();
+            $mrp = $product->getAttribute('store_mrp');
 
             if ($fromChallan) {
                 $unitCost = StockLedger::dec((string) $challanLines[$i]->unit_cost, 4);
+                $mrp = $challanLines[$i]->mrp ?? $mrp;
             } elseif ($product->track_stock) {
-                $movement = $this->ledger->move($product, [
+                $movements = $this->ledger->moveAll($product, [
                     'type' => 'sale',
                     'qty' => bcmul($calculated['qty'], '-1', 3),
                     'source_type' => 'sale',
                     'source_id' => $sale->id,
+                    'source_line_id' => $lineId,
                     'reference' => $number,
                     'created_by' => $sale->created_by,
                     'moved_at' => $now,
                     // The goods already left the shop: an offline bill can take stock below zero.
                     'allow_negative' => $offline !== null || $product->allow_negative_stock,
                 ]);
+                $movement = $movements[count($movements) - 1];
                 $unitCost = $movement->unit_cost;
+                if (($lowest = Batches::lowestMrp($movements)) !== null) {
+                    $mrp = $lowest['mrp'];
+                    if (bccomp(StockLedger::dec($calculated['rate'], 2), $lowest['mrp'], 2) > 0) {
+                        $replace = ['product' => $product->name, 'batch' => (string) $lowest['batch_no'], 'mrp' => $lowest['mrp']];
+                        if ($offline === null) {
+                            throw ValidationException::withMessages(["items.{$i}.rate" => __(':product is priced above the MRP of batch :batch (:mrp).', $replace)]);
+                        }
+                        $issues[] = self::issue('above_mrp', ':product is priced above the MRP of batch :batch (:mrp).', $replace);
+                    }
+                }
                 if ($offline !== null && bccomp($movement->qty_after, '0', 3) < 0 && ! $product->allow_negative_stock) {
                     $issues[] = self::issue('negative_stock', ':product stock is now :qty.', ['product' => $product->name, 'qty' => rtrim(rtrim($movement->qty_after, '0'), '.')]);
                 }
@@ -381,7 +403,8 @@ class SaleService
             }
             $cost = bcadd($cost, bcmul($calculated['qty'], $unitCost, 6), 6);
 
-            $sale->items()->create([
+            // The line id is chosen before the stock moves, so each batch movement can name its line.
+            $sale->items()->make([
                 'store_id' => $sale->store_id,
                 'product_id' => $product->id,
                 'line_no' => $i + 1,
@@ -389,10 +412,10 @@ class SaleService
                 'name_ta' => $product->name_ta,
                 'hsn' => $product->hsn,
                 'is_service' => $product->isService(),
-                'mrp' => $product->getAttribute('store_mrp'),
+                'mrp' => $mrp,
                 'unit_cost' => $unitCost,
                 ...array_diff_key($calculated, ['gross_amount' => true]),
-            ]);
+            ])->forceFill(['id' => $lineId])->save();
         }
 
         foreach ($payments as $payment) {
@@ -555,6 +578,8 @@ class SaleService
                     'type' => 'sale_cancel',
                     'qty' => bcmul($movement->qty, '-1', 3),
                     'unit_cost' => $movement->unit_cost,
+                    'batch_id' => $movement->batch_id,
+                    'source_line_id' => $movement->source_line_id,
                     'source_type' => 'sale',
                     'source_id' => $locked->id,
                     'reference' => $locked->number,

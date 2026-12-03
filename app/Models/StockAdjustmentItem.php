@@ -23,8 +23,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property numeric-string $unit_cost
  * @property numeric-string $value
  * @property string|null $reason
+ * @property string|null $batch_id the batch counted or written off (Phase 12E)
  */
-#[Fillable(['account_id', 'store_id', 'stock_adjustment_id', 'product_id', 'line_no', 'qty_before', 'counted_qty', 'qty', 'unit_cost', 'value', 'reason'])]
+#[Fillable(['account_id', 'store_id', 'stock_adjustment_id', 'product_id', 'line_no', 'qty_before', 'counted_qty', 'qty', 'unit_cost', 'value', 'reason', 'batch_id'])]
 class StockAdjustmentItem extends Model
 {
     use BelongsToStore, HasUuids;

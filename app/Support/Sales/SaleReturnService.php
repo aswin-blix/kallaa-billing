@@ -6,8 +6,10 @@ use App\Models\Customer;
 use App\Models\PaymentMethod;
 use App\Models\Product;
 use App\Models\Sale;
+use App\Models\SaleDocumentItem;
 use App\Models\SaleItem;
 use App\Models\SaleReturn;
+use App\Models\StockMovement;
 use App\Models\Store;
 use App\Models\User;
 use App\Support\BusinessTime;
@@ -244,16 +246,29 @@ class SaleReturnService
                 if ($line['restock']) {
                     /** @var Product $product */
                     $product = $item->product;
-                    $this->ledger->move($product, [
+                    $movement = [
                         'type' => 'sale_return',
-                        'qty' => $line['qty'],
                         'unit_cost' => $item->unit_cost,
                         'source_type' => 'sale_return',
                         'source_id' => $return->id,
+                        'source_line_id' => $item->id,
                         'reference' => $number,
                         'note' => __('Returned from bill :number', ['number' => $locked->number]),
                         'created_by' => $user->id,
-                    ]);
+                    ];
+                    // Back into the batches the line was sold from; anything more to the "no batch" row.
+                    $left = $line['qty'];
+                    foreach ($product->track_batches ? $this->soldBatches($locked, $item) : [] as $batchId => $open) {
+                        if (bccomp($left, '0', 3) <= 0) {
+                            break;
+                        }
+                        $qty = bccomp($open, $left, 3) < 0 ? $open : $left;
+                        $this->ledger->move($product, [...$movement, 'qty' => $qty, 'batch_id' => $batchId]);
+                        $left = bcsub($left, $qty, 3);
+                    }
+                    if (bccomp($left, '0', 3) > 0) {
+                        $this->ledger->move($product, [...$movement, 'qty' => $left]);
+                    }
                 }
             }
 
@@ -270,6 +285,47 @@ class SaleReturnService
 
             return $return->refresh();
         });
+    }
+
+    /**
+     * The batches a bill line's goods came from, with how much of each has not come back yet, in the
+     * order they were sold. A bill made from a delivery challan took its goods with the challan line.
+     *
+     * @return array<string, numeric-string> batch id => quantity
+     */
+    private function soldBatches(Sale $sale, SaleItem $item): array
+    {
+        $soldLine = $item->id;
+        if ($sale->source_document_id !== null) {
+            $challanLine = SaleDocumentItem::query()
+                ->where('sale_document_id', $sale->source_document_id)
+                ->where('line_no', $item->line_no)
+                ->value('id');
+            $soldLine = is_string($challanLine) ? $challanLine : $soldLine;
+        }
+
+        $open = [];
+        $sold = StockMovement::query()
+            ->where('source_line_id', $soldLine)
+            ->whereIn('type', ['sale', 'challan'])
+            ->whereNotNull('batch_id')
+            ->orderBy('moved_at')->orderBy('id')
+            ->get(['batch_id', 'qty']);
+        foreach ($sold as $m) {
+            $open[(string) $m->batch_id] = bcsub($open[(string) $m->batch_id] ?? '0', $m->qty, 3);
+        }
+        $back = StockMovement::query()
+            ->where('source_line_id', $item->id)
+            ->where('type', 'sale_return')
+            ->whereNotNull('batch_id')
+            ->get(['batch_id', 'qty']);
+        foreach ($back as $m) {
+            if (isset($open[(string) $m->batch_id])) {
+                $open[(string) $m->batch_id] = bcsub($open[(string) $m->batch_id], $m->qty, 3);
+            }
+        }
+
+        return array_filter($open, fn (string $q) => bccomp($q, '0', 3) > 0);
     }
 
     /** A quantity without trailing zeros, for messages. */
