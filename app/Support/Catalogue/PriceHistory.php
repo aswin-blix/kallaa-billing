@@ -3,6 +3,7 @@
 namespace App\Support\Catalogue;
 
 use App\Models\PriceChange;
+use App\Support\Money\Price;
 
 /** Records every change to a selling price, purchase price or MRP. */
 class PriceHistory
@@ -41,6 +42,6 @@ class PriceHistory
 
     private static function normalise(mixed $value): ?string
     {
-        return $value === null || $value === '' ? null : number_format((float) $value, 2, '.', '');
+        return is_numeric($value) ? Price::show($value) : null;
     }
 }

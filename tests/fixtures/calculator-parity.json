@@ -449,6 +449,76 @@
             "input": {
                 "lines": [
                     {
+                        "qty": "15",
+                        "rate": "3.333333",
+                        "discount_pct": "0",
+                        "gst_rate": "12",
+                        "price_includes_tax": true
+                    },
+                    {
+                        "qty": "7",
+                        "rate": "3.333333",
+                        "discount_pct": "0",
+                        "gst_rate": "12",
+                        "price_includes_tax": true
+                    },
+                    {
+                        "qty": "10",
+                        "rate": "8.416667",
+                        "discount_pct": "5",
+                        "gst_rate": "5",
+                        "price_includes_tax": false
+                    }
+                ],
+                "billDiscount": "2.5",
+                "isTaxInvoice": true,
+                "isInterstate": false
+            },
+            "expected": {
+                "lines": [
+                    {
+                        "gross": "50.00",
+                        "discount": "0.00",
+                        "billDiscountShare": "0.82",
+                        "taxable": "43.91",
+                        "tax": "5.27",
+                        "total": "49.18"
+                    },
+                    {
+                        "gross": "23.33",
+                        "discount": "0.00",
+                        "billDiscountShare": "0.38",
+                        "taxable": "20.49",
+                        "tax": "2.46",
+                        "total": "22.95"
+                    },
+                    {
+                        "gross": "84.17",
+                        "discount": "4.21",
+                        "billDiscountShare": "1.30",
+                        "taxable": "78.66",
+                        "tax": "3.93",
+                        "total": "82.59"
+                    }
+                ],
+                "totals": {
+                    "qty": "32.000",
+                    "gross": "157.50",
+                    "lineDiscount": "4.21",
+                    "billDiscount": "2.50",
+                    "taxable": "143.06",
+                    "cgst": "5.83",
+                    "sgst": "5.83",
+                    "igst": "0.00",
+                    "roundOff": "0.28",
+                    "grandTotal": "155.00"
+                }
+            }
+        },
+        {
+            "input": {
+                "lines": [
+                    {
                         "qty": "7.712",
                         "rate": "15.26",
                         "discount_pct": "16.51",
@@ -10154,6 +10224,46 @@
                     "other": "0.00",
                     "roundOff": "-0.01",
                     "grandTotal": "1.00"
+                }
+            }
+        },
+        {
+            "input": {
+                "lines": [
+                    {
+                        "qty": "150",
+                        "free_qty": "15",
+                        "rate": "3.333333",
+                        "discount_pct": "0",
+                        "gst_rate": "12"
+                    }
+                ],
+                "pricesIncludeTax": false,
+                "isInterstate": false,
+                "otherCharges": "0",
+                "claimsInputTax": true
+            },
+            "expected": {
+                "lines": [
+                    {
+                        "gross": "500.00",
+                        "discount": "0.00",
+                        "taxable": "500.00",
+                        "tax": "60.00",
+                        "total": "560.00",
+                        "unitCost": "3.0303"
+                    }
+                ],
+                "totals": {
+                    "gross": "500.00",
+                    "discount": "0.00",
+                    "taxable": "500.00",
+                    "cgst": "30.00",
+                    "sgst": "30.00",
+                    "igst": "0.00",
+                    "other": "0.00",
+                    "roundOff": "0.00",
+                    "grandTotal": "560.00"
                 }
             }
         },

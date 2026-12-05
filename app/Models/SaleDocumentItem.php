@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Casts\PriceCast;
 use App\Models\Concerns\BelongsToStore;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -49,8 +50,8 @@ class SaleDocumentItem extends Model
             'line_no' => 'integer',
             'is_service' => 'boolean',
             'qty' => 'decimal:3',
-            'rate' => 'decimal:2',
-            'mrp' => 'decimal:2',
+            'rate' => PriceCast::class,
+            'mrp' => PriceCast::class,
             'price_includes_tax' => 'boolean',
             'discount_pct' => 'decimal:2',
             'discount_amount' => 'decimal:2',

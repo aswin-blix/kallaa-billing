@@ -4,6 +4,7 @@ namespace App\Support\Stock;
 
 use App\Models\Processing;
 use App\Models\Product;
+use App\Support\Money\Price;
 use App\Support\Numbering\DocumentNumber;
 use App\Support\Tenancy\TenantContext;
 use Illuminate\Support\Carbon;
@@ -91,7 +92,7 @@ class ProcessingService
             foreach ($outputs as $index => $line) {
                 $product = $this->product($products, $line['product_id'], "outputs.{$index}.product_id");
                 $qty = StockLedger::dec($line['qty'], 3);
-                $lines[] = ['product' => $product, 'qty' => $qty, 'weight' => bcmul($qty, StockLedger::dec($product->selling_price, 2), 6)];
+                $lines[] = ['product' => $product, 'qty' => $qty, 'weight' => bcmul($qty, Price::of($product->selling_price), 6)];
             }
             $totalWeight = array_reduce($lines, fn (string $sum, array $l) => bcadd($sum, $l['weight'], 6), '0');
             if (bccomp($totalWeight, '0', 6) === 0) {

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Casts\PriceCast;
 use App\Models\Concerns\BelongsToAccount;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -30,7 +31,7 @@ class PriceChange extends Model
 
     protected function casts(): array
     {
-        return ['old_value' => 'decimal:2', 'new_value' => 'decimal:2', 'created_at' => 'datetime'];
+        return ['old_value' => PriceCast::class, 'new_value' => PriceCast::class, 'created_at' => 'datetime'];
     }
 
     /** @return BelongsTo<User, $this> */

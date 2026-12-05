@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Product;
 use App\Models\StockBatch;
 use App\Models\User;
+use App\Support\Money\Price;
 use App\Support\Stock\BatchCorrection;
 use App\Support\Stock\StockLedger;
 use App\Support\Tenancy\TenantContext;
@@ -85,7 +86,7 @@ class StockExpiryController extends Controller
         /** @var User $user */
         $user = $request->user();
 
-        $changed = $correction->correct($batch, $data['expiry_date'], isset($data['mrp']) ? StockLedger::dec((string) $data['mrp'], 2) : null, $user->id);
+        $changed = $correction->correct($batch, $data['expiry_date'], isset($data['mrp']) ? Price::of((string) $data['mrp']) : null, $user->id);
         Inertia::flash('toast', ['type' => 'success', 'message' => $changed > 0
             ? __('Batch :batch corrected.', ['batch' => $batch->batch_no])
             : __('Nothing to change.')]);

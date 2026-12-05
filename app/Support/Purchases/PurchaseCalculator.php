@@ -2,6 +2,7 @@
 
 namespace App\Support\Purchases;
 
+use App\Support\Money\Price;
 use App\Support\Money\Spread;
 use App\Support\Stock\StockLedger;
 use InvalidArgumentException;
@@ -31,7 +32,7 @@ class PurchaseCalculator
         foreach ($lines as $line) {
             $qty = StockLedger::dec(self::scalar($line['qty'] ?? 0), 3);
             $free = StockLedger::dec(self::scalar($line['free_qty'] ?? 0), 3);
-            $rate = StockLedger::dec(self::scalar($line['rate'] ?? 0), 4);
+            $rate = Price::of(self::scalar($line['rate'] ?? 0));
             $disc = StockLedger::dec(self::scalar($line['discount_pct'] ?? 0), 2);
             $gst = StockLedger::dec(self::scalar($line['gst_rate'] ?? 0), 2);
 

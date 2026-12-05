@@ -2,6 +2,7 @@
 
 namespace App\Support\Sales;
 
+use App\Support\Money\Price;
 use App\Support\Money\Spread;
 use App\Support\Stock\StockLedger;
 use InvalidArgumentException;
@@ -33,7 +34,7 @@ class SaleCalculator
 
         foreach ($lines as $line) {
             $qty = StockLedger::dec(self::scalar($line['qty'] ?? 0), 3);
-            $rate = StockLedger::dec(self::scalar($line['rate'] ?? 0), 2);
+            $rate = Price::of(self::scalar($line['rate'] ?? 0));
             $pct = StockLedger::dec(self::scalar($line['discount_pct'] ?? 0), 2);
             $gst = $isTaxInvoice ? StockLedger::dec(self::scalar($line['gst_rate'] ?? 0), 2) : '0.00';
 

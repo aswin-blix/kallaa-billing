@@ -6,6 +6,7 @@ use App\Models\Sale;
 use App\Models\SaleDocument;
 use App\Models\SaleDocumentItem;
 use App\Models\SaleItem;
+use App\Support\Money\Price;
 use App\Support\Stock\StockLedger;
 use Illuminate\Support\Facades\DB;
 
@@ -110,7 +111,7 @@ final class SoldBatches
             $out[(string) $r->source_line_id][] = [
                 'batch_no' => (string) $r->batch_no,
                 'expiry_date' => $r->expiry_date,
-                'mrp' => $r->mrp === null ? null : StockLedger::dec($r->mrp, 2),
+                'mrp' => $r->mrp === null ? null : Price::show($r->mrp),
                 'qty' => StockLedger::dec($r->qty, 3),
             ];
         }

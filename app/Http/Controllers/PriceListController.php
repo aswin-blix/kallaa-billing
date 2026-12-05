@@ -6,6 +6,7 @@ use App\Models\Customer;
 use App\Models\PriceList;
 use App\Models\PriceListItem;
 use App\Models\Product;
+use App\Support\Money\Price;
 use App\Support\Sales\PriceLists;
 use App\Support\Sales\SaleService;
 use App\Support\Stock\StockLedger;
@@ -72,8 +73,8 @@ class PriceListController extends Controller
             ->orderBy('products.name')->orderBy('products.id')
             ->paginate(50)->withQueryString()
             ->through(function (Product $p) use ($priceList) {
-                $storePrice = StockLedger::dec((string) $p->getAttribute('store_price'), 2);
-                $fixed = $p->getAttribute('list_price') !== null ? StockLedger::dec((string) $p->getAttribute('list_price'), 2) : null;
+                $storePrice = Price::show((string) $p->getAttribute('store_price'));
+                $fixed = $p->getAttribute('list_price') !== null ? Price::show((string) $p->getAttribute('list_price')) : null;
 
                 return [
                     'id' => $p->id,
@@ -82,7 +83,7 @@ class PriceListController extends Controller
                     'name_ta' => $p->name_ta,
                     'unit' => $p->unit?->short_name,
                     'selling_price' => $storePrice,
-                    'mrp' => $p->getAttribute('store_mrp') !== null ? StockLedger::dec((string) $p->getAttribute('store_mrp'), 2) : null,
+                    'mrp' => $p->getAttribute('store_mrp') !== null ? Price::show((string) $p->getAttribute('store_mrp')) : null,
                     'rule_price' => PriceLists::price($storePrice, (string) $priceList->discount_pct, null),
                     'fixed_price' => $fixed,
                 ];
@@ -150,8 +151,8 @@ class PriceListController extends Controller
             }
             $product = $mrps->get($item['product_id']);
             $mrp = $product?->getAttribute('store_mrp');
-            if ($mrp !== null && bccomp(StockLedger::dec((string) $item['price'], 2), StockLedger::dec((string) $mrp, 2), 2) > 0) {
-                $errors["items.{$i}.price"] = __(':product: the rate can\'t be more than the MRP (:mrp).', ['product' => $product->name, 'mrp' => StockLedger::dec((string) $mrp, 2)]);
+            if ($mrp !== null && Price::compare((string) $item['price'], (string) $mrp) > 0) {
+                $errors["items.{$i}.price"] = __(':product: the rate can\'t be more than the MRP (:mrp).', ['product' => $product->name, 'mrp' => Price::show((string) $mrp)]);
             }
         }
         if ($errors !== []) {
@@ -167,7 +168,7 @@ class PriceListController extends Controller
                 }
                 PriceListItem::query()->updateOrCreate(
                     ['price_list_id' => $priceList->id, 'product_id' => $item['product_id']],
-                    ['price' => StockLedger::dec((string) $item['price'], 2)],
+                    ['price' => Price::of((string) $item['price'])],
                 );
             }
         });

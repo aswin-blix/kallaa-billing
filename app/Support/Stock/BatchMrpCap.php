@@ -3,6 +3,7 @@
 namespace App\Support\Stock;
 
 use App\Models\Product;
+use App\Support\Money\Price;
 
 /**
  * The expected rate of each line of one bill or document, kept at or below the MRP of the batches
@@ -35,6 +36,6 @@ final class BatchMrpCap
         $cap = Batches::coverMrp($this->rows[$product->id], $this->taken[$product->id] ?? '0', $qty);
         $this->taken[$product->id] = bcadd($this->taken[$product->id] ?? '0', $qty, 3);
 
-        return $cap !== null && bccomp($expected, $cap, 2) > 0 ? $cap : $expected;
+        return $cap !== null && Price::compare($expected, $cap) > 0 ? $cap : $expected;
     }
 }

@@ -9,6 +9,7 @@ import {
     max,
     min,
     mul,
+    price,
     round,
     spread,
     sub,
@@ -64,7 +65,7 @@ export function calculateSale(
     const hundred = dec(100, 0);
     const prepared = lines.map((line) => {
         const qty = dec(line.qty, 3);
-        const gross = round(mul(qty, dec(line.rate, 2)), 2);
+        const gross = round(mul(qty, price(line.rate)), 2);
         const discount = round(
             div(mul(gross, dec(line.discount_pct ?? 0, 2)), hundred),
             2,

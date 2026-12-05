@@ -7,6 +7,7 @@ import {
     dec,
     div,
     mul,
+    price,
     round as decRound,
     roundNumber,
     spread,
@@ -64,7 +65,7 @@ export function calculatePurchase(
     const exact = lines.map((line) => {
         const qty = dec(line.qty, 3);
         const free = dec(line.free_qty ?? 0, 3);
-        const gross = round2(mul(qty, dec(line.rate, 4)));
+        const gross = round2(mul(qty, price(line.rate)));
         const discount = round2(
             div(mul(gross, dec(line.discount_pct ?? 0, 2)), hundred),
         );

@@ -10,6 +10,7 @@ use App\Models\StoreProduct;
 use App\Models\Unit;
 use App\Support\Catalogue\DrugDetails;
 use App\Support\Catalogue\PriceHistory;
+use App\Support\Money\Price;
 use App\Support\Numbering\AccountCodes;
 use App\Support\Stock\BatchTracking;
 use App\Support\Tenancy\TenantContext;
@@ -227,7 +228,7 @@ class ProductController extends Controller
             'unit' => $p->unit?->short_name,
             'purchase_price' => $p->purchase_price,
             'selling_price' => $p->selling_price,
-            'store_selling_price' => $p->getAttribute('store_selling_price'),
+            'store_selling_price' => $p->getAttribute('store_selling_price') !== null ? Price::show((string) $p->getAttribute('store_selling_price')) : null,
             'mrp' => $p->mrp,
             'gst_rate' => $p->gst_rate,
             'barcode' => $p->barcode,

@@ -11,6 +11,9 @@
 export type Dec = bigint;
 
 const SCALE = 8;
+
+/** Prices (rate, MRP, selling price) are kept to 6 decimals per stock unit, like App\Support\Money\Price. */
+export const PRICE_PLACES = 6;
 const ONE = 10n ** BigInt(SCALE);
 const pow10 = (n: number): bigint => 10n ** BigInt(n);
 
@@ -45,6 +48,9 @@ export function dec(value: unknown, places: number): Dec {
         rescale(digits, fraction.length, places) * pow10(SCALE - places);
     return match[1] === '-' ? -scaled : scaled;
 }
+
+/** A price read from input, to 6 decimals (Price::of). */
+export const price = (value: unknown): Dec => dec(value, PRICE_PLACES);
 
 export const add = (a: Dec, b: Dec): Dec => a + b;
 export const sub = (a: Dec, b: Dec): Dec => a - b;
@@ -83,6 +89,13 @@ export function toText(value: Dec, places = 2): string {
     const whole = places > 0 ? digits.slice(0, -places) : digits;
     const fraction = places > 0 ? `.${digits.slice(-places)}` : '';
     return `${negative ? '-' : ''}${whole}${fraction}`;
+}
+
+/** A price as people read it, like Price::show: at least 2 decimals, more only when it has them ("50.00", "3.333333"). */
+export function priceText(value: Dec): string {
+    const text = toText(value, PRICE_PLACES).replace(/0+$/, '');
+    const [whole, fraction = ''] = text.split('.');
+    return `${whole}.${fraction.padEnd(2, '0')}`;
 }
 
 /** Round a plain number half away from zero, without float surprises (1.005 → 1.01). */

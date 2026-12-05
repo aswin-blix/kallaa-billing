@@ -4,6 +4,7 @@ namespace App\Support\Stock;
 
 use App\Models\Product;
 use App\Models\StockMovement;
+use App\Support\Money\Price;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -66,9 +67,9 @@ final class Batches
         $mrp = null;
         foreach ($rows as $row) {
             $end = bcadd($at, StockLedger::dec($row->qty, 3), 3);
-            $rowMrp = $row->mrp === null ? null : StockLedger::dec($row->mrp, 2);
+            $rowMrp = $row->mrp === null ? null : Price::show($row->mrp);
             if (bccomp($end, $from, 3) > 0 && bccomp($at, $to, 3) < 0 && $rowMrp !== null
-                && ($mrp === null || bccomp($rowMrp, $mrp, 2) < 0)) {
+                && ($mrp === null || Price::compare($rowMrp, $mrp) < 0)) {
                 $mrp = $rowMrp;
             }
             $at = $end;
@@ -102,7 +103,7 @@ final class Batches
             ['{'.implode(',', array_unique($ids)).'}'],
         );
 
-        return $row === null ? null : ['mrp' => StockLedger::dec($row->mrp, 2), 'batch_no' => $row->batch_no];
+        return $row === null ? null : ['mrp' => Price::show($row->mrp), 'batch_no' => $row->batch_no];
     }
 
     /**
@@ -149,7 +150,7 @@ final class Batches
                 'id' => (string) $r->id,
                 'batch_no' => $r->batch_no,
                 'expiry_date' => $r->expiry_date,
-                'mrp' => $r->mrp === null ? null : StockLedger::dec($r->mrp, 2),
+                'mrp' => $r->mrp === null ? null : Price::show($r->mrp),
                 'qty' => StockLedger::dec($r->qty, 3),
             ];
         }
@@ -181,7 +182,7 @@ final class Batches
             $out[(string) $r->product_id][] = [
                 'batch_no' => $r->batch_no,
                 'expiry_date' => $r->expiry_date,
-                'mrp' => $r->mrp === null ? null : StockLedger::dec($r->mrp, 2),
+                'mrp' => $r->mrp === null ? null : Price::show($r->mrp),
                 'qty' => StockLedger::dec($r->qty, 3),
             ];
         }

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Casts\PriceCast;
 use App\Models\Concerns\BelongsToStore;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -49,7 +50,7 @@ class SaleReturnItem extends Model
             'line_no' => 'integer',
             'is_service' => 'boolean',
             'qty' => 'decimal:3',
-            'rate' => 'decimal:2',
+            'rate' => PriceCast::class,
             'price_includes_tax' => 'boolean',
             'discount_amount' => 'decimal:2',
             'bill_discount_share' => 'decimal:2',

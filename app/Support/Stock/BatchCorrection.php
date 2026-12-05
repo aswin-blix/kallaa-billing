@@ -4,6 +4,7 @@ namespace App\Support\Stock;
 
 use App\Models\StockBatch;
 use App\Models\StockBatchChange;
+use App\Support\Money\Price;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -33,7 +34,7 @@ final class BatchCorrection
                 $changes['expiry_date'] = [$oldExpiry, $expiryDate];
             }
             $oldMrp = $locked->mrp;
-            $newMrp = $mrp === null ? null : StockLedger::dec($mrp, 2);
+            $newMrp = $mrp === null ? null : Price::show($mrp);
             if ($oldMrp !== $newMrp) {
                 $changes['mrp'] = [$oldMrp, $newMrp];
             }

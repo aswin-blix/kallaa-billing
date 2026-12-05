@@ -9,6 +9,7 @@ use App\Models\SaleDocument;
 use App\Models\StockMovement;
 use App\Models\Store;
 use App\Models\User;
+use App\Support\Money\Price;
 use App\Support\Numbering\DocumentNumber;
 use App\Support\Stock\Batches;
 use App\Support\Stock\BatchMrpCap;
@@ -236,14 +237,14 @@ class SaleDocumentService
             if (! $product) {
                 throw ValidationException::withMessages(["items.{$i}.product_id" => __('This item is not sold in this store.')]);
             }
-            $storePrice = StockLedger::dec((string) $product->getAttribute('store_price'), 2);
+            $storePrice = Price::show((string) $product->getAttribute('store_price'));
             $expected = $priceList ? PriceLists::price($storePrice, (string) $priceList->discount_pct, $fixed[$product->id] ?? null) : $storePrice;
             $qty = StockLedger::dec((string) $line['qty'], 3);
             $expected = $mrpCap->apply($product, $expected, $qty);
-            $rate = isset($line['rate']) && $line['rate'] !== '' ? StockLedger::dec((string) $line['rate'], 2) : $expected;
+            $rate = isset($line['rate']) && $line['rate'] !== '' ? Price::show((string) $line['rate']) : $expected;
             $pct = StockLedger::dec((string) ($line['discount_pct'] ?? 0), 2);
 
-            if (! $canChangePrice && (bccomp($rate, $expected, 2) !== 0 || bccomp($pct, '0', 2) !== 0)) {
+            if (! $canChangePrice && (Price::compare($rate, $expected) !== 0 || bccomp($pct, '0', 2) !== 0)) {
                 throw ValidationException::withMessages(["items.{$i}.rate" => __('Only a manager can change prices or give discounts.')]);
             }
             $decimals = (int) ($product->unit->decimals ?? 0);
@@ -326,7 +327,7 @@ class SaleDocumentService
                 $unitCost = $movements[count($movements) - 1]->unit_cost;
                 if (($lowest = Batches::lowestMrp($movements)) !== null) {
                     $mrp = $lowest['mrp'];
-                    if (bccomp(StockLedger::dec((string) $amounts['rate'], 2), $lowest['mrp'], 2) > 0) {
+                    if (Price::compare((string) $amounts['rate'], $lowest['mrp']) > 0) {
                         throw ValidationException::withMessages(["items.{$i}.rate" => __(':product is priced above the MRP of batch :batch (:mrp).', [
                             'product' => $product->name, 'batch' => (string) $lowest['batch_no'], 'mrp' => $lowest['mrp'],
                         ])]);

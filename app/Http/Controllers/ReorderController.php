@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Category;
 use App\Models\Product;
 use App\Models\Supplier;
+use App\Support\Money\Price;
 use App\Support\Purchases\PurchaseService;
 use App\Support\Stock\StockLedger;
 use App\Support\Tenancy\TenantContext;
@@ -179,12 +180,12 @@ class ReorderController extends Controller
         if ($rate === null) {
             return null;
         }
-        $rate = StockLedger::dec($rate, 4);
+        $rate = Price::of($rate);
         if ($p->getAttribute('last_incl')) {
             $divisor = bcadd('1', bcdiv(StockLedger::dec($p->getAttribute('last_gst'), 2), '100', 6), 6);
-            $rate = bcdiv($rate, $divisor, 4);
+            $rate = bcdiv($rate, $divisor, 8);
         }
 
-        return bcround($rate, 2);
+        return Price::show(bcround($rate, 2));
     }
 }
