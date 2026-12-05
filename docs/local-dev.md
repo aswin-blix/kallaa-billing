@@ -209,7 +209,7 @@ Local data: the 2026-12-03 check left the group SAKTHI CHILLI POWDER (50 g P-000
 
 Local data: the 2026-12-03 check set Murugan Stores to Medical store and left supplier "Sri Pharma (test)", products "Dolo 650 (test)" (P-0004: B1 expired 30 Nov 2026, 5 left; B2 31 Jan 2027, MRP corrected 28 → 27, sold out; B3 31 Dec 2027, 8 left) and "DOLO 650 TEST" (P-0005, no stock), purchases MS0/2627/0001–0003, bill MSA/2627/0001 (6 strips: 4 from B2, 2 from B3) and counter "Test counter" on that browser. Business type can be changed back under Store → Business type; batches kept on a product stay.
 
-## Trying medical store rules (Phase 12G, steps G1, G2 and G5b)
+## Trying medical store rules (Phase 12G, steps G1, G2, G5b and G5c)
 
 1. Log in as owner@murugan.test (set to Medical store since the 12E check).
 2. **Store → Bill settings → Drug licence**: type the licence number(s), a "valid until" date and the pharmacist. The 2026-12-05 check left `TN-05-20-00123, TN-05-21-00123`, valid until 15 Jan 2027, pharmacist R. Kavitha.
@@ -220,6 +220,7 @@ Local data: the 2026-12-03 check set Murugan Stores to Medical store and left su
 7. **Products → Dolo 650 (test)** (P-0004): **Medicine details** shows Schedule H, Micro Labs Ltd, Paracetamol 650 mg (left by the 2026-12-05 check). The product list filters by schedule; the bill search finds it by typing "paracetamol".
 8. **Products → Upload Excel → template** has the `schedule`, `manufacturer`, `composition`, `narcotic` columns for a medical store.
 9. **Prices per strip (G5b)**: **Products → AMOXYCILLIN 500 (test)** (P-0007, left by the 2026-12-05 check): sold in pcs, also bought in strip, 1 strip = 15 pcs, "Prices are for: 1 strip", purchase ₹36, selling ₹50, MRP ₹50 per strip. The list shows "₹50.00 per strip". On **New bill** (this browser needs the "Test counter" cookie, see the testing tips in memory or make one under Store → Counters) 5 pcs come to ₹16.66 at "₹50.00 / strip"; it has no stock, so the check didn't save a bill. Buy some first to bill it; after that its unit, pack size and price basis are fixed.
+10. **Purchases in strips (G5c)**: **Purchases → New purchase**, pick AMOXYCILLIN 500 (test). The line starts on "strip": type 10 and free 1, at ₹36; it shows "= 150 + 15 pcs" and ₹360.00. Tap "pcs" and the same 10 is ₹24.00. Try 1.5 strips and save: it says tablets are counted whole. The 2026-12-05 check didn't save a purchase.
 
 On 2026-12-05 port 8010 on this Mac was serving another app, so Kallaa ran on `php artisan serve --port=8011`. If the page is blank, delete a left-over `public/hot` file (it points the page at a dev server that is not running).
 

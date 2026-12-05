@@ -3,6 +3,15 @@
 > Append-only, newest entry at the top. One entry per working session or phase step: what was done, checks run, problems hit and how they were fixed, what is left.
 > Format: `## YYYY-MM-DD — short title`.
 
+## 2026-12-05 — 12G step G5c built: purchases typed in strips
+
+- Owner said "go ahead" after the G5b report.
+- Built (cb43d5c): migration `2026_12_05_000400` (`purchase_items.unit_factor`, > 0); `PurchaseService` multiplies a line typed in packs by the pack size and refuses a part pack that isn't whole tablets or goes over 9,999,999; `PurchaseController` takes `items.*.unit` (pack / base) and opens a draft in strips while the pack size is the same; purchase lookup carries `pack_unit` / `pack_size`; purchase form "strip / pcs" switch (strip first), "= 150 + 15 pcs" hint, totals from the converted quantities; Tamil texts.
+- Tests: 3 more in `PackPricesTest` (10 strips + 1 free = 150 + 15 tablets at ₹360.00 and ₹2.1818 landed; 1.5 strips refused with the message, part free strip, ceiling, 2.4 strips fine, item without a pack, bad unit; draft opens in strips and saves the same). 322 PHP and 307 Vitest; phpstan, pint, types, lint and build pass.
+- Browser check (Murugan Stores owner): new purchase with AMOXYCILLIN 500 (test): 10 + 1 strips shows "= 150 + 15 pcs" and ₹360.00; switching to pcs gives ₹24.00. Not saved.
+- Found and fixed on the way: the error message trimmed "10" to "1" (trailing zeros cut from a whole number).
+- Diagram: no new service, store or call path (a column only), so unchanged. Decision #111. Next: G5d (counter in strips or tablets).
+
 ## 2026-12-05 — 12G step G5b built: prices per pack (after a change of design)
 
 - Owner answered the G5 questions (exact share for loose tablets; counter starts in strips). A first part, G5a, kept per-tablet prices to 6 decimals (a3a066d). The owner asked for a standard solution and to check it on the internet: SAP (price unit), Tally (rate per unit), Odoo (more price decimals, the G5a way), Indian pharmacy apps, DPCO 2013 para 29 (no loose sale above the pro-rata price) and the GST e-invoice schema. Agreed: keep each price with the pack it is for and round loose lines down. G5a was undone (a6cf1b7, a90daa8; migration rolled back).
