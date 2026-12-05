@@ -105,16 +105,16 @@
                 <td colspan="{{ $isA4 ? 1 : 4 }}">{{ $item->name }}@if ($item->name_ta && ! $isA4)<br><span class="muted">{{ $item->name_ta }}</span>@endif @if (isset($batches[$item->id]))<br><span class="muted">Batch {{ $batches[$item->id] }}</span>@endif</td>
                 @if ($isA4)
                     <td>{{ $item->hsn }}</td>
-                    <td class="r">{{ $qty($item->qty) }} {{ $item->product?->unit?->short_name }}</td>
-                    <td class="r">{{ $money($item->rate) }}</td>
+                    <td class="r">{{ $item->qtyLabel() }}</td>
+                    <td class="r">{{ $money($item->rate) }}@if ($item->rateUnit()) / {{ $item->rateUnit() }}@endif</td>
                     <td class="r">{{ $money($item->line_total) }}</td>
                 @endif
             </tr>
             @unless ($isA4)
                 <tr>
                     <td class="muted">@if ($item->mrp && (float) $item->mrp > (float) $item->rate)MRP {{ $money($item->mrp) }}@endif</td>
-                    <td class="r">{{ $qty($item->qty) }}</td>
-                    <td class="r">{{ $money($item->rate) }}</td>
+                    <td class="r">{{ (float) $item->unit_factor !== 1.0 ? $item->qtyLabel() : $qty($item->qty) }}</td>
+                    <td class="r">{{ $money($item->rate) }}@if ($item->rateUnit())/{{ $item->rateUnit() }}@endif</td>
                     <td class="r">{{ $money($item->line_total) }}</td>
                 </tr>
             @endunless

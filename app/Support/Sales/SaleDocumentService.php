@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Support\Numbering\DocumentNumber;
 use App\Support\Stock\Batches;
 use App\Support\Stock\BatchMrpCap;
+use App\Support\Stock\PackQty;
 use App\Support\Stock\StockLedger;
 use App\Support\Tenancy\TenantContext;
 use Illuminate\Support\Facades\DB;
@@ -233,6 +234,8 @@ class SaleDocumentService
         foreach ($input as $i => $line) {
             /** @var Product|null $product */
             $product = $products->get((string) $line['product_id']);
+            // Typed in packs (2 strips): kept in stock units (30 tablets), decision #111.
+            $line = PackQty::toStock($line, $product, $i, '99999');
             if (! $product) {
                 throw ValidationException::withMessages(["items.{$i}.product_id" => __('This item is not sold in this store.')]);
             }
@@ -257,6 +260,7 @@ class SaleDocumentService
                 'rate' => $rate,
                 // The rate is for one of the product's price units (a strip of 15), decision #108.
                 'rate_per' => $product->pricePer(),
+                'unit_factor' => $line['unit_factor'],
                 'discount_pct' => $pct,
                 'gst_rate' => $product->gst_rate,
                 'price_includes_tax' => $product->price_includes_tax,
@@ -347,6 +351,7 @@ class SaleDocumentService
                 'is_service' => $product->isService(),
                 'mrp' => $mrp,
                 'unit_cost' => $unitCost,
+                'unit_factor' => $lines[$i]['unit_factor'],
                 ...array_diff_key($amounts, ['gross_amount' => true, 'net' => true]),
             ])->forceFill(['id' => $lineId])->save();
         }

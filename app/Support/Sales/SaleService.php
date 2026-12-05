@@ -20,6 +20,7 @@ use App\Support\Einvoice\EinvoiceService;
 use App\Support\Numbering\DocumentNumber;
 use App\Support\Stock\Batches;
 use App\Support\Stock\BatchMrpCap;
+use App\Support\Stock\PackQty;
 use App\Support\Stock\StockLedger;
 use App\Support\Tenancy\TenantContext;
 use Carbon\CarbonInterface;
@@ -197,6 +198,11 @@ class SaleService
             $products = $products->union(self::priced($store->id)->whereIn('products.id', array_diff($ids, $products->keys()->all()))->get()->keyBy('id'));
         }
 
+        // A line typed in packs (2 strips) is kept in stock units (30 tablets) from here on (decision #111).
+        foreach ($input as $i => $line) {
+            $input[$i] = PackQty::toStock($line, $products->get((string) $line['product_id']), $i, '99999');
+        }
+
         // The customer first (locked: credit is checked below), so their price list sets the expected rates.
         // Nothing above takes a lock, so the order stays customer → document → stock.
         $customer = null;
@@ -261,6 +267,7 @@ class SaleService
                 'rate' => $rate,
                 // The rate is for one of the product's price units (a strip); from a challan, what the challan said.
                 'rate_per' => $fromChallan && isset($challanLines[$i]) ? $challanLines[$i]->rate_per : $product->pricePer(),
+                'unit_factor' => $fromChallan && isset($challanLines[$i]) ? $challanLines[$i]->unit_factor : $line['unit_factor'],
                 'discount_pct' => $pct,
                 'gst_rate' => $product->gst_rate,
                 'price_includes_tax' => $product->price_includes_tax,
@@ -423,6 +430,7 @@ class SaleService
                 'is_service' => $product->isService(),
                 'mrp' => $mrp,
                 'unit_cost' => $unitCost,
+                'unit_factor' => $lines[$i]['unit_factor'],
                 ...array_diff_key($calculated, ['gross_amount' => true]),
             ])->forceFill(['id' => $lineId])->save();
         }
@@ -728,6 +736,7 @@ class SaleService
                 'products.group_id', 'products.option1_value', 'products.option2_value', 'g.name as group_name', 'g.name_ta as group_name_ta',
                 'products.drug_schedule', 'products.composition', 'products.is_narcotic',
                 'u.short_name as unit', 'u.decimals as decimals', 'products.price_per',
+                'pu.short_name as pack_unit', 'products.secondary_unit_factor as pack_size',
             ])
             ->selectRaw('CASE WHEN products.prices_per_pack THEN pu.short_name END as price_unit')
             ->selectRaw('coalesce(sp.selling_price, products.selling_price) as store_price')

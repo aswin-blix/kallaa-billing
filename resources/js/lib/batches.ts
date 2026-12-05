@@ -78,25 +78,25 @@ type RatedLine = {
  * server checks (App\Support\Stock\BatchMrpCap). Lines of one item are taken one after another.
  * A rate the line got by itself follows the batch (it can go back up when fewer are sold); a rate
  * typed by hand is only brought down to the MRP. `base` is the line's rate before batches: the
- * selling price or the customer's price list rate.
+ * selling price or the customer's price list rate. `qtyOf` is the line's quantity in stock units
+ * (a line typed in strips counts its tablets, decision #111).
  */
 export function capBatchRates<L extends RatedLine>(
     lines: L[],
     base: (line: L) => string,
+    qtyOf: (line: L) => string = (line) => line.qty,
 ): void {
     const taken = new Map<string, string>();
     for (const line of lines) {
+        const qty = qtyOf(line);
         let cap: string | null;
         if (line.batches) {
-            cap = coverMrp(line.batches, 0, line.qty);
+            cap = coverMrp(line.batches, 0, qty);
         } else {
             if (!line.item.track_batches || !line.item.batches) continue;
             const skip = taken.get(line.item.id) ?? '0';
-            taken.set(
-                line.item.id,
-                toText(add(dec(skip, 3), dec(line.qty, 3)), 3),
-            );
-            cap = coverMrp(line.item.batches, skip, line.qty);
+            taken.set(line.item.id, toText(add(dec(skip, 3), dec(qty, 3)), 3));
+            cap = coverMrp(line.item.batches, skip, qty);
         }
 
         const start = dec(base(line), 2);

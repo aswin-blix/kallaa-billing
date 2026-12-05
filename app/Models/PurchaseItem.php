@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToStore;
+use App\Models\Concerns\ShowsPackQty;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
@@ -38,7 +39,7 @@ use Illuminate\Support\Carbon;
 ])]
 class PurchaseItem extends Model
 {
-    use BelongsToStore, HasUuids;
+    use BelongsToStore, HasUuids, ShowsPackQty;
 
     protected function casts(): array
     {

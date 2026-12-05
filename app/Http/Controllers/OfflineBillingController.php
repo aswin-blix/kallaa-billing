@@ -95,6 +95,8 @@ class OfflineBillingController extends Controller
                 'mrp' => $p->store_mrp !== null ? StockLedger::dec((string) $p->store_mrp, 2) : null,
                 'price_per' => StockLedger::dec((string) $p->price_per, 4),
                 'price_unit' => $p->price_unit,
+                'pack_unit' => $p->pack_size !== null ? $p->pack_unit : null,
+                'pack_size' => $p->pack_size !== null ? StockLedger::dec((string) $p->pack_size, 4) : null,
                 'gst_rate' => ProductLookupController::rate((string) $p->gst_rate),
                 'price_includes_tax' => (bool) $p->price_includes_tax,
                 'track_stock' => (bool) $p->track_stock,
@@ -349,6 +351,8 @@ class OfflineBillingController extends Controller
             'items' => ['required', 'array', 'min:1', 'max:'.BillingController::MAX_LINES],
             'items.*.product_id' => ['required', 'uuid'],
             'items.*.qty' => ['required', 'numeric', 'decimal:0,3', 'gt:0', 'max:99999'],
+            // Typed in the product's pack (strips) or in stock units (decision #111).
+            'items.*.unit' => ['nullable', Rule::in(['pack', 'base'])],
             'items.*.rate' => ['nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:9999999'],
             'items.*.discount_pct' => ['nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:100'],
             'payments' => ['present', 'array', 'max:6'],

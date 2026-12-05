@@ -18,6 +18,9 @@ export type CatalogueItem = {
     price_per?: string;
     /** The pack the price is for ("strip"), when prices are per pack. */
     price_unit?: string | null;
+    /** The product's pack ("strip") and its size in stock units: a line may be typed in it (decision #111). */
+    pack_unit?: string | null;
+    pack_size?: string | null;
     gst_rate: string;
     price_includes_tax: boolean;
     track_stock: boolean;

@@ -18,6 +18,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useTrans } from '@/composables/useTrans';
 import { formatMoney } from '@/lib/format';
+import { factorOf, inStockUnits } from '@/lib/packs';
+import type { QtyUnit } from '@/lib/packs';
 import { calculatePurchase } from '@/lib/purchase';
 import { index as mastersIndex } from '@/routes/masters';
 import {
@@ -40,7 +42,7 @@ type Line = {
     qty: string;
     free_qty: string;
     /** G5c: qty and free are typed in packs (strips) or in stock units. */
-    unit: 'pack' | 'base';
+    unit: QtyUnit;
     rate: string;
     discount_pct: string;
     gst_rate: string;
@@ -61,7 +63,7 @@ type DraftPurchase = {
     items: (Omit<Line, 'qty' | 'free_qty' | 'unit'> & {
         qty: string;
         free_qty: string;
-        unit?: 'pack' | 'base';
+        unit?: QtyUnit;
     })[];
 };
 
@@ -169,14 +171,8 @@ const isInterstate = computed(
 );
 
 /** How many stock units one typed unit of this line is: the pack size when typed in packs. */
-const factorOf = (line: Line): string | null =>
-    line.unit === 'pack' && line.product?.pack_size
-        ? line.product.pack_size
-        : null;
-const inStockUnits = (typed: string, factor: string | null): string =>
-    factor === null || typed.trim() === '' || Number.isNaN(Number(typed))
-        ? typed
-        : String(Math.round(Number(typed) * Number(factor) * 1000) / 1000);
+const lineFactor = (line: Line): string | null =>
+    factorOf(line.unit, line.product?.pack_size);
 
 const calc = computed(() =>
     calculatePurchase(
@@ -184,8 +180,8 @@ const calc = computed(() =>
         // calculator takes qty in stock units, so packs are multiplied out here as the server does.
         form.items.map((l) => ({
             ...l,
-            qty: inStockUnits(l.qty, factorOf(l)),
-            free_qty: inStockUnits(l.free_qty, factorOf(l)),
+            qty: inStockUnits(l.qty, lineFactor(l)),
+            free_qty: inStockUnits(l.free_qty, lineFactor(l)),
             rate_per: l.product?.price_per ?? 1,
         })),
         {
@@ -551,17 +547,19 @@ const money = (v: number | string) => formatMoney(v, locale.value);
                                     </button>
                                 </div>
                                 <p
-                                    v-if="factorOf(line) && line.qty"
+                                    v-if="lineFactor(line) && line.qty"
                                     class="mt-1 text-right text-xs text-muted-foreground tabular-nums"
                                 >
                                     =
-                                    {{ inStockUnits(line.qty, factorOf(line)) }}
+                                    {{
+                                        inStockUnits(line.qty, lineFactor(line))
+                                    }}
                                     <template v-if="line.free_qty">
                                         +
                                         {{
                                             inStockUnits(
                                                 line.free_qty,
-                                                factorOf(line),
+                                                lineFactor(line),
                                             )
                                         }}
                                     </template>

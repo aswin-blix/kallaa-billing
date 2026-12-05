@@ -255,6 +255,8 @@ class SaleDocumentController extends Controller
             'items' => ['required', 'array', 'min:1', 'max:'.self::MAX_LINES],
             'items.*.product_id' => ['required', 'uuid'],
             'items.*.qty' => ['required', 'numeric', 'decimal:0,3', 'gt:0', 'max:99999'],
+            // Typed in the product's pack (strips) or in stock units (decision #111).
+            'items.*.unit' => ['nullable', Rule::in(['pack', 'base'])],
             'items.*.rate' => ['nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:9999999'],
             'items.*.discount_pct' => ['nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:100'],
         ];

@@ -212,7 +212,7 @@ class SaleController extends Controller
 
     private function receiptView(Request $request, Sale $sale, bool $autoPrint, bool $public = false, bool $creditNote = false): View
     {
-        $sale->load(['items.product.unit', 'payments.paymentMethod', 'store', 'createdBy:id,name', 'sourceDocument:id,number']);
+        $sale->load(['items.product.unit', 'items.product.secondaryUnit', 'payments.paymentMethod', 'store', 'createdBy:id,name', 'sourceDocument:id,number']);
         $store = $sale->store;
         abort_if($store === null, 404);
 

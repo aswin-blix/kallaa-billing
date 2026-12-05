@@ -155,6 +155,8 @@ class BillingController extends Controller
             'items' => ['required', 'array', 'min:1', 'max:'.self::MAX_LINES],
             'items.*.product_id' => ['required', 'uuid'],
             'items.*.qty' => ['required', 'numeric', 'decimal:0,3', 'gt:0', 'max:99999'],
+            // Typed in the product's pack (strips) or in stock units (decision #111).
+            'items.*.unit' => ['nullable', Rule::in(['pack', 'base'])],
             'items.*.rate' => ['nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:9999999'],
             'items.*.discount_pct' => ['nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:100'],
             'payments' => ['present', 'array', 'max:6'],
@@ -247,6 +249,9 @@ class BillingController extends Controller
             // Price and MRP are for this many stock units: a strip of 15 when prices are per pack (decision #108).
             'price_per' => $product->pricePer(),
             'price_unit' => $product->prices_per_pack ? $product->secondaryUnit?->short_name : null,
+            // A line may be typed in this pack (decision #111).
+            'pack_unit' => $product->secondary_unit_factor !== null ? $product->secondaryUnit?->short_name : null,
+            'pack_size' => $product->secondary_unit_factor !== null ? StockLedger::dec($product->secondary_unit_factor, 4) : null,
             'gst_rate' => ProductLookupController::rate($product->gst_rate),
             'price_includes_tax' => $product->price_includes_tax,
             'track_stock' => $product->track_stock,

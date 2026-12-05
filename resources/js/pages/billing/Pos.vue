@@ -50,6 +50,8 @@ import { capBatchRates, expiryText, nextBatch } from '@/lib/batches';
 import type { Batch } from '@/lib/batches';
 import { priceFor, reprice } from '@/lib/priceList';
 import type { PriceList } from '@/lib/priceList';
+import { factorOf, inStockUnits, packLabel } from '@/lib/packs';
+import type { QtyUnit } from '@/lib/packs';
 import { calculateSale, uuidv7, whatsappLink } from '@/lib/sale';
 import { flattenSizes, groupBySize } from '@/lib/sizes';
 import {
@@ -84,6 +86,9 @@ type Item = {
     price_per?: string;
     /** The pack the price is for ("strip"), when prices are per pack. */
     price_unit?: string | null;
+    /** The product's pack ("strip") and how many stock units it holds: a line may be typed in it (decision #111). */
+    pack_unit?: string | null;
+    pack_size?: string | null;
     gst_rate: string;
     price_includes_tax: boolean;
     track_stock: boolean;
@@ -104,6 +109,8 @@ type Line = {
     key: string;
     item: Item;
     qty: string;
+    /** Typed in the item's pack (strips) or in stock units; strips first for an item with a pack (decision #111). */
+    unit?: QtyUnit;
     rate: string;
     discount_pct: string;
     /** The rate the line got by itself (batch MRP), to tell it from a typed one. */
@@ -236,6 +243,10 @@ const isObject = (v: unknown): v is Record<string, unknown> =>
 const text = (v: unknown): string =>
     typeof v === 'string' ? v : typeof v === 'number' ? String(v) : '';
 
+/** A line's quantity in stock units: strips are counted in tablets, as the server keeps them. */
+const stockQty = (line: Line): string =>
+    inStockUnits(line.qty, factorOf(line.unit, line.item.pack_size));
+
 function parseLine(v: unknown): Line | null {
     if (!isObject(v) || !isObject(v.item)) return null;
     const item = v.item;
@@ -245,6 +256,7 @@ function parseLine(v: unknown): Line | null {
         key: typeof v.key === 'string' ? v.key : uuidv7(),
         item: item as unknown as Item,
         qty: text(v.qty) || '1',
+        unit: v.unit === 'pack' ? 'pack' : 'base',
         rate: text(v.rate),
         discount_pct: text(v.discount_pct),
         auto: typeof v.auto === 'string' ? v.auto : undefined,
@@ -301,11 +313,13 @@ const held = ref<Held[]>(loadJson(heldKey(), parseHeld, []));
 watch(
     () =>
         bill.value.lines
-            .map((l) => [l.item.id, l.qty, l.rate].join('|'))
+            .map((l) => [l.item.id, l.qty, l.unit, l.rate].join('|'))
             .join(),
     () =>
-        capBatchRates(bill.value.lines, (l) =>
-            priceFor(bill.value.priceList, l.item.id, l.item.price),
+        capBatchRates(
+            bill.value.lines,
+            (l) => priceFor(bill.value.priceList, l.item.id, l.item.price),
+            stockQty,
         ),
     { immediate: true },
 );
@@ -329,7 +343,7 @@ const isInterstate = computed(
 const calc = computed(() =>
     calculateSale(
         bill.value.lines.map((l) => ({
-            qty: l.qty,
+            qty: stockQty(l),
             rate: l.rate,
             rate_per: l.item.price_per ?? 1,
             discount_pct: l.discount_pct,
@@ -361,6 +375,12 @@ function addItem(item: Item, qty?: string): void {
         key,
         item,
         qty: trim(round(addQty, 3)),
+        // A medicine sold by the strip starts in strips; one tap switches to tablets. A weighed or
+        // counted quantity (scale, typed qty) is in stock units.
+        unit:
+            item.pack_size && qty === undefined && !item.scale_qty
+                ? 'pack'
+                : 'base',
         rate: trim(priceFor(bill.value.priceList, item.id, item.price)),
         discount_pct: '',
     });
@@ -400,7 +420,7 @@ const sellable = (item: Item): number =>
 const stockWarning = (line: Line) =>
     line.item.track_stock &&
     !line.item.allow_negative_stock &&
-    Number(line.qty) > sellable(line.item);
+    Number(stockQty(line)) > sellable(line.item);
 
 /** The batch each line starts from, picked by itself: nearest expiry first. */
 const lineBatch = computed(() => {
@@ -410,7 +430,7 @@ const lineBatch = computed(() => {
         if (!l.item.track_batches) continue;
         const skip = taken.get(l.item.id) ?? 0;
         out.set(l.key, nextBatch(l.item.batches, skip));
-        taken.set(l.item.id, skip + Number(l.qty));
+        taken.set(l.item.id, skip + Number(stockQty(l)));
     }
     return out;
 });
@@ -761,6 +781,7 @@ function save(): void {
             items: b.lines.map((l) => ({
                 product_id: l.item.id,
                 qty: l.qty,
+                unit: l.unit ?? 'base',
                 rate: l.rate,
                 discount_pct: l.discount_pct || 0,
             })),
@@ -892,6 +913,7 @@ async function saveOffline(): Promise<void> {
             items: b.lines.map((l) => ({
                 product_id: l.item.id,
                 qty: l.qty,
+                unit: l.unit ?? 'base',
                 rate: l.rate,
                 discount_pct: l.discount_pct || 0,
             })),
@@ -923,8 +945,15 @@ async function saveOffline(): Promise<void> {
                 return {
                     name: l.item.name,
                     name_ta: l.item.name_ta,
-                    qty: Number(l.qty),
+                    qty: Number(stockQty(l)),
+                    qtyText: packLabel(
+                        stockQty(l),
+                        factorOf(l.unit, l.item.pack_size),
+                        l.item.unit,
+                        l.item.pack_unit,
+                    ),
                     rate: Number(l.rate),
+                    rateUnit: l.item.price_unit ?? null,
                     mrp: l.item.mrp ? Number(l.item.mrp) : null,
                     total: r.total,
                     discount: r.discount,
@@ -960,7 +989,7 @@ async function saveOffline(): Promise<void> {
                 number,
                 total: totals.grandTotal,
             },
-            b.lines.map((l) => ({ id: l.item.id, qty: Number(l.qty) })),
+            b.lines.map((l) => ({ id: l.item.id, qty: Number(stockQty(l)) })),
         );
 
         saved.value = {
@@ -1687,7 +1716,40 @@ const qtyText = (v: string | number, d: number) =>
                                             ><Plus class="size-3.5"
                                         /></Button>
                                     </div>
+                                    <div
+                                        v-if="line.item.pack_size"
+                                        class="mt-1 flex justify-center gap-1 text-xs"
+                                        role="group"
+                                        :aria-label="t('Count in')"
+                                    >
+                                        <button
+                                            v-for="u in [
+                                                'pack',
+                                                'base',
+                                            ] as const"
+                                            :key="u"
+                                            type="button"
+                                            class="rounded-full border px-2 py-0.5"
+                                            :class="
+                                                (line.unit ?? 'base') === u
+                                                    ? 'border-primary bg-primary text-primary-foreground'
+                                                    : 'text-muted-foreground'
+                                            "
+                                            :aria-pressed="
+                                                (line.unit ?? 'base') === u
+                                            "
+                                            :data-unit="`${i}-${u}`"
+                                            @click="line.unit = u"
+                                        >
+                                            {{
+                                                u === 'pack'
+                                                    ? line.item.pack_unit
+                                                    : line.item.unit
+                                            }}
+                                        </button>
+                                    </div>
                                     <p
+                                        v-else
                                         class="text-center text-xs text-muted-foreground"
                                     >
                                         {{ line.item.unit }}

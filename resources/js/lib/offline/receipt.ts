@@ -20,7 +20,11 @@ export type OfflineReceipt = {
         name: string;
         name_ta: string | null;
         qty: number;
+        /** "2 strip + 5 pcs" for a line typed in strips (decision #111). */
+        qtyText?: string;
         rate: number;
+        /** The pack the rate is for ("strip"), decision #108. */
+        rateUnit?: string | null;
         mrp: number | null;
         total: number;
         discount: number;
@@ -79,7 +83,7 @@ export function receiptHtml(r: OfflineReceipt): string {
             (
                 l,
             ) => `<tr><td colspan="4">${esc(l.name)}${l.name_ta ? `<br><span class="muted">${esc(l.name_ta)}</span>` : ''}</td></tr>
-<tr><td class="muted">${l.mrp && l.mrp > l.rate ? `MRP ${money(l.mrp)}` : ''}</td><td class="r">${qty(l.qty)}</td><td class="r">${money(l.rate)}</td><td class="r">${money(l.total)}</td></tr>
+<tr><td class="muted">${l.mrp && l.mrp > l.rate ? `MRP ${money(l.mrp)}` : ''}</td><td class="r">${l.qtyText ? esc(l.qtyText) : qty(l.qty)}</td><td class="r">${money(l.rate)}${l.rateUnit ? `/${esc(l.rateUnit)}` : ''}</td><td class="r">${money(l.total)}</td></tr>
 ${l.discount > 0 ? `<tr><td colspan="4" class="muted r">disc ${qty(l.discountPct)}% −${money(l.discount)}</td></tr>` : ''}`,
         )
         .join('');
