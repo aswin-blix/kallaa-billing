@@ -221,6 +221,71 @@ class PackPricesTest extends TestCase
         $this->assertRefused(fn () => DB::table('products')->where('id', $product->id)->update(['unit_id' => $this->strip, 'secondary_unit_id' => null, 'prices_per_pack' => false]));
     }
 
+    /** @param array<string, mixed> $line */
+    private function buyTyped(Product $product, array $line, bool $post = true): TestResponse
+    {
+        return $this->actingAs($this->manager)->post(route('purchases.store'), [
+            'supplier_id' => $this->supplier->id, 'purchase_date' => now()->toDateString(), 'prices_include_tax' => false, 'post_now' => $post,
+            'items' => [['product_id' => $product->id, 'rate' => '36', 'gst_rate' => '5', 'batch_no' => 'AX1', 'expiry_date' => '2027-12-31', 'mrp' => '50', ...$line]],
+        ]);
+    }
+
+    public function test_a_purchase_can_be_typed_in_strips(): void
+    {
+        $product = $this->medicine();
+        // 10 strips and 1 free strip at ₹36 a strip.
+        $this->buyTyped($product, ['qty' => '10', 'free_qty' => '1', 'unit' => 'pack'])->assertSessionHasNoErrors();
+
+        $item = $this->asSystem(fn () => DB::table('purchase_items')->where('product_id', $product->id)->first());
+        $this->assertNotNull($item);
+        // Kept in tablets, like every other line: 150 + 15 tablets, ₹360.00, ₹2.1818 a tablet landed.
+        $this->assertSame(['150.000', '15.000', '15.0000', '360.00', '2.1818'], [$item->qty, $item->free_qty, $item->unit_factor, $item->taxable_amount, $item->unit_cost]);
+        $this->assertSame('165.000', $this->stockQty($product));
+
+        // Typed in tablets: as before.
+        $this->buyTyped($product, ['qty' => '20', 'unit' => 'base', 'batch_no' => 'AX2'])->assertSessionHasNoErrors();
+        $this->assertSame('185.000', $this->stockQty($product));
+    }
+
+    public function test_part_of_a_strip_must_come_to_whole_tablets(): void
+    {
+        $product = $this->medicine();
+        // 1.5 strips of 15 is 22.5 tablets: tablets are counted whole.
+        $this->buyTyped($product, ['qty' => '1.5', 'unit' => 'pack'])
+            ->assertSessionHasErrors(['items.0.qty' => '1.5 strip of AMOXYCILLIN 500 is 22.5 pcs; pcs are counted whole. Type it in pcs instead.']);
+        $this->buyTyped($product, ['qty' => '10', 'free_qty' => '0.1', 'unit' => 'pack'])->assertSessionHasErrors('items.0.free_qty');
+        $this->buyTyped($product, ['qty' => '9999999', 'unit' => 'pack'])->assertSessionHasErrors('items.0.qty');
+        // 2.4 strips is 36 tablets: fine.
+        $this->buyTyped($product, ['qty' => '2.4', 'unit' => 'pack'])->assertSessionHasNoErrors();
+        $this->assertSame('36.000', $this->stockQty($product));
+
+        // A product without a pack ignores the pack unit.
+        $this->actingAs($this->manager)->post(route('products.store'), $this->form(['name' => 'LOOSE ONLY', 'secondary_unit_id' => '', 'secondary_unit_factor' => '']))->assertSessionHasNoErrors();
+        $loose = $this->asSystem(fn () => Product::query()->where('name', 'LOOSE ONLY')->firstOrFail());
+        $this->buyTyped($loose, ['qty' => '3', 'unit' => 'pack'])->assertSessionHasNoErrors();
+        $this->assertSame('3.000', $this->stockQty($loose));
+        $this->buyTyped($loose, ['qty' => '3', 'unit' => 'box'])->assertSessionHasErrors('items.0.unit');
+    }
+
+    public function test_a_draft_typed_in_strips_opens_in_strips(): void
+    {
+        $product = $this->medicine();
+        $this->buyTyped($product, ['qty' => '10', 'free_qty' => '1', 'unit' => 'pack'], post: false)->assertSessionHasNoErrors();
+        $id = (string) $this->asSystem(fn () => DB::table('purchases')->value('id'));
+
+        $this->actingAs($this->manager)->get(route('purchases.edit', $id))
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('purchase.items.0.qty', '10.000')->where('purchase.items.0.free_qty', '1.000')->where('purchase.items.0.unit', 'pack')
+                ->where('purchase.items.0.product.pack_unit', 'strip')->where('purchase.items.0.product.pack_size', '15.0000'));
+
+        // Saved again as it opened: still 150 + 15 tablets.
+        $this->actingAs($this->manager)->put(route('purchases.update', $id), [
+            'supplier_id' => $this->supplier->id, 'purchase_date' => now()->toDateString(), 'prices_include_tax' => false, 'post_now' => true,
+            'items' => [['product_id' => $product->id, 'qty' => '10.000', 'free_qty' => '1.000', 'unit' => 'pack', 'rate' => '36', 'gst_rate' => '5', 'batch_no' => 'AX1', 'expiry_date' => '2027-12-31', 'mrp' => '50']],
+        ])->assertSessionHasNoErrors();
+        $this->assertSame('165.000', $this->stockQty($product));
+    }
+
     public function test_stock_is_valued_per_tablet(): void
     {
         $product = $this->medicine();

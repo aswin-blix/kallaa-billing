@@ -1540,5 +1540,8 @@
     "unit": "அலகு",
     "This item already has stock counted in this unit, so the unit can't change. Make a new item instead.": "இந்தப் பொருளின் இருப்பு ஏற்கனவே இந்த அலகில் எண்ணப்பட்டுள்ளது, எனவே அலகை மாற்ற முடியாது. அதற்குப் பதில் புதிய பொருளை உருவாக்கவும்.",
     "This item already has stock, so its prices stay per :basis. Make a new item to price it another way.": "இந்தப் பொருளுக்கு ஏற்கனவே இருப்பு உள்ளது, எனவே அதன் விலைகள் ஒரு :basis-க்கே இருக்கும். வேறு விதமாக விலையிட புதிய பொருளை உருவாக்கவும்.",
-    "This item already has stock and its prices are per pack, so the pack size can't change. Make a new item for the new pack.": "இந்தப் பொருளுக்கு ஏற்கனவே இருப்பு உள்ளது, அதன் விலைகள் ஒரு அட்டைக்கு, எனவே அட்டையின் அளவை மாற்ற முடியாது. புதிய அட்டைக்குப் புதிய பொருளை உருவாக்கவும்."
+    "This item already has stock and its prices are per pack, so the pack size can't change. Make a new item for the new pack.": "இந்தப் பொருளுக்கு ஏற்கனவே இருப்பு உள்ளது, அதன் விலைகள் ஒரு அட்டைக்கு, எனவே அட்டையின் அளவை மாற்ற முடியாது. புதிய அட்டைக்குப் புதிய பொருளை உருவாக்கவும்.",
+    "Count in": "எண்ணும் அலகு",
+    ":qty :pack of :product is :units :unit; :unit are counted whole. Type it in :unit instead.": ":product-இன் :qty :pack என்பது :units :unit; :unit முழுதாகவே எண்ணப்படும். அதற்குப் பதில் :unit-இல் உள்ளிடவும்.",
+    "One line can hold at most 9999999 :unit.": "ஒரு வரியில் அதிகபட்சம் 9999999 :unit மட்டுமே இருக்கலாம்."
 }

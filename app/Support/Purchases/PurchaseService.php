@@ -62,9 +62,12 @@ class PurchaseService
             $lines = array_values($data['items']);
             // Rates, MRP and selling price on a line are for one of the product's price units (a strip of 15
             // tablets when its prices are per pack, decision #108); the quantity is in stock units.
-            $products = Product::query()->whereIn('id', array_column($lines, 'product_id'))->get()->keyBy('id');
+            $products = Product::query()->with('unit:id,short_name,decimals', 'secondaryUnit:id,short_name')
+                ->whereIn('id', array_column($lines, 'product_id'))->get()->keyBy('id');
             foreach ($lines as $i => $line) {
-                $lines[$i]['rate_per'] = $products->get((string) $line['product_id'])?->pricePer() ?? '1';
+                $product = $products->get((string) $line['product_id']);
+                $lines[$i] = $this->inStockUnits($line, $product, $i);
+                $lines[$i]['rate_per'] = $product?->pricePer() ?? '1';
             }
             try {
                 $result = $this->calculator->calculate(
@@ -98,6 +101,7 @@ class PurchaseService
                     'store_id' => $purchase->store_id,
                     'product_id' => $input['product_id'],
                     'line_no' => $i + 1,
+                    'unit_factor' => $input['unit_factor'],
                     ...array_diff_key($calculated, ['gross_amount' => true, 'discount_amount' => true]),
                     'batch_no' => Batches::normalise($input['batch_no'] ?? null),
                     'expiry_date' => ($input['expiry_date'] ?? null) ?: null,
@@ -108,6 +112,50 @@ class PurchaseService
 
             return $purchase->refresh();
         });
+    }
+
+    /**
+     * A line typed in packs ("10 strips + 1 free"): quantities in stock units (150 + 15 tablets) and the
+     * pack size kept as unit_factor, so the purchase shows again as strips. A line in stock units has 1.
+     *
+     * @param  array<string, mixed>  $line
+     * @return array<string, mixed>
+     */
+    private function inStockUnits(array $line, ?Product $product, int $i): array
+    {
+        $factor = $product?->secondary_unit_factor;
+        if (($line['unit'] ?? 'base') !== 'pack' || $product === null || $factor === null) {
+            return [...$line, 'unit_factor' => '1'];
+        }
+        $factor = StockLedger::dec($factor, 4);
+        $qty = bcmul(StockLedger::dec(self::scalar($line['qty'] ?? 0), 3), $factor, 7);
+        $free = bcmul(StockLedger::dec(self::scalar($line['free_qty'] ?? 0), 3), $factor, 7);
+        $decimals = (int) ($product->unit->decimals ?? 0);
+        foreach (['qty' => $qty, 'free_qty' => $free] as $field => $value) {
+            // The same ceiling as a quantity typed in stock units.
+            if (bccomp($value, '9999999', 7) > 0) {
+                throw ValidationException::withMessages(["items.{$i}.{$field}" => __('One line can hold at most 9999999 :unit.', ['unit' => $product->unit->short_name])]);
+            }
+            if (bccomp($value, bcround($value, min($decimals, 3)), 7) !== 0) {
+                throw ValidationException::withMessages(["items.{$i}.{$field}" => __(':qty :pack of :product is :units :unit; :unit are counted whole. Type it in :unit instead.', [
+                    'qty' => self::trimmed(StockLedger::dec(self::scalar($line[$field] ?? 0), 3)), 'pack' => $product->secondaryUnit->short_name,
+                    'product' => $product->name, 'units' => self::trimmed($value), 'unit' => $product->unit->short_name,
+                ])]);
+            }
+        }
+
+        return [...$line, 'qty' => bcround($qty, 3), 'free_qty' => bcround($free, 3), 'unit_factor' => $factor];
+    }
+
+    /** "22.5000000" → "22.5", "150.000" → "150". */
+    private static function trimmed(string $decimal): string
+    {
+        return str_contains($decimal, '.') ? rtrim(rtrim($decimal, '0'), '.') : $decimal;
+    }
+
+    private static function scalar(mixed $value): string|int|float|null
+    {
+        return is_string($value) || is_int($value) || is_float($value) ? $value : null;
     }
 
     /**

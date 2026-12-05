@@ -70,6 +70,9 @@ class ProductLookupController extends Controller
             // Prices (and a purchase line's rate, MRP and selling price) are for this many stock units (decision #108).
             'price_per' => $product->pricePer(),
             'price_unit' => $product->prices_per_pack ? $product->secondaryUnit?->short_name : null,
+            // The pack it is bought in ("strip" of 15), if any: purchases can be typed in it.
+            'pack_unit' => $product->secondary_unit_factor !== null ? $product->secondaryUnit?->short_name : null,
+            'pack_size' => $product->secondary_unit_factor,
             'track_stock' => $product->track_stock,
             'track_batches' => $product->track_batches,
             'group_id' => $product->group_id,

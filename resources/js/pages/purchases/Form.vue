@@ -39,6 +39,8 @@ type Line = {
     product_id: string;
     qty: string;
     free_qty: string;
+    /** G5c: qty and free are typed in packs (strips) or in stock units. */
+    unit: 'pack' | 'base';
     rate: string;
     discount_pct: string;
     gst_rate: string;
@@ -56,9 +58,10 @@ type DraftPurchase = {
     prices_include_tax: boolean;
     other_charges: string;
     notes: string | null;
-    items: (Omit<Line, 'qty' | 'free_qty'> & {
+    items: (Omit<Line, 'qty' | 'free_qty' | 'unit'> & {
         qty: string;
         free_qty: string;
+        unit?: 'pack' | 'base';
     })[];
 };
 
@@ -120,6 +123,7 @@ const form = useForm<PurchaseForm>({
         ...i,
         qty: trimNumber(i.qty),
         free_qty: trimNumber(i.free_qty) === '0' ? '' : trimNumber(i.free_qty),
+        unit: i.unit ?? 'base',
         rate: trimNumber(i.rate),
         discount_pct:
             trimNumber(i.discount_pct) === '0'
@@ -164,10 +168,26 @@ const isInterstate = computed(
         props.store.state_code !== supplier.value.state_code,
 );
 
+/** How many stock units one typed unit of this line is: the pack size when typed in packs. */
+const factorOf = (line: Line): string | null =>
+    line.unit === 'pack' && line.product?.pack_size
+        ? line.product.pack_size
+        : null;
+const inStockUnits = (typed: string, factor: string | null): string =>
+    factor === null || typed.trim() === '' || Number.isNaN(Number(typed))
+        ? typed
+        : String(Math.round(Number(typed) * Number(factor) * 1000) / 1000);
+
 const calc = computed(() =>
     calculatePurchase(
-        // Rate, MRP and selling price are for one of the product's price units (a strip); qty in stock units.
-        form.items.map((l) => ({ ...l, rate_per: l.product?.price_per ?? 1 })),
+        // Rate, MRP and selling price are for one of the product's price units (a strip); the
+        // calculator takes qty in stock units, so packs are multiplied out here as the server does.
+        form.items.map((l) => ({
+            ...l,
+            qty: inStockUnits(l.qty, factorOf(l)),
+            free_qty: inStockUnits(l.free_qty, factorOf(l)),
+            rate_per: l.product?.price_per ?? 1,
+        })),
         {
             pricesIncludeTax: form.prices_include_tax,
             isInterstate: isInterstate.value,
@@ -184,6 +204,8 @@ async function addProduct(product: PickedProduct): Promise<void> {
         product_id: product.id,
         qty: '1',
         free_qty: '',
+        // A medicine bought by the strip is typed in strips; one tap switches to tablets.
+        unit: product.pack_size ? 'pack' : 'base',
         rate: trimNumber(product.purchase_price),
         discount_pct: '',
         gst_rate: product.gst_rate,
@@ -501,6 +523,50 @@ const money = (v: number | string) => formatMoney(v, locale.value);
                                     class="text-right tabular-nums"
                                     :aria-label="t('Qty')"
                                 />
+                                <div
+                                    v-if="line.product?.pack_size"
+                                    class="mt-1 flex justify-end gap-1 text-xs"
+                                    role="group"
+                                    :aria-label="t('Count in')"
+                                >
+                                    <button
+                                        v-for="u in ['pack', 'base'] as const"
+                                        :key="u"
+                                        type="button"
+                                        class="rounded-full border px-2 py-0.5"
+                                        :class="
+                                            line.unit === u
+                                                ? 'border-primary bg-primary text-primary-foreground'
+                                                : 'text-muted-foreground'
+                                        "
+                                        :aria-pressed="line.unit === u"
+                                        :data-unit="`${i}-${u}`"
+                                        @click="line.unit = u"
+                                    >
+                                        {{
+                                            u === 'pack'
+                                                ? line.product.pack_unit
+                                                : line.product.unit
+                                        }}
+                                    </button>
+                                </div>
+                                <p
+                                    v-if="factorOf(line) && line.qty"
+                                    class="mt-1 text-right text-xs text-muted-foreground tabular-nums"
+                                >
+                                    =
+                                    {{ inStockUnits(line.qty, factorOf(line)) }}
+                                    <template v-if="line.free_qty">
+                                        +
+                                        {{
+                                            inStockUnits(
+                                                line.free_qty,
+                                                factorOf(line),
+                                            )
+                                        }}
+                                    </template>
+                                    {{ line.product?.unit }}
+                                </p>
                                 <InputError :message="err(i, 'qty')" />
                             </td>
                             <td class="py-2 pr-2">

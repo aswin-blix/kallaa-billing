@@ -23,6 +23,9 @@ export type PickedProduct = {
     price_per?: string;
     /** The pack prices are for ("strip"), when prices are per pack. */
     price_unit?: string | null;
+    /** The product's pack ("strip") and how many stock units it holds, when it has one (G5c). */
+    pack_unit?: string | null;
+    pack_size?: string | null;
     track_stock: boolean;
     /** Phase 12E: batch number and expiry are kept for this product. */
     track_batches?: boolean;
