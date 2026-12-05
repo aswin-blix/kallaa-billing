@@ -209,6 +209,17 @@ Local data: the 2026-12-03 check left the group SAKTHI CHILLI POWDER (50 g P-000
 
 Local data: the 2026-12-03 check set Murugan Stores to Medical store and left supplier "Sri Pharma (test)", products "Dolo 650 (test)" (P-0004: B1 expired 30 Nov 2026, 5 left; B2 31 Jan 2027, MRP corrected 28 → 27, sold out; B3 31 Dec 2027, 8 left) and "DOLO 650 TEST" (P-0005, no stock), purchases MS0/2627/0001–0003, bill MSA/2627/0001 (6 strips: 4 from B2, 2 from B3) and counter "Test counter" on that browser. Business type can be changed back under Store → Business type; batches kept on a product stay.
 
+## Trying medical store rules (Phase 12G, step G1)
+
+1. Log in as owner@murugan.test (set to Medical store since the 12E check).
+2. **Store → Bill settings → Drug licence**: type the licence number(s), a "valid until" date and the pharmacist. The 2026-12-05 check left `TN-05-20-00123, TN-05-21-00123`, valid until 15 Jan 2027, pharmacist R. Kavitha.
+3. **Dashboard → Needs attention** shows "Drug licence runs out soon" while the date is within 60 days.
+4. Print any bill: "D.L. No" is under the shop's address.
+5. **Customers** / **Suppliers** → open one: "Drug licence no." is on the form. A grocery account (SK Group) does not show it.
+6. **Store → Business type** has the new "Medicine wholesale / distributor" tile.
+
+On 2026-12-05 port 8010 on this Mac was serving another app, so Kallaa ran on `php artisan serve --port=8011`. If the page is blank, delete a left-over `public/hot` file (it points the page at a dev server that is not running).
+
 ## Bill numbers
 
 `{store prefix}{counter}/{financial year}/{number}`, e.g. `SK1A/2627/0123` — store SK1, counter A, FY 2026-27, bill 123.

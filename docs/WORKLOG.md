@@ -3,6 +3,17 @@
 > Append-only, newest entry at the top. One entry per working session or phase step: what was done, checks run, problems hit and how they were fixed, what is left.
 > Format: `## YYYY-MM-DD — short title`.
 
+## 2026-12-05 — 12G step G1 built: drug licence numbers
+
+- Owner said "go ahead" after the second check of the plan.
+- Built (10a9622): migration `2026_12_05_000100` (store licence number, valid-until date, pharmacist; `drug_licence_no` on customers and suppliers; `customer_drug_licence_no` on sales and sale documents; business type column widened, `medical_wholesale` added); `drugs` business feature; Bill settings section; party form field shown by feature (`MasterController::fieldsShown`); "D.L. No" on the three print templates; bill, document and purchase pages; dashboard reminder from 60 days before; Tamil texts.
+- Tests: `DrugLicencesTest` (6). 306 PHP and 302 Vitest; phpstan, pint, types, lint and build pass.
+- Browser check (Murugan Stores owner): saved the licence details, dashboard shows "Drug licence runs out soon · 15 Jan 2027", supplier form at phone width in Tamil. The details stay in the local data.
+- Problems hit: port 8010 now serves another app on this Mac, so Kallaa ran on 8011; a left-over `public/hot` file made every page blank (deleted; it is ignored by git).
+- Noticed, not changed: some party form labels (Mobile, Email, Address, City, PIN code) show in English on the Tamil page.
+- No change to services, stores or call paths, so the system diagram stands.
+- Decisions #103–105. Next: G2.
+
 ## 2026-12-05 — 12G proposal checked a second time
 
 - Owner asked to verify the plan again before starting: government rules, GST rules, competitors, the internet.
