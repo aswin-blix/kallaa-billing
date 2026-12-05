@@ -113,8 +113,8 @@
                 <td>{{ $item->line_no }}</td>
                 <td>{{ $item->name }}@if (isset($batches[$item->id]))<br><span class="muted">Batch {{ $batches[$item->id] }}</span>@endif @if ((float) $item->discount_amount > 0)<br><span class="muted">disc {{ rtrim(rtrim($item->discount_pct, '0'), '.') }}% −{{ $money($item->discount_amount) }}</span>@endif</td>
                 <td>{{ $item->hsn }}</td>
-                <td class="r">{{ $qty($item->qty) }} {{ $item->product?->unit?->short_name }}</td>
-                <td class="r">{{ $money($item->rate) }}</td>
+                <td class="r">{{ $item->qtyLabel() }}</td>
+                <td class="r">{{ $money($item->rate) }}@if ($item->rateUnit()) / {{ $item->rateUnit() }}@endif</td>
                 @if ($doc->is_tax_invoice)<td class="r">{{ \App\Http\Controllers\ProductLookupController::rate((string) $item->gst_rate) }}%</td>@endif
                 <td class="r">{{ $money($item->line_total) }}</td>
             </tr>

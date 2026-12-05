@@ -48,7 +48,11 @@ type Item = {
     name_ta: string | null;
     hsn: string | null;
     qty: string;
+    /** "2 strip + 6 pcs" (decision #111). */
+    qty_label?: string;
     rate: string;
+    /** The pack the rate is for ("strip"). */
+    rate_unit?: string | null;
     discount_pct: string;
     discount_amount: string;
     gst_rate: string;
@@ -449,10 +453,18 @@ function doCancel(): void {
                             </p>
                         </td>
                         <td class="px-4 py-2.5 text-right tabular-nums">
-                            {{ formatQuantity(i.qty, i.decimals) }} {{ i.unit }}
+                            {{
+                                i.qty_label ??
+                                `${formatQuantity(i.qty, i.decimals)} ${i.unit ?? ''}`
+                            }}
                         </td>
                         <td class="px-4 py-2.5 text-right tabular-nums">
                             {{ money(i.rate) }}
+                            <span
+                                v-if="i.rate_unit"
+                                class="block text-xs text-muted-foreground"
+                                >/ {{ i.rate_unit }}</span
+                            >
                         </td>
                         <td
                             class="px-4 py-2.5 text-right font-semibold tabular-nums"

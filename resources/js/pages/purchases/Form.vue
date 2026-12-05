@@ -4,6 +4,7 @@ import { ArrowLeft, PackagePlus, Save, Trash2, Truck, X } from '@lucide/vue';
 import { computed, nextTick, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
 import ProductPicker from '@/components/ProductPicker.vue';
+import QtyUnitSwitch from '@/components/QtyUnitSwitch.vue';
 import type { PickedProduct } from '@/components/ProductPicker.vue';
 import { Button } from '@/components/ui/button';
 import {
@@ -519,33 +520,13 @@ const money = (v: number | string) => formatMoney(v, locale.value);
                                     class="text-right tabular-nums"
                                     :aria-label="t('Qty')"
                                 />
-                                <div
+                                <QtyUnitSwitch
                                     v-if="line.product?.pack_size"
-                                    class="mt-1 flex justify-end gap-1 text-xs"
-                                    role="group"
-                                    :aria-label="t('Count in')"
-                                >
-                                    <button
-                                        v-for="u in ['pack', 'base'] as const"
-                                        :key="u"
-                                        type="button"
-                                        class="rounded-full border px-2 py-0.5"
-                                        :class="
-                                            line.unit === u
-                                                ? 'border-primary bg-primary text-primary-foreground'
-                                                : 'text-muted-foreground'
-                                        "
-                                        :aria-pressed="line.unit === u"
-                                        :data-unit="`${i}-${u}`"
-                                        @click="line.unit = u"
-                                    >
-                                        {{
-                                            u === 'pack'
-                                                ? line.product.pack_unit
-                                                : line.product.unit
-                                        }}
-                                    </button>
-                                </div>
+                                    :id="i"
+                                    v-model="line.unit"
+                                    :pack-unit="line.product.pack_unit"
+                                    :unit="line.product.unit"
+                                />
                                 <p
                                     v-if="lineFactor(line) && line.qty"
                                     class="mt-1 text-right text-xs text-muted-foreground tabular-nums"

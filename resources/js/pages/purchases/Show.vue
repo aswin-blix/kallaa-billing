@@ -30,7 +30,13 @@ type Item = {
     line_no: number;
     qty: string;
     free_qty: string;
+    /** "10 strip", and the same for free and sent back (decision #111). */
+    qty_label?: string;
+    free_label?: string;
+    returned_label?: string;
     rate: string;
+    /** The pack the rate is for ("strip"). */
+    rate_unit?: string | null;
     discount_pct: string;
     gst_rate: string;
     taxable_amount: string;
@@ -314,11 +320,14 @@ const qty = (v: string) =>
                             </p>
                         </td>
                         <td class="px-4 py-2.5 text-right tabular-nums">
-                            {{ qty(item.qty) }} {{ item.unit }}
+                            {{
+                                item.qty_label ??
+                                `${qty(item.qty)} ${item.unit ?? ''}`
+                            }}
                             <span
                                 v-if="Number(item.free_qty) > 0"
                                 class="block text-xs text-primary"
-                                >+ {{ qty(item.free_qty) }}
+                                >+ {{ item.free_label ?? qty(item.free_qty) }}
                                 {{ t('free') }}</span
                             >
                             <span
@@ -326,13 +335,20 @@ const qty = (v: string) =>
                                 class="block text-xs text-saffron"
                                 >{{
                                     t(':qty sent back', {
-                                        qty: qty(item.returned_qty),
+                                        qty:
+                                            item.returned_label ??
+                                            qty(item.returned_qty),
                                     })
                                 }}</span
                             >
                         </td>
                         <td class="px-4 py-2.5 text-right tabular-nums">
                             {{ money(item.rate) }}
+                            <span
+                                v-if="item.rate_unit"
+                                class="block text-xs text-muted-foreground"
+                                >/ {{ item.rate_unit }}</span
+                            >
                         </td>
                         <td class="px-4 py-2.5 text-right tabular-nums">
                             {{

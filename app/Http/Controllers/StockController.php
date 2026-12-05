@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Category;
 use App\Models\Product;
 use App\Models\StockMovement;
+use App\Support\Stock\PackQty;
 use App\Support\Stock\StockLedger;
 use App\Support\Tenancy\TenantContext;
 use Illuminate\Database\Eloquent\Builder;
@@ -65,6 +66,10 @@ class StockController extends Controller
                 'unit' => $p->unit?->short_name,
                 'decimals' => (int) ($p->unit?->getAttribute('decimals') ?? 0),
                 'qty' => (string) ($p->getAttribute('stock_qty') ?? '0'),
+                // "10 strip + 3 pcs" for an item with a pack (decision #111).
+                'pack_label' => $p->secondary_unit_factor !== null && $p->secondaryUnit !== null && bccomp(StockLedger::dec((string) ($p->getAttribute('stock_qty') ?? '0'), 3), '0', 3) > 0
+                    ? PackQty::label(StockLedger::dec((string) $p->getAttribute('stock_qty'), 3), StockLedger::dec($p->secondary_unit_factor, 4), $p->unit?->short_name, $p->secondaryUnit->short_name)
+                    : null,
                 'avg_cost' => (string) ($p->getAttribute('stock_avg_cost') ?? '0'),
                 'min_stock' => (string) $p->getAttribute('effective_min_stock'),
                 'last_moved_at' => $p->getAttribute('stock_last_moved_at'),
@@ -233,7 +238,7 @@ class StockController extends Controller
             ->select('products.*')
             ->selectRaw('ps.qty as stock_qty, ps.avg_cost as stock_avg_cost, ps.last_moved_at as stock_last_moved_at')
             ->selectRaw(self::MIN_STOCK_SQL.' as effective_min_stock')
-            ->with(['unit:id,short_name,decimals', 'category:id,name']);
+            ->with(['unit:id,short_name,decimals', 'secondaryUnit:id,short_name', 'category:id,name']);
     }
 
     /**

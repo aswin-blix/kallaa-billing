@@ -44,7 +44,12 @@ type Item = {
     name: string;
     name_ta: string | null;
     qty: string;
+    /** "2 strip + 6 pcs", and the same for what came back (decision #111). */
+    qty_label?: string;
+    returned_label?: string;
     rate: string;
+    /** The pack the rate is for ("strip"). */
+    rate_unit?: string | null;
     mrp: string | null;
     discount_pct: string;
     discount_amount: string;
@@ -466,22 +471,32 @@ const shareText = () =>
                             >
                         </td>
                         <td class="px-4 py-2.5 text-right tabular-nums">
-                            {{ qty(item.qty, item.decimals) }} {{ item.unit }}
+                            {{
+                                item.qty_label ??
+                                `${qty(item.qty, item.decimals)} ${item.unit ?? ''}`
+                            }}
                             <span
                                 v-if="Number(item.returned_qty) > 0"
                                 class="block text-xs text-saffron"
                                 >{{
                                     t(':qty returned', {
-                                        qty: qty(
-                                            item.returned_qty,
-                                            item.decimals,
-                                        ),
+                                        qty:
+                                            item.returned_label ??
+                                            qty(
+                                                item.returned_qty,
+                                                item.decimals,
+                                            ),
                                     })
                                 }}</span
                             >
                         </td>
                         <td class="px-4 py-2.5 text-right tabular-nums">
                             {{ money(item.rate) }}
+                            <span
+                                v-if="item.rate_unit"
+                                class="block text-xs text-muted-foreground"
+                                >/ {{ item.rate_unit }}</span
+                            >
                         </td>
                         <td
                             class="px-4 py-2.5 text-right text-muted-foreground tabular-nums"

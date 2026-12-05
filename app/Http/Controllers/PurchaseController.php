@@ -12,7 +12,6 @@ use App\Models\Supplier;
 use App\Support\Purchases\PurchaseReturnService;
 use App\Support\Purchases\PurchaseService;
 use App\Support\Stock\InsufficientStock;
-use App\Support\Stock\StockLedger;
 use App\Support\Tenancy\TenantContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -107,7 +106,7 @@ class PurchaseController extends Controller
             return redirect()->route('purchases.edit', $purchase);
         }
 
-        $purchase->load(['supplier', 'items.product.unit', 'payments.paymentMethod', 'createdBy:id,name']);
+        $purchase->load(['supplier', 'items.product.unit', 'items.product.secondaryUnit', 'payments.paymentMethod', 'createdBy:id,name']);
         $returned = PurchaseReturnService::returnedByLine($purchase->id);
 
         return Inertia::render('purchases/Show', [
@@ -130,6 +129,11 @@ class PurchaseController extends Controller
                     'returned_qty' => $returned[$i->id]['qty'] ?? '0.000',
                     'product' => $i->product?->only(['id', 'code', 'name']),
                     'unit' => $i->product?->unit?->short_name,
+                    // "10 strip", "1 strip" free and "per strip" (decisions #108, #111).
+                    'qty_label' => $i->qtyLabel(),
+                    'free_label' => $i->labelOf($i->free_qty),
+                    'returned_label' => $i->labelOf($returned[$i->id]['qty'] ?? '0'),
+                    'rate_unit' => $i->rateUnit(),
                 ]),
                 'payments' => $purchase->payments->map(fn (PurchasePayment $p) => [
                     'id' => $p->id,
@@ -161,7 +165,9 @@ class PurchaseController extends Controller
                     'product' => $i->product ? ProductLookupController::present($i->product) : null,
                     'product_id' => $i->product_id,
                     // Shown again in the unit it was typed in (strips), while the product's pack is still that size.
-                    ...self::typedQty($i),
+                    'qty' => $i->inTypedUnit($i->qty),
+                    'free_qty' => $i->inTypedUnit($i->free_qty),
+                    'unit' => $i->typedUnit(),
                     'rate' => $i->rate,
                     'discount_pct' => $i->discount_pct,
                     'gst_rate' => ProductLookupController::rate($i->gst_rate),
@@ -172,22 +178,6 @@ class PurchaseController extends Controller
                 ]),
             ],
         ]);
-    }
-
-    /**
-     * A draft line's quantities as typed: in packs when it was typed in packs of the product's current size.
-     *
-     * @return array{qty: string, free_qty: string, unit: string}
-     */
-    private static function typedQty(PurchaseItem $item): array
-    {
-        $factor = $item->unit_factor;
-        $pack = $item->product?->secondary_unit_factor;
-        if (bccomp($factor, '1', 4) === 0 || $pack === null || bccomp($factor, StockLedger::dec($pack, 4), 4) !== 0) {
-            return ['qty' => $item->qty, 'free_qty' => $item->free_qty, 'unit' => 'base'];
-        }
-
-        return ['qty' => bcdiv($item->qty, $factor, 3), 'free_qty' => bcdiv($item->free_qty, $factor, 3), 'unit' => 'pack'];
     }
 
     public function update(Request $request, Purchase $purchase): RedirectResponse

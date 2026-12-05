@@ -96,7 +96,7 @@ class SaleController extends Controller
 
     public function show(Request $request, Sale $sale): Response
     {
-        $sale->load(['items.product.unit', 'payments.paymentMethod', 'createdBy:id,name', 'customer:id,code,name,phone,due_amount', 'sourceDocument:id,kind,number']);
+        $sale->load(['items.product.unit', 'items.product.secondaryUnit', 'payments.paymentMethod', 'createdBy:id,name', 'customer:id,code,name,phone,due_amount', 'sourceDocument:id,kind,number']);
         /** @var User $user */
         $user = $request->user();
         $returnedQty = SaleReturnController::returnedQty($sale);
@@ -125,6 +125,10 @@ class SaleController extends Controller
                     'batches' => $batches[$i->id] ?? [],
                     'unit' => $i->product?->unit?->short_name,
                     'decimals' => (int) ($i->product->unit->decimals ?? 0),
+                    // "2 strip + 6 pcs" and "per strip" (decisions #108, #111).
+                    'qty_label' => $i->qtyLabel(),
+                    'returned_label' => $i->labelOf($returnedQty[$i->id] ?? '0'),
+                    'rate_unit' => $i->rateUnit(),
                 ]),
                 'payments' => $sale->payments->map(fn (SalePayment $p) => [
                     'id' => $p->id,

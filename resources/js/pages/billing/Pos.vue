@@ -27,6 +27,7 @@ import {
     ref,
     watch,
 } from 'vue';
+import QtyUnitSwitch from '@/components/QtyUnitSwitch.vue';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -1716,38 +1717,14 @@ const qtyText = (v: string | number, d: number) =>
                                             ><Plus class="size-3.5"
                                         /></Button>
                                     </div>
-                                    <div
+                                    <QtyUnitSwitch
                                         v-if="line.item.pack_size"
-                                        class="mt-1 flex justify-center gap-1 text-xs"
-                                        role="group"
-                                        :aria-label="t('Count in')"
-                                    >
-                                        <button
-                                            v-for="u in [
-                                                'pack',
-                                                'base',
-                                            ] as const"
-                                            :key="u"
-                                            type="button"
-                                            class="rounded-full border px-2 py-0.5"
-                                            :class="
-                                                (line.unit ?? 'base') === u
-                                                    ? 'border-primary bg-primary text-primary-foreground'
-                                                    : 'text-muted-foreground'
-                                            "
-                                            :aria-pressed="
-                                                (line.unit ?? 'base') === u
-                                            "
-                                            :data-unit="`${i}-${u}`"
-                                            @click="line.unit = u"
-                                        >
-                                            {{
-                                                u === 'pack'
-                                                    ? line.item.pack_unit
-                                                    : line.item.unit
-                                            }}
-                                        </button>
-                                    </div>
+                                        :id="i"
+                                        v-model="line.unit"
+                                        :pack-unit="line.item.pack_unit"
+                                        :unit="line.item.unit"
+                                        align="center"
+                                    />
                                     <p
                                         v-else
                                         class="text-center text-xs text-muted-foreground"

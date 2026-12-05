@@ -73,7 +73,7 @@ class SaleReturnService
     }
 
     /**
-     * @param  array{items: list<array{sale_item_id: string, qty: mixed, restock?: bool}>, refund_method_id?: string|null, refund_reference?: string|null, reason?: string|null}  $data
+     * @param  array{items: list<array{sale_item_id: string, qty: mixed, unit?: string|null, restock?: bool}>, refund_method_id?: string|null, refund_reference?: string|null, reason?: string|null}  $data
      */
     public function create(Sale $sale, array $data, User $user): SaleReturn
     {
@@ -91,7 +91,7 @@ class SaleReturnService
             }
 
             /** @var Collection<string, SaleItem> $items */
-            $items = $locked->items()->with('product.unit')->get()->keyBy('id');
+            $items = $locked->items()->with(['product.unit', 'product.secondaryUnit'])->get()->keyBy('id');
             $returned = self::returnedByLine($locked->id);
 
             $lines = [];
@@ -104,10 +104,12 @@ class SaleReturnService
                 if ($item === null) {
                     throw ValidationException::withMessages(["items.{$i}.qty" => __('That item is not on this bill.')]);
                 }
+                // Typed in strips: counted in the line's own pack size (decision #111).
+                $qty = $item->fromTypedUnit($qty, $input['unit'] ?? null);
                 $before = $returned[$item->id] ?? ['qty' => '0.000', 'line_total' => '0.00', 'taxable' => '0.00', 'discount' => '0.00', 'bill_discount' => '0.00'];
                 $left = bcsub($item->qty, $before['qty'], 3);
                 if (bccomp($qty, $left, 3) > 0) {
-                    throw ValidationException::withMessages(["items.{$i}.qty" => __('Only :qty of :item can still be returned.', ['qty' => self::plain($left), 'item' => $item->name])]);
+                    throw ValidationException::withMessages(["items.{$i}.qty" => __('Only :qty of :item can still be returned.', ['qty' => $item->labelOf($left), 'item' => $item->name])]);
                 }
                 $decimals = (int) ($item->product->unit->decimals ?? 0);
                 if (bccomp($qty, bcround($qty, $decimals), 3) !== 0) {
@@ -319,11 +321,5 @@ class SaleReturnService
         }
 
         return array_filter($open, fn (string $q) => bccomp($q, '0', 3) > 0);
-    }
-
-    /** A quantity without trailing zeros, for messages. */
-    private static function plain(string $qty): string
-    {
-        return str_contains($qty, '.') ? (rtrim(rtrim($qty, '0'), '.') ?: '0') : $qty;
     }
 }

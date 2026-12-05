@@ -7,6 +7,7 @@ use App\Models\Account;
 use App\Models\Customer;
 use App\Models\Einvoice;
 use App\Models\Product;
+use App\Models\Purchase;
 use App\Models\Sale;
 use App\Models\SaleDocument;
 use App\Models\Store;
@@ -22,6 +23,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
+use Inertia\Testing\AssertableInertia;
 use Tests\Concerns\BuildsShop;
 use Tests\Concerns\BuildsStores;
 use Tests\Concerns\RefreshDatabase;
@@ -196,5 +198,69 @@ class PackQuantitiesTest extends TestCase
         $this->assertSame(['45.000', '15.0000', '150.00'], [$line->qty, $line->unit_factor, $line->line_total]);
         $this->assertSame('150.000', $this->stockQty($this->medicine), 'A quotation moves no stock.');
         $this->assertSame(0, $this->asSystem(fn () => DB::table('sale_items')->count()));
+    }
+
+    public function test_documents_open_and_show_in_strips(): void
+    {
+        $clinic = $this->shopCustomer(['name' => 'City Clinic']);
+        $this->actingAs($this->manager)->post(route('documents.store'), [
+            'kind' => 'quotation', 'customer_id' => $clinic->id, 'items' => [['product_id' => $this->medicine->id, 'qty' => 3, 'unit' => 'pack']],
+        ])->assertSessionHasNoErrors();
+        $doc = $this->asSystem(fn () => SaleDocument::query()->latest('created_at')->firstOrFail());
+
+        // Opened again (or made into an order or invoice) in strips.
+        $this->actingAs($this->manager)->get(route('documents.edit', $doc))
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('filled.items.0.qty', '3.000')->where('filled.items.0.unit', 'pack')
+                ->where('filled.items.0.item.pack_unit', 'strip'));
+        $this->actingAs($this->manager)->get(route('documents.show', $doc))
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('document.items.0.qty_label', '3 strip')->where('document.items.0.rate_unit', 'strip'));
+        $this->actingAs($this->manager)->get(route('documents.print', $doc))->assertOk()->assertSee('3 strip')->assertSee('50.00 / strip');
+    }
+
+    public function test_bill_and_purchase_pages_show_strips(): void
+    {
+        $this->bill([['qty' => '2', 'unit' => 'pack'], ['qty' => '5']])->assertSessionHasNoErrors();
+        $this->actingAs($this->manager)->get(route('sales.show', $this->lastSale()))
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('sale.items.0.qty_label', '2 strip')->where('sale.items.0.rate_unit', 'strip')
+                ->where('sale.items.1.qty_label', '5 pcs'));
+
+        $purchase = $this->asSystem(fn () => Purchase::query()->firstOrFail());
+        $this->actingAs($this->manager)->get(route('purchases.show', $purchase))
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('purchase.items.0.qty_label', '10 strip')->where('purchase.items.0.rate_unit', 'strip'));
+        $this->actingAs($this->manager)->get(route('stock.index'))
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('rows.data.0.pack_label', '7 strip + 10 pcs'));
+    }
+
+    public function test_items_sold_or_bought_in_strips_can_come_back_in_strips(): void
+    {
+        $this->bill([['qty' => '2', 'unit' => 'pack']])->assertSessionHasNoErrors();
+        $sale = $this->lastSale();
+        $this->actingAs($this->manager)->get(route('sales.return', $sale))
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('lines.0.pack_unit', 'strip')->where('lines.0.pack_size', '15.0000'));
+
+        // 1 strip back: 15 tablets, half the line.
+        $this->actingAs($this->manager)->post(route('sales.return.store', $sale->id), [
+            'items' => [['sale_item_id' => $sale->items[0]->id, 'qty' => 1, 'unit' => 'pack', 'restock' => true]],
+            'refund_method_id' => $this->methodId('cash'),
+        ])->assertSessionHasNoErrors();
+        $this->assertSame(['15.000', '50.00'], [
+            (string) $this->asSystem(fn () => DB::table('sale_return_items')->value('qty')),
+            (string) $this->asSystem(fn () => DB::table('sale_return_items')->value('line_total')),
+        ]);
+        $this->assertSame('135.000', $this->stockQty($this->medicine));
+
+        // Only 1 strip is left.
+        $this->actingAs($this->manager)->post(route('sales.return.store', $sale->id), [
+            'items' => [['sale_item_id' => $sale->items[0]->id, 'qty' => 2, 'unit' => 'pack', 'restock' => true]],
+        ])->assertSessionHasErrors(['items.0.qty' => 'Only 1 strip of AMOXYCILLIN 500 can still be returned.']);
+
+        // A purchase in strips goes back in strips too.
+        $purchase = $this->asSystem(fn () => Purchase::query()->with('items')->firstOrFail());
+        $this->actingAs($this->manager)->post(route('purchases.return.store', $purchase->id), [
+            'items' => [['purchase_item_id' => $purchase->items[0]->id, 'qty' => 2, 'unit' => 'pack']],
+        ])->assertSessionHasNoErrors();
+        $this->assertSame('30.000', (string) $this->asSystem(fn () => DB::table('purchase_return_items')->value('qty')));
+        $this->assertSame('105.000', $this->stockQty($this->medicine));
     }
 }

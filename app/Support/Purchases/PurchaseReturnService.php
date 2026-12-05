@@ -69,7 +69,7 @@ class PurchaseReturnService
     }
 
     /**
-     * @param  array{items: list<array{purchase_item_id: string, qty: mixed}>, refund_method_id?: string|null, refund_reference?: string|null, reason?: string|null}  $data
+     * @param  array{items: list<array{purchase_item_id: string, qty: mixed, unit?: string|null}>, refund_method_id?: string|null, refund_reference?: string|null, reason?: string|null}  $data
      */
     public function create(Purchase $purchase, array $data, User $user): PurchaseReturn
     {
@@ -84,7 +84,7 @@ class PurchaseReturnService
             }
 
             /** @var Collection<string, PurchaseItem> $items */
-            $items = $locked->items()->with('product.unit')->get()->keyBy('id');
+            $items = $locked->items()->with(['product.unit', 'product.secondaryUnit'])->get()->keyBy('id');
             $returned = self::returnedByLine($locked->id);
 
             $lines = [];
@@ -99,11 +99,13 @@ class PurchaseReturnService
                 }
                 /** @var Product $product */
                 $product = $item->product;
+                // Typed in strips: counted in the line's own pack size (decision #111).
+                $qty = $item->fromTypedUnit($qty, $input['unit'] ?? null);
                 $before = $returned[$item->id] ?? ['qty' => '0.000', 'line_total' => '0.00', 'taxable' => '0.00'];
                 $received = bcadd($item->qty, $item->free_qty, 3);
                 $left = bcsub($received, $before['qty'], 3);
                 if (bccomp($qty, $left, 3) > 0) {
-                    throw ValidationException::withMessages(["items.{$i}.qty" => __('Only :qty of :item can still be returned.', ['qty' => self::plain($left), 'item' => $product->name])]);
+                    throw ValidationException::withMessages(["items.{$i}.qty" => __('Only :qty of :item can still be returned.', ['qty' => $item->labelOf($left), 'item' => $product->name])]);
                 }
                 $decimals = (int) ($product->unit->decimals ?? 0);
                 if (bccomp($qty, bcround($qty, $decimals), 3) !== 0) {
@@ -240,10 +242,5 @@ class PurchaseReturnService
 
             return $return->refresh();
         });
-    }
-
-    private static function plain(string $qty): string
-    {
-        return str_contains($qty, '.') ? (rtrim(rtrim($qty, '0'), '.') ?: '0') : $qty;
     }
 }

@@ -12,6 +12,7 @@ use App\Support\Purchases\PurchaseReturnService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -27,7 +28,7 @@ class PurchaseReturnController extends Controller
 
             return to_route('purchases.show', $purchase);
         }
-        $purchase->load(['supplier:id,name', 'items.product.unit']);
+        $purchase->load(['supplier:id,name', 'items.product.unit', 'items.product.secondaryUnit']);
         $returned = PurchaseReturnService::returnedByLine($purchase->id);
 
         $lines = $purchase->items->map(function (PurchaseItem $i) use ($returned): array {
@@ -43,6 +44,9 @@ class PurchaseReturnController extends Controller
                 'returned_total' => $before['line_total'] ?? '0.00',
                 'unit' => $i->product?->unit?->short_name,
                 'decimals' => (int) ($i->product->unit->decimals ?? 0),
+                // Bought in strips: it can go back in strips of the same size (decision #111).
+                ...$i->typedPack(),
+                'free_label' => $i->labelOf($i->free_qty),
                 'batch_no' => $i->batch_no,
             ];
         })->values();
@@ -75,6 +79,8 @@ class PurchaseReturnController extends Controller
             'items' => ['required', 'array', 'min:1', 'max:500'],
             'items.*.purchase_item_id' => ['required', 'uuid'],
             'items.*.qty' => ['nullable', 'numeric', 'min:0', 'max:99999999'],
+            // Typed in the line's pack (strips) or in stock units (decision #111).
+            'items.*.unit' => ['nullable', Rule::in(['pack', 'base'])],
             'refund_method_id' => ['nullable', 'uuid'],
             'refund_reference' => ['nullable', 'string', 'max:40'],
             'reason' => ['nullable', 'string', 'max:200'],
@@ -82,7 +88,7 @@ class PurchaseReturnController extends Controller
         /** @var User $user */
         $user = $request->user();
 
-        /** @var array{items: list<array{purchase_item_id: string, qty: mixed}>, refund_method_id?: string|null, refund_reference?: string|null, reason?: string|null} $data */
+        /** @var array{items: list<array{purchase_item_id: string, qty: mixed, unit?: string|null}>, refund_method_id?: string|null, refund_reference?: string|null, reason?: string|null} $data */
         $return = $this->returns->create($purchase, $data, $user);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => bccomp($return->refund_amount, '0', 2) > 0

@@ -32,6 +32,9 @@ const props = defineProps<{
         returned_total: string;
         unit: string | null;
         decimals: number;
+        pack_unit?: string | null;
+        pack_size?: string | null;
+        free_label?: string;
         batch_no: string | null;
     }[];
     paymentMethods: { id: string; name: string; kind: string }[];
@@ -52,7 +55,7 @@ const lines = computed<ReturnFormLine[]>(() =>
         if (Number(l.free_qty) > 0) {
             notes.push(
                 t(':qty free', {
-                    qty: formatQuantity(l.free_qty, l.decimals),
+                    qty: l.free_label ?? formatQuantity(l.free_qty, l.decimals),
                 }),
             );
         }
@@ -68,6 +71,8 @@ const lines = computed<ReturnFormLine[]>(() =>
             returned_total: l.returned_total,
             unit: l.unit,
             decimals: l.decimals,
+            pack_unit: l.pack_unit,
+            pack_size: l.pack_size,
             can_restock: false,
         };
     }),

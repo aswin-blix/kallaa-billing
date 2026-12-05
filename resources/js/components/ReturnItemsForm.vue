@@ -8,10 +8,13 @@ import { Link, useForm } from '@inertiajs/vue3';
 import { Minus, Plus, Save } from '@lucide/vue';
 import { computed } from 'vue';
 import InputError from '@/components/InputError.vue';
+import QtyUnitSwitch from '@/components/QtyUnitSwitch.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useTrans } from '@/composables/useTrans';
 import { formatMoney, formatQuantity } from '@/lib/format';
+import { factorOf, inStockUnits, packLabel } from '@/lib/packs';
+import type { QtyUnit } from '@/lib/packs';
 import { returnable, returnPreview } from '@/lib/returns';
 
 export type ReturnFormLine = {
@@ -29,6 +32,9 @@ export type ReturnFormLine = {
     unit: string | null;
     decimals: number;
     can_restock: boolean;
+    /** The pack the line was typed in ("strip") and its size: it can come back in strips too (decision #111). */
+    pack_unit?: string | null;
+    pack_size?: string | null;
 };
 
 const props = defineProps<{
@@ -53,6 +59,8 @@ const form = useForm({
     items: props.lines.map((l) => ({
         id: l.id,
         qty: '',
+        // In the unit it was sold or bought in.
+        unit: (l.pack_size ? 'pack' : 'base') as QtyUnit,
         restock: l.can_restock,
     })),
     refund_method_id:
@@ -65,6 +73,18 @@ const form = useForm({
 
 const left = (l: ReturnFormLine) => returnable(l.limit, l.returned_qty);
 
+/** What is typed on line i, in stock units (strips are counted in tablets, as the server does). */
+const stockQty = (i: number): string =>
+    inStockUnits(
+        form.items[i].qty,
+        factorOf(form.items[i].unit, props.lines[i].pack_size),
+    );
+/** "2 strip + 6 pcs" for a line sold in strips, otherwise "36 pcs". */
+const label = (l: ReturnFormLine, qty: string): string =>
+    l.pack_size
+        ? packLabel(qty, l.pack_size, l.unit, l.pack_unit)
+        : `${qtyText(qty, l.decimals)} ${l.unit ?? ''}`.trim();
+
 const preview = computed(() =>
     returnPreview(
         props.lines.map((l, i) => ({
@@ -73,7 +93,7 @@ const preview = computed(() =>
             returned_qty: l.returned_qty,
             line_total: l.line_total,
             returned_total: l.returned_total,
-            qty: form.items[i].qty,
+            qty: stockQty(i),
         })),
         props.totals,
         props.kind === 'sale',
@@ -84,7 +104,8 @@ const anything = computed(() => form.items.some((i) => Number(i.qty) > 0));
 
 function step(i: number, by: number): void {
     const line = props.lines[i];
-    const max = Number(left(line));
+    const factor = factorOf(form.items[i].unit, line.pack_size);
+    const max = Number(left(line)) / Number(factor ?? 1);
     const next = Math.min(
         max,
         Math.max(0, Number(form.items[i].qty || 0) + by),
@@ -95,6 +116,8 @@ function step(i: number, by: number): void {
 function everything(): void {
     props.lines.forEach((l, i) => {
         const max = left(l);
+        // Everything that is left, in tablets (it may not be whole strips).
+        form.items[i].unit = 'base';
         form.items[i].qty = Number(max) > 0 ? String(Number(max)) : '';
     });
 }
@@ -110,6 +133,7 @@ function submit(): void {
             .map((i) => ({
                 [key]: i.id,
                 qty: i.qty,
+                unit: i.unit,
                 ...(props.kind === 'sale' ? { restock: i.restock } : {}),
             })),
         refund_method_id:
@@ -165,20 +189,17 @@ function submit(): void {
                             {{
                                 kind === 'sale'
                                     ? t('Sold :qty', {
-                                          qty: `${qtyText(line.limit, line.decimals)} ${line.unit ?? ''}`,
+                                          qty: label(line, line.limit),
                                       })
                                     : t('Received :qty', {
-                                          qty: `${qtyText(line.limit, line.decimals)} ${line.unit ?? ''}`,
+                                          qty: label(line, line.limit),
                                       })
                             }}
                             <template v-if="Number(line.returned_qty) > 0">
                                 ·
                                 {{
                                     t(':qty already returned', {
-                                        qty: qtyText(
-                                            line.returned_qty,
-                                            line.decimals,
-                                        ),
+                                        qty: label(line, line.returned_qty),
                                     })
                                 }}</template
                             >
@@ -187,34 +208,41 @@ function submit(): void {
                             >
                         </p>
                     </div>
-                    <div
-                        v-if="Number(left(line)) > 0"
-                        class="flex items-center gap-1"
-                    >
-                        <Button
-                            variant="outline"
-                            size="icon"
-                            type="button"
-                            :aria-label="t('Less')"
-                            @click="step(i, -1)"
-                            ><Minus class="size-4"
-                        /></Button>
-                        <Input
-                            v-model="form.items[i].qty"
-                            inputmode="decimal"
-                            class="w-20 text-center tabular-nums"
-                            :placeholder="'0'"
-                            :aria-label="t('Quantity returned')"
-                            :data-test="`return-qty-${i}`"
+                    <div v-if="Number(left(line)) > 0">
+                        <div class="flex items-center gap-1">
+                            <Button
+                                variant="outline"
+                                size="icon"
+                                type="button"
+                                :aria-label="t('Less')"
+                                @click="step(i, -1)"
+                                ><Minus class="size-4"
+                            /></Button>
+                            <Input
+                                v-model="form.items[i].qty"
+                                inputmode="decimal"
+                                class="w-20 text-center tabular-nums"
+                                :placeholder="'0'"
+                                :aria-label="t('Quantity returned')"
+                                :data-test="`return-qty-${i}`"
+                            />
+                            <Button
+                                variant="outline"
+                                size="icon"
+                                type="button"
+                                :aria-label="t('More')"
+                                @click="step(i, 1)"
+                                ><Plus class="size-4"
+                            /></Button>
+                        </div>
+                        <QtyUnitSwitch
+                            v-if="line.pack_size"
+                            :id="i"
+                            v-model="form.items[i].unit"
+                            :pack-unit="line.pack_unit"
+                            :unit="line.unit"
+                            align="center"
                         />
-                        <Button
-                            variant="outline"
-                            size="icon"
-                            type="button"
-                            :aria-label="t('More')"
-                            @click="step(i, 1)"
-                            ><Plus class="size-4"
-                        /></Button>
                     </div>
                     <span v-else class="text-sm text-muted-foreground">{{
                         t('All returned')

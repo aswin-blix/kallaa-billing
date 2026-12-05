@@ -108,7 +108,7 @@ class SaleDocumentController extends Controller
 
     public function show(SaleDocument $document): Response
     {
-        $document->load(['items.product.unit', 'createdBy:id,name', 'source:id,kind,number', 'nextDocument:id,kind,number,status', 'sale:id,number,status']);
+        $document->load(['items.product.unit', 'items.product.secondaryUnit', 'createdBy:id,name', 'source:id,kind,number', 'nextDocument:id,kind,number,status', 'sale:id,number,status']);
         $batches = SoldBatches::forDocument($document);
 
         return Inertia::render('documents/Show', [
@@ -134,6 +134,9 @@ class SaleDocumentController extends Controller
                     'batches' => $batches[$i->id] ?? [],
                     'unit' => $i->product?->unit?->short_name,
                     'decimals' => (int) ($i->product->unit->decimals ?? 0),
+                    // "2 strip + 6 pcs" and "per strip" (decisions #108, #111).
+                    'qty_label' => $i->qtyLabel(),
+                    'rate_unit' => $i->rateUnit(),
                 ]),
                 'print_url' => route('documents.print', $document),
             ],
@@ -183,7 +186,7 @@ class SaleDocumentController extends Controller
     /** A4 page to print or save as PDF. */
     public function print(Request $request, SaleDocument $document): View
     {
-        $document->load(['items.product.unit', 'store', 'source:id,number']);
+        $document->load(['items.product.unit', 'items.product.secondaryUnit', 'store', 'source:id,number']);
         abort_if($document->store === null, 404);
 
         return view('receipts.document', [
@@ -293,7 +296,7 @@ class SaleDocumentController extends Controller
         /** @var User $user */
         $user = request()->user();
         $filled = $document ?? $source;
-        $filled?->load(['items', 'customer:id,code,name,phone,gstin,state_code,credit_limit,due_amount,price_list_id']);
+        $filled?->load(['items.product', 'customer:id,code,name,phone,gstin,state_code,credit_limit,due_amount,price_list_id']);
 
         $products = $filled
             ? SaleService::priced($store->id)->whereIn('products.id', $filled->items->pluck('product_id'))->get()->keyBy('id')
@@ -316,7 +319,9 @@ class SaleDocumentController extends Controller
                 'items' => $filled->items->map(fn (SaleDocumentItem $i) => [
                     'item' => ($p = $products->get($i->product_id)) ? BillingController::present($p, $batches) : null,
                     'batches' => $challanBatches[$i->id] ?? null,
-                    'qty' => $i->qty,
+                    // Opened in the unit it was typed in (2 strips), decision #111.
+                    'qty' => $i->inTypedUnit($i->qty),
+                    'unit' => $i->typedUnit(),
                     'rate' => $i->rate,
                     'discount_pct' => $i->discount_pct,
                 ])->filter(fn (array $l) => $l['item'] !== null)->values(),

@@ -16,6 +16,7 @@ use App\Support\Stock\StockLedger;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -31,7 +32,7 @@ class SaleReturnController extends Controller
 
             return to_route('sales.show', $sale);
         }
-        $sale->load(['items.product.unit']);
+        $sale->load(['items.product.unit', 'items.product.secondaryUnit']);
         $returned = SaleReturnService::returnedByLine($sale->id);
 
         $lines = $sale->items->map(function (SaleItem $i) use ($returned): array {
@@ -48,6 +49,9 @@ class SaleReturnController extends Controller
                 'returned_total' => $before['line_total'] ?? '0.00',
                 'unit' => $i->product?->unit?->short_name,
                 'decimals' => (int) ($i->product->unit->decimals ?? 0),
+                // Sold in strips: it can come back in strips of the same size (decision #111).
+                ...$i->typedPack(),
+                'rate_unit' => $i->rateUnit(),
                 'can_restock' => ! $i->is_service && (bool) ($i->product->track_stock ?? false),
             ];
         })->values();
@@ -80,6 +84,8 @@ class SaleReturnController extends Controller
             'items' => ['required', 'array', 'min:1', 'max:300'],
             'items.*.sale_item_id' => ['required', 'uuid'],
             'items.*.qty' => ['nullable', 'numeric', 'min:0', 'max:99999999'],
+            // Typed in the line's pack (strips) or in stock units (decision #111).
+            'items.*.unit' => ['nullable', Rule::in(['pack', 'base'])],
             'items.*.restock' => ['boolean'],
             'refund_method_id' => ['nullable', 'uuid'],
             'refund_reference' => ['nullable', 'string', 'max:40'],
@@ -88,7 +94,7 @@ class SaleReturnController extends Controller
         /** @var User $user */
         $user = $request->user();
 
-        /** @var array{items: list<array{sale_item_id: string, qty: mixed, restock?: bool}>, refund_method_id?: string|null, refund_reference?: string|null, reason?: string|null} $data */
+        /** @var array{items: list<array{sale_item_id: string, qty: mixed, unit?: string|null, restock?: bool}>, refund_method_id?: string|null, refund_reference?: string|null, reason?: string|null} $data */
         $return = $this->returns->create($sale, $data, $user);
         $einvoices->sendFor($sale);
 

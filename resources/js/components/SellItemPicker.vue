@@ -22,6 +22,9 @@ export type SellItem = {
     price_per?: string;
     /** The pack the price is for ("strip"), when prices are per pack. */
     price_unit?: string | null;
+    /** The item's pack ("strip") and its size: a line may be typed in it (decision #111). */
+    pack_unit?: string | null;
+    pack_size?: string | null;
     gst_rate: string;
     price_includes_tax: boolean;
     track_stock: boolean;

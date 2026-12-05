@@ -19,7 +19,10 @@ import { useTrans } from '@/composables/useTrans';
 import { addDays, documentLabel, documentPlural } from '@/lib/documents';
 import type { DocumentKind, FormKind } from '@/lib/documents';
 import { formatMoney } from '@/lib/format';
+import QtyUnitSwitch from '@/components/QtyUnitSwitch.vue';
 import { capBatchRates } from '@/lib/batches';
+import { factorOf, inStockUnits } from '@/lib/packs';
+import type { QtyUnit } from '@/lib/packs';
 import type { Batch } from '@/lib/batches';
 import { priceFor, reprice } from '@/lib/priceList';
 import type { PriceList } from '@/lib/priceList';
@@ -51,6 +54,8 @@ type Customer = {
 type Line = {
     item: SellItem;
     qty: string;
+    /** Typed in the item's pack (strips) or in stock units (decision #111). */
+    unit?: QtyUnit;
     rate: string;
     discount_pct: string;
     /** The rate the line last got by itself (lib/batches.ts). */
@@ -75,6 +80,7 @@ const props = defineProps<{
             item: SellItem;
             batches: Batch[] | null;
             qty: string;
+            unit?: QtyUnit;
             rate: string;
             discount_pct: string;
         }[];
@@ -172,6 +178,7 @@ const form = useForm<Form>({
         item: l.item,
         batches: l.batches,
         qty: trim(l.qty),
+        unit: l.unit ?? 'base',
         rate: trim(l.rate),
         discount_pct: trim(l.discount_pct) === '0' ? '' : trim(l.discount_pct),
     })),
@@ -256,6 +263,10 @@ function onCustomerBlur(): void {
 }
 
 /* ---------- Lines ---------- */
+/** A line's quantity in stock units: strips are counted in tablets, as the server keeps them. */
+const stockQty = (line: Line): string =>
+    inStockUnits(line.qty, factorOf(line.unit, line.item.pack_size));
+
 async function addItem(item: SellItem): Promise<void> {
     if (form.items.length >= props.maxLines || props.lockedLines) return;
     const existing = form.items.findIndex((l) => l.item.id === item.id);
@@ -268,6 +279,8 @@ async function addItem(item: SellItem): Promise<void> {
     form.items.push({
         item,
         qty: '1',
+        // Strips first for an item with a pack, as at the counter.
+        unit: item.pack_size ? 'pack' : 'base',
         rate: trim(priceFor(priceList.value, item.id, item.price)),
         discount_pct: '',
     });
@@ -286,11 +299,14 @@ function removeLine(i: number): void {
 // Never above the MRP of the batches the goods come from (the server checks it too, Phase 12E).
 watch(
     () =>
-        form.items.map((l) => [l.item.id, l.qty, l.rate].join('|')).join() +
-        String(priceList.value?.id ?? ''),
+        form.items
+            .map((l) => [l.item.id, l.qty, l.unit, l.rate].join('|'))
+            .join() + String(priceList.value?.id ?? ''),
     () =>
-        capBatchRates(form.items, (l) =>
-            priceFor(priceList.value, l.item.id, l.item.price),
+        capBatchRates(
+            form.items,
+            (l) => priceFor(priceList.value, l.item.id, l.item.price),
+            stockQty,
         ),
     { immediate: true },
 );
@@ -306,7 +322,7 @@ const isInterstate = computed(
 const calc = computed(() =>
     calculateSale(
         form.items.map((l) => ({
-            qty: l.qty || 0,
+            qty: stockQty(l) || 0,
             rate: l.rate || 0,
             rate_per: l.item.price_per ?? 1,
             discount_pct: l.discount_pct || 0,
@@ -337,6 +353,7 @@ function submit(): void {
         const items = data.items.map((l) => ({
             product_id: l.item.id,
             qty: l.qty,
+            unit: l.unit ?? 'base',
             rate: l.rate,
             discount_pct: l.discount_pct || 0,
         }));
@@ -690,6 +707,14 @@ const saveLabel = computed(() => {
                                     :disabled="lockedLines"
                                     :aria-label="t('Qty')"
                                 />
+                                <QtyUnitSwitch
+                                    v-if="line.item.pack_size"
+                                    :id="i"
+                                    v-model="line.unit"
+                                    :pack-unit="line.item.pack_unit"
+                                    :unit="line.item.unit"
+                                    :disabled="lockedLines"
+                                />
                                 <InputError :message="err(i, 'qty')" />
                             </td>
                             <td class="py-2 pr-2">
@@ -700,6 +725,16 @@ const saveLabel = computed(() => {
                                     :disabled="!canChangePrice"
                                     :aria-label="t('Rate')"
                                 />
+                                <p
+                                    v-if="line.item.price_unit"
+                                    class="mt-0.5 text-right text-xs text-muted-foreground"
+                                >
+                                    {{
+                                        t('per :unit', {
+                                            unit: line.item.price_unit,
+                                        })
+                                    }}
+                                </p>
                                 <InputError :message="err(i, 'rate')" />
                             </td>
                             <td class="py-2 pr-2">

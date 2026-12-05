@@ -19,6 +19,8 @@ type Row = {
     unit: string | null;
     decimals: number;
     qty: string;
+    /** "10 strip + 3 pcs" for an item with a pack (decision #111). */
+    pack_label?: string | null;
     avg_cost: string;
     min_stock: string;
     last_moved_at: string | null;
@@ -249,6 +251,11 @@ const name = (r: Row) =>
                             <span class="font-normal text-muted-foreground">{{
                                 r.unit
                             }}</span>
+                            <span
+                                v-if="r.pack_label"
+                                class="block text-xs font-normal text-muted-foreground"
+                                >{{ r.pack_label }}</span
+                            >
                         </td>
                         <td
                             class="px-4 py-2.5 text-right text-muted-foreground tabular-nums"

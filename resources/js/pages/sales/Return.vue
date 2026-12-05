@@ -32,6 +32,9 @@ const props = defineProps<{
         returned_total: string;
         unit: string | null;
         decimals: number;
+        pack_unit?: string | null;
+        pack_size?: string | null;
+        rate_unit?: string | null;
         can_restock: boolean;
     }[];
     paymentMethods: { id: string; name: string; kind: string }[];
@@ -51,7 +54,7 @@ const lines = computed<ReturnFormLine[]>(() =>
         id: l.id,
         name: l.name,
         name_ta: l.name_ta,
-        note: `@ ${formatMoney(l.rate, locale.value)}`,
+        note: `@ ${formatMoney(l.rate, locale.value)}${l.rate_unit ? ` / ${l.rate_unit}` : ''}`,
         base: l.qty,
         limit: l.qty,
         returned_qty: l.returned_qty,
@@ -59,6 +62,8 @@ const lines = computed<ReturnFormLine[]>(() =>
         returned_total: l.returned_total,
         unit: l.unit,
         decimals: l.decimals,
+        pack_unit: l.pack_unit,
+        pack_size: l.pack_size,
         can_restock: l.can_restock,
     })),
 );
