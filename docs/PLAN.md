@@ -272,7 +272,38 @@ Owner's answers (2026-12-05):
 1. Prescription details (doctor, patient name and address) are **required** on any bill with a Schedule H, H1 or X item, as the law reads.
 2. Add a **Medicine wholesale / distributor** business type (stock, office documents, batches and these rules together), as part of G1.
 
-Not in 12G: a photo of the prescription, repeat prescriptions (dispense count), NDPS narcotic registers (Forms 3D / 3E), generic name or salt search, substitution checks, Schedule G warning labels.
+**Checked again on 2026-12-05** (owner asked for a second check against government rules, GST rules, competitors and the internet before any building).
+
+What held:
+
+- Rule 65 reads the same in a second copy of the Drugs Rules (drugscontrol.org), so the table above stands.
+- Marg, Gofrugal, eVitalRx and Vyapar all do G1–G4: licence number on every bill, schedule per item, a prompt for doctor and patient, separate H and H1 registers. Vyapar's own buyer's guide lists these as what the law needs.
+- 2026 changes do not touch the plan. The Drugs (Fifth Amendment) Rules, 2026 (G.S.R. 477(E), June 2026) only took syrups out of Schedule K. Two **drafts** (September 2026) are not law yet and are not software: CCTV in shops selling H / H1 / X medicines, and no advertising of them. The Centre also plans a portal or app where shops report these sales; nothing to connect to yet, so the registers will export to Excel.
+
+Corrections to the steps:
+
+- **G1** adds the licence's "valid until" date with a reminder on the dashboard.
+- **G2** adds **composition (salt)** with search by it (every competitor's main selling point: find the same medicine from another maker) and a **Narcotic (NDPS)** tick (a medicine can be H1 and narcotic).
+- **G3**: a **Schedule C** item sold without a prescription needs the buyer's name and address, not a doctor (Rule 65(4)(1)). A **Schedule X** item also needs the prescription number (Rule 65(21)).
+- **G4** adds a **Narcotic register** (same shape as the X register). Its legal form is set by state NDPS rules and is not checked.
+
+Gaps found that the first proposal missed:
+
+| Step | What                                                                                                                                                                                                                                                                                                                                                                                                                         | Size   |
+| ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| G5   | **Buy by the strip, sell by the tablet.** A product's second unit ("1 strip = 10 tablets") is only a label today: purchases and bills use one unit. A medical store would have to type 15 strips as 150 tablets and work out the price of one tablet. Every competitor does this by itself. Purchases in the pack, bills in either, MRP per pack kept per batch.                                                             | Large  |
+| G6   | **Expired goods back to the supplier.** Today a return is made against one purchase (12D). Shops send back expired batches from many purchases at once. CBIC Circular 72/46/2018-GST allows two ways: (A) as a fresh sale back (tax invoice; a composition shop a bill of supply; an unregistered shop any document without tax), or (B) on a delivery challan, with the supplier's credit note and the shop's ITC reversed. | Medium |
+| G7   | **GST on stock written off.** ITC on goods destroyed or written off has to be reversed (CGST Act section 17(5)(h)). The GSTR-3B worksheet does not count write-offs today. This is true for every trade, not only medical. An accountant should confirm how it is worked out.                                                                                                                                                | Small  |
+
+GST facts checked: since 22 September 2025 medicines are at nil, 5% or 18% (most went from 12% to 5%; 33 life-saving medicines to nil). Kallaa's rate list already has these. Batch and expiry are not needed on a GST invoice; the HSN code is.
+
+Suggested order when the owner says go ahead: G1 → G2 → G5 → G3 → G4 → G6 → G7 (G5 before G3 because a shop cannot bill tablets properly without it).
+
+Still not checked: Tamil Nadu's own rules, the NDPS register forms, whether the local drugs inspector accepts printed registers and bills in place of handwritten ones (competitors sell them as accepted). **A pharmacist should confirm these three.**
+
+Sources: Rule 65 at [indiankanoon.org](https://indiankanoon.org/doc/147665881/) and [drugscontrol.org](https://drugscontrol.org/pdf/licence_sales_allopathic.pdf); [CBIC Circular 72/46/2018-GST](https://cbic-gst.gov.in/pdf/Circular-72-46-EXPIRED-DRUGS.pdf); [PIB on the 2026 Schedule K change](https://www.pib.gov.in/PressReleaseDetail.aspx?PRID=2273373&reg=48&lang=1); [Indian Express on the CCTV draft](https://indianexpress.com/article/explained/explained-health/cctv-medical-stores-prescription-drugs-health-ministry-rule-explained-10885074/); [Tally on HSN 3004 rates](https://tallysolutions.com/gst/hsn-code-3004-product-classification-gst-rate-business-filing-guide/); [Vyapar's pharmacy guide](https://vyaparapp.in/blog/choose-right-pharmacy-billing-software/); [Marg](https://care.margcompusoft.com/margerp/inventory-master/43185/utils/common); [Gofrugal](https://www.gofrugal.com/retail/pharmacy-software/); [eVitalRx](https://www.evitalrx.in/).
+
+Not in 12G: a photo of the prescription, repeat prescriptions (dispense count), refill reminders, rack / shelf location, reading a distributor's bill file into a purchase, scanning the pack's QR code for batch and expiry, TB (Nikshay) reporting, substitution checks, Schedule G warning labels.
 
 ## Verification for every phase
 

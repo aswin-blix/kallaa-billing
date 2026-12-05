@@ -3,6 +3,16 @@
 > Append-only, newest entry at the top. One entry per working session or phase step: what was done, checks run, problems hit and how they were fixed, what is left.
 > Format: `## YYYY-MM-DD — short title`.
 
+## 2026-12-05 — 12G proposal checked a second time
+
+- Owner asked to verify the plan again before starting: government rules, GST rules, competitors, the internet.
+- Government: Rule 65 matches in a second copy; 2026 changes (Schedule K syrups, drafts on CCTV and advertising, a planned reporting portal) do not change the plan.
+- GST: read CBIC Circular 72/46/2018-GST (expired medicines back to the supplier); medicine rates since 22 Sep 2025 are nil / 5% / 18%, already in the rate list.
+- Competitors (Marg, Gofrugal, eVitalRx, Vyapar): all do G1–G4; all also search by salt and sell loose tablets from a strip.
+- Checked in the code: a product's second unit is only shown on the product form, never used by purchases or bills; the GSTR-3B worksheet does not count write-offs; a purchase return is per purchase.
+- PLAN.md updated: corrections to G1–G4 (licence expiry date, composition, narcotic tick and register, Schedule C buyer details, Schedule X prescription number) and new steps G5–G7. Still plan only.
+- No code changed.
+
 ## 2026-12-05 — 12G proposal: medical store rules (plan only)
 
 - Owner said "continue"; all agreed Phase 12 work was done and everything else waits on the owner, so asked what next. Owner chose medical store legal needs (the open question from the Phase 12 proposal).

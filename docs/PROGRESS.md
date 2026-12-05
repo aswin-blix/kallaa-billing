@@ -137,7 +137,7 @@ _Last updated: 2026-12-05 (12G medical store rules planned, not started; 12E con
 4. Production e-invoicing needs 1–4 Indian static server IPs, so it goes with Phase 11 (hosting). Do not start Phase 11 unasked.
 
 5. Phase 12: 12E is confirmed by the owner (2026-12-03). 12A–12D and 12F are built and wait for the owner's check. See [PLAN.md](PLAN.md) "Phase 12 proposal" and the "as built" notes.
-6. **12G (medical store rules) is planned, not started** (2026-12-05): licence numbers, medicine schedule and maker, required prescription details on bills with H / H1 / X items, Prescription / H1 / X registers, and a Medicine wholesale business type. The owner said "plan only for now" and may ask a pharmacist first. Start only when the owner says go ahead. See [PLAN.md](PLAN.md) "12G proposal".
+6. **12G (medical store rules) is planned, not started** (2026-12-05): licence numbers, medicine schedule and maker, required prescription details on bills with H / H1 / X items, Prescription / H1 / X registers, and a Medicine wholesale business type. The owner said "plan only for now" and may ask a pharmacist first. Start only when the owner says go ahead. Checked a second time the same day against government rules, GST and competitors: G1–G4 held, with corrections, and three gaps were added (G5 buy by strip / sell by tablet, G6 expired goods back to the supplier, G7 ITC on write-offs). See [PLAN.md](PLAN.md) "12G proposal".
 
 ### Handoff notes (2026-12-03, Phase 12E)
 
