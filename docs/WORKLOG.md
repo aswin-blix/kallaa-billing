@@ -3,6 +3,15 @@
 > Append-only, newest entry at the top. One entry per working session or phase step: what was done, checks run, problems hit and how they were fixed, what is left.
 > Format: `## YYYY-MM-DD — short title`.
 
+## 2026-12-05 — 12G step G5a built: prices to 6 decimals
+
+- Owner answered the G5 questions: a loose tablet costs exactly its share of the strip (15 loose = the strip price, never above MRP; the bill shows the strip rate beside loose lines), and a new counter line starts in strips.
+- Built: migration `2026_12_05_000300` widens every price column to `numeric(16,6)` (products, store prices, price lists, price history, purchase, sale, document and return lines, batch MRPs, transfer batches); `App\Support\Money\Price` (of, compare, show) and `App\Casts\PriceCast` on the models; the sale and purchase calculators, batch MRP cap, price-list checks, billing and offline catalogues, batch correction and price history work at 6 decimals; `price()` / `priceText()` in `decimal.ts` and the counter's batch cap and price-list maths match.
+- Kept as before on purpose: a list's "% below" rate rounds to the paisa (for packs it will round per pack in G5b, so grocery bills don't show rates like 92.49075); the reorder page's last rate before tax stays at the paisa.
+- Tests: `PriceTest` (unit), `PricePrecisionTest` (15 tablets at 3.333333 bill ₹50.00; a millionth above the batch MRP is refused; price history keeps 3.166667), JS `decimal.test.ts` and a 6-decimal batch cap case; calculator fixture regenerated with strip cases (only additions). 317 PHP and 309 Vitest; phpstan, pint, types, lint and build pass.
+- No browser check for this part: nothing looks different on screen yet (prices read back as before).
+- No service, store or call path changed, so the system diagram stands. Decision #108. Next: G5b (the product's pack).
+
 ## 2026-12-05 — 12G step G2 built: what kind of medicine
 
 - Owner said "continue".
