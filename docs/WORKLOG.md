@@ -3,6 +3,16 @@
 > Append-only, newest entry at the top. One entry per working session or phase step: what was done, checks run, problems hit and how they were fixed, what is left.
 > Format: `## YYYY-MM-DD — short title`.
 
+## 2026-12-05 — 12G step G2 built: what kind of medicine
+
+- Owner said "continue".
+- Built (e9ef487): migration `2026_12_05_000200` (`drug_schedule`, `manufacturer`, `composition`, `is_narcotic` on products and product_groups; schedule check; services can't have them; `products_take_group_fields` replaced so sizes take the four from their group); `App\Support\Catalogue\DrugDetails`; product and group controllers; search by composition in `Product::scopeSearch` and the offline catalogue; billing lookup and offline catalogue carry the details; product list badge and filter; importer columns and a template that shows them only to medicine businesses; shared `MedicineFields.vue`; Tamil texts.
+- Tests: `MedicineDetailsTest` (6, including the database rule for sizes and services). 312 PHP and 302 Vitest; phpstan, pint, types, lint and build pass.
+- Browser check (Murugan Stores owner): set Schedule H, maker and salt on Dolo 650 (test), list filter and badge, phone width in Tamil. Tried it on Chilli Powder first and cleared it again. The bill search by salt was checked by tests, not in the browser (this browser isn't a registered counter).
+- Problems hit: a test counter key that wasn't a valid id broke every test's setup; phpstan wanted the SQL built from fixed text only (marked `literal-string`).
+- Diagram: the "who may write what" card now names the medicine details among the fields the database copies to sizes (the card is not in the SVG, so no rebuild); ARCHITECTURE updated.
+- Decisions #106–107. Next: G5 (buy by the strip, sell by the tablet).
+
 ## 2026-12-05 — 12G step G1 built: drug licence numbers
 
 - Owner said "go ahead" after the second check of the plan.

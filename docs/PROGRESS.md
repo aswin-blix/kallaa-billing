@@ -3,7 +3,7 @@
 > Update this file at the end of every working session and whenever a phase changes status.
 > Keep it short and current: it is the first thing the next agent reads after [README.md](README.md).
 
-_Last updated: 2026-12-05 (12G medical store rules: G1 built, G2–G7 to do; 12E confirmed; 12A–12D, 12F, 10A / 10B awaiting owner check; nothing deployed)_
+_Last updated: 2026-12-05 (12G medical store rules: G1 and G2 built, G5, G3, G4, G6, G7 to do; 12E confirmed; 12A–12D, 12F, 10A / 10B awaiting owner check; nothing deployed)_
 
 ## Where we are
 
@@ -25,14 +25,14 @@ _Last updated: 2026-12-05 (12G medical store rules: G1 built, G2–G7 to do; 12E
 - **Phase 12D (sale returns and purchase returns) is built (2026-12-03), awaiting owner check.** "Return items" on a bill makes a credit note (C series); the money comes off what is still owed first, the rest is paid back. "Return items" on a purchase makes a debit note (P series). Dues, GSTR-1, CMP-08, ITC, reports, day closing and e-invoices count them. What it does: [PLAN.md](PLAN.md) "12D as built"; decisions #86–90. How to try it: [local-dev.md](local-dev.md#trying-returns-phase-12d). Clicked through as the SK Group owner in SK Supermarket: a part return with a cash refund and practice e-invoice (desktop), a purchase return at phone width in Tamil, both A4 prints. **Returns are final, so the check left credit note SK10/2627/C0001 and debit note SK10/2627/P0001 in the local data.**
 - **Phase 12F (products with sizes) is built (2026-12-03), awaiting owner check.** The owner asked how to handle one item in several sizes without typing it again, asked for the right solution rather than a patch, then said "add it to the plan and go ahead". A group holds the shared details; each size stays a product; the database keeps the shared details the same on every size. What it does: [PLAN.md](PLAN.md) "12F as built"; decisions #91–94. How to try it: [local-dev.md](local-dev.md#trying-products-with-sizes-phase-12f). Clicked through as the SK Group owner: made SAKTHI CHILLI POWDER with three sizes, changed a price, billing search and keyboard, tiles at phone width in Tamil, a size's own page, the report option. **The group and its three sizes stay in the local data** (products can't be deleted).
 
-- **Phase 12G (medical store rules): G1 is built (2026-12-05); G2–G7 are next.** Worked out from Rule 65 of the Drugs Rules and checked twice (government rules, GST, competitors); the owner said "go ahead". G1: drug licence number, valid-until date and pharmacist on the store; licence number on customers and suppliers; "D.L. No" on every print; dashboard reminder; the Medicine wholesale business type. What it does: [PLAN.md](PLAN.md) "G1 as built"; decisions #103–105. How to try it: [local-dev.md](local-dev.md#trying-medical-store-rules-phase-12g-step-g1). Checked in the browser as the Murugan Stores owner (settings saved, dashboard reminder, supplier form at phone width in Tamil). **The licence details stay in the local data.**
+- **Phase 12G (medical store rules): G1 and G2 are built (2026-12-05); G5 is next.** G2: schedule, maker, composition (salt) and narcotic tick on products and size groups (kept the same on every size by the database), search by salt, schedule badge and filter, import columns. Worked out from Rule 65 of the Drugs Rules and checked twice (government rules, GST, competitors); the owner said "go ahead". G1: drug licence number, valid-until date and pharmacist on the store; licence number on customers and suppliers; "D.L. No" on every print; dashboard reminder; the Medicine wholesale business type. What it does: [PLAN.md](PLAN.md) "G1 as built"; decisions #103–107. How to try it: [local-dev.md](local-dev.md#trying-medical-store-rules-phase-12g-step-g1). Checked in the browser as the Murugan Stores owner (settings saved, dashboard reminder, supplier form at phone width in Tamil). **The licence details stay in the local data.**
 - **Phase 12E (batch and expiry, medical stores) is built and confirmed locally by the owner (2026-12-03: "12E check done, looks fine").** The owner said "go ahead with 12E" (rule: the batch with the nearest expiry is picked by itself), paused half-way, then said "continue 12E". Stock per batch kept honest by the database, first expiry first, expired stock never sold by itself, never above the batch MRP, batch and expiry on bills and prints, Stock → Expiry with corrections and write-off, dashboard alert, batch lines on counts / wastage / opening stock / transfers. What it does: [PLAN.md](PLAN.md) "12E as built"; decisions #95–102. How to try it: [local-dev.md](local-dev.md#trying-batch-and-expiry-phase-12e). Clicked through as the Murugan Stores owner (set to Medical store): product, three purchases, Expiry page (desktop, phone, Tamil), MRP correction, write-off form, counter bill across two batches, bill page and both prints, opening stock, dashboard. **The test data stays in the local data** (see local-dev). Found and fixed on the way: a bill from a challan was not checked against the batch MRP; "Save & enter another" on purchases kept the saved lines on the form (from Phase 4).
 
-## Last check results (12G step G1, 2026-12-05)
+## Last check results (12G step G2, 2026-12-05)
 
 | Check                                  | Result     |
 | -------------------------------------- | ---------- |
-| `php artisan test`                     | 306 passed |
+| `php artisan test`                     | 312 passed |
 | `npm test` (Vitest)                    | 302 passed |
 | `vendor/bin/phpstan analyse`           | 0 errors   |
 | `vendor/bin/pint --test`               | pass       |
@@ -137,7 +137,7 @@ _Last updated: 2026-12-05 (12G medical store rules: G1 built, G2–G7 to do; 12E
 4. Production e-invoicing needs 1–4 Indian static server IPs, so it goes with Phase 11 (hosting). Do not start Phase 11 unasked.
 
 5. Phase 12: 12E is confirmed by the owner (2026-12-03). 12A–12D and 12F are built and wait for the owner's check. See [PLAN.md](PLAN.md) "Phase 12 proposal" and the "as built" notes.
-6. **12G (medical store rules) is in progress.** G1 is built. Next, in this order: G2 (schedule, maker, composition, narcotic tick on products), G5 (buy by the strip, sell by the tablet), G3 (prescription details on the bill), G4 (registers), G6 (expired goods back to the supplier), G7 (ITC on write-offs). See [PLAN.md](PLAN.md) "12G". A pharmacist should still confirm the three open points listed there.
+6. **12G (medical store rules) is in progress.** G1 and G2 are built. Next, in this order: G5 (buy by the strip, sell by the tablet), G3 (prescription details on the bill), G4 (registers), G6 (expired goods back to the supplier), G7 (ITC on write-offs). See [PLAN.md](PLAN.md) "12G". A pharmacist should still confirm the three open points listed there.
 
 ### Handoff notes (2026-12-03, Phase 12E)
 
