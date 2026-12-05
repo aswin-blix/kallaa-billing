@@ -3,6 +3,11 @@
 > Append-only, newest entry at the top. One entry per working session or phase step: what was done, checks run, problems hit and how they were fixed, what is left.
 > Format: `## YYYY-MM-DD — short title`.
 
+## 2026-12-05 — Products page "overflow" report; session handoff
+
+- The owner sent a screenshot of the Products page cut off on the right. Checked the page at 12 widths (360–1900 px): the page never overflows; under ~1200 px the table scrolls inside its own box. The header layout in the screenshot only appears when the content is wider than ~1,350 px, and the top bar (which always keeps its right end) was cut too, so the browser window was likely wider than the visible screen. Asked the owner to maximise the window / Cmd+0, or send `innerWidth` with a new screenshot. No code change.
+- End of session: PROGRESS handoff notes and "Next up" updated; memory updated. Next: owner's check of G5, then G3 when asked.
+
 ## 2026-12-05 — 12G step G5e built: documents, returns and stock pages in strips (G5 complete)
 
 - Owner said "go ahead" after "what next?".
