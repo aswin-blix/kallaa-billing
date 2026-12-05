@@ -3,6 +3,14 @@
 > Append-only, newest entry at the top. One entry per working session or phase step: what was done, checks run, problems hit and how they were fixed, what is left.
 > Format: `## YYYY-MM-DD — short title`.
 
+## 2026-12-05 — 12G step G5b built: prices per pack (after a change of design)
+
+- Owner answered the G5 questions (exact share for loose tablets; counter starts in strips). A first part, G5a, kept per-tablet prices to 6 decimals (a3a066d). The owner asked for a standard solution and to check it on the internet: SAP (price unit), Tally (rate per unit), Odoo (more price decimals, the G5a way), Indian pharmacy apps, DPCO 2013 para 29 (no loose sale above the pro-rata price) and the GST e-invoice schema. Agreed: keep each price with the pack it is for and round loose lines down. G5a was undone (a6cf1b7, a90daa8; migration rolled back).
+- Built: migration `2026_12_05_000300` (`products.prices_per_pack`, generated `products.price_per`, `rate_per` on sale, document, purchase and return lines, index on `product_stocks.product_id`, trigger `products_pack_locked`); `App\Support\Money\LineAmount` and `lineAmount()` in `decimal.ts`; both calculators take `rate_per`; bills, documents and challan bills keep it; purchases take it from the product and post the purchase price per pack; costs, opening stock, counts, processing weights and the stock value report work per tablet; product form "Prices are for", "per strip" labels, lock once stocked; billing lookup, offline catalogue and purchase lookup carry `price_per` / `price_unit`; counter, office and purchase forms show "/ strip"; Tamil texts.
+- Tests: `PackPricesTest` (7: form and database rule, purchase per strip with cost per tablet, 15 tablets = ₹50.00 and 5 = ₹16.66, MRP cap, lookups, quotation, lock, stock value), JS `decimal.test.ts`, pack cases in the calculator fixture (only additions). 319 PHP and 307 Vitest; phpstan, pint, types, lint and build pass.
+- Browser check (Murugan Stores owner): made AMOXYCILLIN 500 (test) with prices per strip (stays in the local data), list shows "per strip", edit page at phone width in Tamil, counter (with the left-over Test counter's cookie) shows 5 pcs at ₹50.00 / strip = ₹16.66; the bill was cleared, not saved. Found and fixed: the profit line said "per pcs".
+- Diagram: the "who may write what" card names the new lock (card not in the SVG, no rebuild); ARCHITECTURE updated. Decisions #108–110. Next: G5c (purchases in strips).
+
 ## 2026-12-05 — 12G step G2 built: what kind of medicine
 
 - Owner said "continue".
