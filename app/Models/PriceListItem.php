@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-use App\Casts\PriceCast;
 use App\Models\Concerns\BelongsToAccount;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -27,7 +26,7 @@ class PriceListItem extends Model
 
     protected function casts(): array
     {
-        return ['price' => PriceCast::class];
+        return ['price' => 'decimal:2'];
     }
 
     /** @return BelongsTo<Product, $this> */

@@ -13,7 +13,6 @@ use App\Models\Store;
 use App\Models\SyncFailure;
 use App\Models\User;
 use App\Support\Counters\CounterDevices;
-use App\Support\Money\Price;
 use App\Support\Numbering\DocumentNumber;
 use App\Support\Numbering\FiscalYear;
 use App\Support\Sales\PriceLists;
@@ -92,8 +91,8 @@ class OfflineBillingController extends Controller
                 'category_id' => $p->category_id,
                 'unit' => $p->unit,
                 'decimals' => (int) ($p->decimals ?? 0),
-                'price' => Price::show((string) $p->store_price),
-                'mrp' => $p->store_mrp !== null ? Price::show((string) $p->store_mrp) : null,
+                'price' => StockLedger::dec((string) $p->store_price, 2),
+                'mrp' => $p->store_mrp !== null ? StockLedger::dec((string) $p->store_mrp, 2) : null,
                 'gst_rate' => ProductLookupController::rate((string) $p->gst_rate),
                 'price_includes_tax' => (bool) $p->price_includes_tax,
                 'track_stock' => (bool) $p->track_stock,

@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-use App\Casts\PriceCast;
 use App\Models\Concerns\BelongsToStore;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -45,7 +44,7 @@ class PurchaseItem extends Model
             'line_no' => 'integer',
             'qty' => 'decimal:3',
             'free_qty' => 'decimal:3',
-            'rate' => PriceCast::class,
+            'rate' => 'decimal:4',
             'discount_pct' => 'decimal:2',
             'gst_rate' => 'decimal:2',
             'taxable_amount' => 'decimal:2',
@@ -53,8 +52,8 @@ class PurchaseItem extends Model
             'line_total' => 'decimal:2',
             'unit_cost' => 'decimal:4',
             'expiry_date' => 'date',
-            'mrp' => PriceCast::class,
-            'selling_price' => PriceCast::class,
+            'mrp' => 'decimal:2',
+            'selling_price' => 'decimal:2',
         ];
     }
 

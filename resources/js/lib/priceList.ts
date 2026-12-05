@@ -1,4 +1,4 @@
-import { dec, div, mul, price, priceText, round, sub } from '@/lib/decimal';
+import { dec, div, mul, sub, toText } from '@/lib/decimal';
 
 /** A price list as the billing screen gets it (App\Support\Sales\PriceLists::present). */
 export type PriceList = {
@@ -20,13 +20,13 @@ export function listPrice(
     fixed: string | null | undefined,
 ): string {
     if (fixed !== null && fixed !== undefined && fixed !== '') {
-        return priceText(price(fixed));
+        return toText(dec(fixed, 2));
     }
-    const base = price(storePrice);
+    const price = dec(storePrice, 2);
     const pct = dec(discountPct, 2);
-    if (pct <= 0n) return priceText(base);
+    if (pct <= 0n) return toText(price);
     const hundred = dec('100', 2);
-    return priceText(round(div(mul(base, sub(hundred, pct)), hundred), 2));
+    return toText(div(mul(price, sub(hundred, pct)), hundred));
 }
 
 /** The rate for one item under a list (or the selling price when there is no list). */
@@ -35,7 +35,7 @@ export function priceFor(
     productId: string,
     storePrice: string,
 ): string {
-    if (!list) return priceText(price(storePrice));
+    if (!list) return toText(dec(storePrice, 2));
     const prices = Array.isArray(list.prices) ? {} : list.prices;
     return listPrice(storePrice, list.discount_pct, prices[productId]);
 }

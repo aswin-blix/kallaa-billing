@@ -4,7 +4,6 @@ namespace App\Support\Stock;
 
 use App\Models\Product;
 use App\Models\StockMovement;
-use App\Support\Money\Price;
 use App\Support\Tenancy\TenantContext;
 use DateTimeInterface;
 use Illuminate\Support\Carbon;
@@ -270,7 +269,7 @@ class StockLedger
     private function batchFor(Product $product, string $accountId, string $storeId, string $batchNo, ?string $expiry, ?string $mrp): object
     {
         $expiry = $expiry === null || $expiry === '' ? null : Carbon::parse($expiry)->toDateString();
-        $mrp = $mrp === null || $mrp === '' ? null : Price::of($mrp);
+        $mrp = $mrp === null || $mrp === '' ? null : self::dec($mrp, 2);
 
         DB::insert(
             'INSERT INTO stock_batches (id, account_id, store_id, product_id, batch_no, expiry_date, mrp, qty, created_at, updated_at)

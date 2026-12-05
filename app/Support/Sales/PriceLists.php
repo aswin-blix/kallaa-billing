@@ -5,7 +5,6 @@ namespace App\Support\Sales;
 use App\Models\Customer;
 use App\Models\PriceList;
 use App\Models\PriceListItem;
-use App\Support\Money\Price;
 use App\Support\Stock\StockLedger;
 
 /**
@@ -28,15 +27,16 @@ final class PriceLists
     public static function price(string $storePrice, string $discountPct, ?string $fixed): string
     {
         if ($fixed !== null && $fixed !== '') {
-            return Price::show($fixed);
+            return StockLedger::dec($fixed, 2);
         }
-        $price = Price::of($storePrice);
+        $price = StockLedger::dec($storePrice, 2);
         $pct = StockLedger::dec($discountPct, 2);
         if (bccomp($pct, '0', 2) <= 0) {
-            return Price::show($price);
+            return $price;
         }
 
-        return Price::show(bcround(bcdiv(bcmul($price, bcsub('100', $pct, 2), 10), '100', 10), 2));
+        /** @var numeric-string */
+        return bcround(bcdiv(bcmul($price, bcsub('100', $pct, 2), 8), '100', 8), 2);
     }
 
     /** The active list a customer buys at, or null. */
@@ -62,7 +62,7 @@ final class PriceLists
             ->where('price_list_id', $list->id)
             ->when($productIds !== null, fn ($q) => $q->whereIn('product_id', $productIds))
             ->pluck('price', 'product_id')
-            ->map(fn ($price) => Price::show((string) $price))
+            ->map(fn ($price) => StockLedger::dec((string) $price, 2))
             ->all();
     }
 

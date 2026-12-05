@@ -1,4 +1,4 @@
-import { add, dec, price, priceText, toText } from '@/lib/decimal';
+import { add, dec, toText } from '@/lib/decimal';
 
 /**
  * Batch and expiry on the counter (Phase 12E). The server sends, for a batch-tracked product, the
@@ -36,13 +36,13 @@ export function coverMrp(
     for (const b of batches) {
         const end = add(at, dec(b.qty, 3));
         if (end > from && at < to && b.mrp !== null && b.mrp !== '') {
-            const mrp = price(b.mrp);
+            const mrp = dec(b.mrp, 2);
             if (lowest === null || mrp < lowest) lowest = mrp;
         }
         at = end;
         if (at >= to) break;
     }
-    return lowest === null ? null : priceText(lowest);
+    return lowest === null ? null : toText(lowest);
 }
 
 /** The batch the next unit of this item comes from, to show on the line. */
@@ -99,18 +99,17 @@ export function capBatchRates<L extends RatedLine>(
             cap = coverMrp(line.item.batches, skip, line.qty);
         }
 
-        const start = price(base(line));
-        const auto =
-            cap !== null && price(cap) < start ? cap : priceText(start);
-        const rate = price(line.rate);
+        const start = dec(base(line), 2);
+        const auto = cap !== null && dec(cap, 2) < start ? cap : toText(start);
+        const rate = dec(line.rate, 2);
         const byItself =
             line.rate === '' ||
             rate === start ||
-            (line.auto !== undefined && rate === price(line.auto));
+            (line.auto !== undefined && rate === dec(line.auto, 2));
 
         if (byItself) {
-            if (rate !== price(auto)) line.rate = String(Number(auto));
-        } else if (cap !== null && rate > price(cap)) {
+            if (rate !== dec(auto, 2)) line.rate = String(Number(auto));
+        } else if (cap !== null && rate > dec(cap, 2)) {
             line.rate = String(Number(cap));
         }
         line.auto = auto;

@@ -124,31 +124,3 @@ describe('soldBatchText', () => {
         ).toBe('Batch B2 · Exp 01/27 ×4, B3 ×2.5');
     });
 });
-
-describe('prices to 6 decimals', () => {
-    // A ₹50 strip of 15 kept in tablets: the MRP is 3.333333 a tablet.
-    const strip: Batch[] = [
-        {
-            batch_no: 'AX1',
-            expiry_date: '2027-12-31',
-            mrp: '3.333333',
-            qty: '150.000',
-        },
-    ];
-
-    it('keeps the tablet MRP exact', () => {
-        expect(coverMrp(strip, 0, 15)).toBe('3.333333');
-    });
-
-    it('brings a rate a millionth above the MRP down to it', () => {
-        const lines = [
-            {
-                item: { id: 'p', track_batches: true, batches: strip },
-                qty: '1',
-                rate: '3.333334',
-            },
-        ];
-        capBatchRates(lines, () => '3.333333');
-        expect(lines[0].rate).toBe('3.333333');
-    });
-});

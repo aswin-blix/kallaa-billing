@@ -17,7 +17,6 @@ use App\Models\User;
 use App\Support\BusinessTime;
 use App\Support\Cash\ClosedDays;
 use App\Support\Einvoice\EinvoiceService;
-use App\Support\Money\Price;
 use App\Support\Numbering\DocumentNumber;
 use App\Support\Stock\Batches;
 use App\Support\Stock\BatchMrpCap;
@@ -228,19 +227,19 @@ class SaleService
                 throw ValidationException::withMessages(["items.{$i}.product_id" => __('This item is not sold in this store.')]);
             }
 
-            $storePrice = Price::show((string) $product->getAttribute('store_price'));
+            $storePrice = StockLedger::dec((string) $product->getAttribute('store_price'), 2);
             // The customer's rate: their price list's, or the store's selling price.
             $expected = $priceList ? PriceLists::price($storePrice, (string) $priceList->discount_pct, $fixedPrices[$product->id] ?? null) : $storePrice;
             $qty = StockLedger::dec((string) $line['qty'], 3);
             if (! $fromChallan) {
                 $expected = $mrpCap->apply($product, $expected, $qty);
-            } elseif (($lowest = $challanMrp($i)) !== null && Price::compare($expected, $lowest['mrp']) > 0) {
+            } elseif (($lowest = $challanMrp($i)) !== null && bccomp($expected, $lowest['mrp'], 2) > 0) {
                 $expected = $lowest['mrp'];
             }
-            $rate = isset($line['rate']) && $line['rate'] !== '' ? Price::show((string) $line['rate']) : $expected;
+            $rate = isset($line['rate']) && $line['rate'] !== '' ? StockLedger::dec((string) $line['rate'], 2) : $expected;
             $pct = StockLedger::dec((string) ($line['discount_pct'] ?? 0), 2);
 
-            if (! $canChangePrice && ! $trusted && Price::compare($rate, $expected) !== 0) {
+            if (! $canChangePrice && ! $trusted && bccomp($rate, $expected, 2) !== 0) {
                 if ($offline !== null && $this->offlineRateWasRight($product, $store->id, $rate, $offline, $priceList, $fixedPrices[$product->id] ?? null)) {
                     $issues[] = self::issue('price_changed', ':product was billed at :old; the price is now :new.', ['product' => $product->name, 'old' => $rate, 'new' => $expected]);
                 } else {
@@ -745,7 +744,7 @@ class SaleService
      */
     private function checkBatchMrp(array $lowest, string $rate, int $i, Product $product, bool $offline, array &$issues): void
     {
-        if (Price::compare($rate, $lowest['mrp']) <= 0) {
+        if (bccomp(StockLedger::dec($rate, 2), $lowest['mrp'], 2) <= 0) {
             return;
         }
         $replace = ['product' => $product->name, 'batch' => (string) $lowest['batch_no'], 'mrp' => $lowest['mrp']];
@@ -819,7 +818,7 @@ class SaleService
         foreach ($moments as $moment) {
             $store = $this->priceAt($changes, $storeId, $moment, $current['store']);
             $price = $store ?? $this->priceAt($changes, null, $moment, $current['account']);
-            if ($price !== null && Price::compare($asBilled ? $asBilled(Price::show($price)) : $price, $rate) === 0) {
+            if ($price !== null && bccomp($asBilled ? $asBilled(StockLedger::dec($price, 2)) : StockLedger::dec($price, 2), $rate, 2) === 0) {
                 return true;
             }
         }

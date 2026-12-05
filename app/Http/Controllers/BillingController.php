@@ -12,13 +12,13 @@ use App\Models\Store;
 use App\Models\User;
 use App\Support\Counters\CounterDevices;
 use App\Support\Einvoice\EinvoiceService;
-use App\Support\Money\Price;
 use App\Support\Sales\PriceLists;
 use App\Support\Sales\SaleService;
 use App\Support\Sales\ScaleBarcode;
 use App\Support\Sales\UpiQr;
 use App\Support\Stock\Batches;
 use App\Support\Stock\InsufficientStock;
+use App\Support\Stock\StockLedger;
 use App\Support\Tenancy\TenantContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -85,10 +85,10 @@ class BillingController extends Controller
                 ->first();
 
             if ($product) {
-                $price = Price::of((string) $product->getAttribute('store_price'));
+                $price = StockLedger::dec((string) $product->getAttribute('store_price'), 2);
                 $qty = $scale['kind'] === 'weight'
                     ? $scale['value']
-                    : (bccomp($price, '0', Price::SCALE) > 0 ? bcround(bcdiv($scale['value'], $price, 8), 3) : '1.000');
+                    : (bccomp($price, '0', 2) > 0 ? bcround(bcdiv($scale['value'], $price, 8), 3) : '1.000');
 
                 return response()->json(['data' => [[...self::present($product, Batches::forProducts($store->id, $product->track_batches ? [$product->id] : [], now()->toDateString())), 'scale_qty' => $qty]], 'exact' => true]);
             }
@@ -242,8 +242,8 @@ class BillingController extends Controller
             'category_id' => $product->category_id,
             'unit' => $product->unit?->short_name,
             'decimals' => (int) ($product->unit->decimals ?? 0),
-            'price' => Price::show((string) $product->getAttribute('store_price')),
-            'mrp' => $product->getAttribute('store_mrp') !== null ? Price::show((string) $product->getAttribute('store_mrp')) : null,
+            'price' => (string) $product->getAttribute('store_price'),
+            'mrp' => $product->getAttribute('store_mrp') !== null ? (string) $product->getAttribute('store_mrp') : null,
             'gst_rate' => ProductLookupController::rate($product->gst_rate),
             'price_includes_tax' => $product->price_includes_tax,
             'track_stock' => $product->track_stock,

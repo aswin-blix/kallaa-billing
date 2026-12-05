@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-use App\Casts\PriceCast;
 use App\Models\Concerns\BelongsToStore;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
@@ -31,6 +30,6 @@ class StoreProduct extends Model
 
     protected function casts(): array
     {
-        return ['selling_price' => PriceCast::class, 'mrp' => PriceCast::class, 'min_stock' => 'decimal:3', 'is_active' => 'boolean'];
+        return ['selling_price' => 'decimal:2', 'mrp' => 'decimal:2', 'min_stock' => 'decimal:3', 'is_active' => 'boolean'];
     }
 }

@@ -138,13 +138,6 @@ class CalculatorParityTest extends TestCase
                 ['qty' => '1', 'rate' => '33.33', 'discount_pct' => '0', 'gst_rate' => '0', 'price_includes_tax' => true],
                 ['qty' => '1', 'rate' => '33.34', 'discount_pct' => '0', 'gst_rate' => '0', 'price_includes_tax' => true],
             ], 'billDiscount' => '100', 'isTaxInvoice' => false, 'isInterstate' => false],
-            // Rates are kept to 6 decimals (App\Support\Money\Price): a ₹50 strip of 15 is 3.333333 a tablet,
-            // and 15 tablets bill at ₹50.00 (49.999995 rounded), never ₹49.95 or ₹50.10.
-            ['lines' => [
-                ['qty' => '15', 'rate' => '3.333333', 'discount_pct' => '0', 'gst_rate' => '12', 'price_includes_tax' => true],
-                ['qty' => '7', 'rate' => '3.333333', 'discount_pct' => '0', 'gst_rate' => '12', 'price_includes_tax' => true],
-                ['qty' => '10', 'rate' => '8.416667', 'discount_pct' => '5', 'gst_rate' => '5', 'price_includes_tax' => false],
-            ], 'billDiscount' => '2.5', 'isTaxInvoice' => true, 'isInterstate' => false],
         ];
         for ($i = 0; $i < 120; $i++) {
             $lines = [];
@@ -168,8 +161,6 @@ class CalculatorParityTest extends TestCase
         $purchases = [
             ['lines' => [['qty' => '50', 'free_qty' => '0', 'rate' => '316.4729', 'discount_pct' => '0', 'gst_rate' => '5']], 'pricesIncludeTax' => true, 'isInterstate' => false, 'otherCharges' => '0', 'claimsInputTax' => true],
             ['lines' => [['qty' => '1', 'free_qty' => '0', 'rate' => '1.005', 'discount_pct' => '0', 'gst_rate' => '0']], 'pricesIncludeTax' => false, 'isInterstate' => false, 'otherCharges' => '0', 'claimsInputTax' => true],
-            // 10 strips of 15 bought at ₹50 a strip, kept as 150 tablets at 3.333333: ₹500.00, not ₹499.50.
-            ['lines' => [['qty' => '150', 'free_qty' => '15', 'rate' => '3.333333', 'discount_pct' => '0', 'gst_rate' => '12']], 'pricesIncludeTax' => false, 'isInterstate' => false, 'otherCharges' => '0', 'claimsInputTax' => true],
             // A negative charge (deduction) must not give a line a landed cost below zero.
             ['lines' => [
                 ['qty' => '1', 'free_qty' => '0', 'rate' => '100', 'discount_pct' => '0', 'gst_rate' => '0'],

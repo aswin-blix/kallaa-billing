@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-use App\Casts\PriceCast;
 use App\Models\Concerns\BelongsToTwoStores;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -30,6 +29,6 @@ class StockTransferBatch extends Model
 
     protected function casts(): array
     {
-        return ['expiry_date' => 'date', 'mrp' => PriceCast::class, 'qty' => 'decimal:3'];
+        return ['expiry_date' => 'date', 'mrp' => 'decimal:2', 'qty' => 'decimal:3'];
     }
 }

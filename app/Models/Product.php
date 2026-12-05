@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-use App\Casts\PriceCast;
 use App\Models\Concerns\BelongsToAccount;
 use App\Models\Concerns\HasAccountCode;
 use Database\Factories\ProductFactory;
@@ -87,9 +86,9 @@ class Product extends Model
     {
         return [
             'secondary_unit_factor' => 'decimal:4',
-            'purchase_price' => PriceCast::class,
-            'selling_price' => PriceCast::class,
-            'mrp' => PriceCast::class,
+            'purchase_price' => 'decimal:2',
+            'selling_price' => 'decimal:2',
+            'mrp' => 'decimal:2',
             'gst_rate' => 'decimal:2',
             'min_stock' => 'decimal:3',
             'price_includes_tax' => 'boolean',

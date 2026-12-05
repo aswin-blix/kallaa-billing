@@ -11,7 +11,6 @@ use App\Models\Store;
 use App\Models\Supplier;
 use App\Support\Cash\ClosedDays;
 use App\Support\Catalogue\PriceHistory;
-use App\Support\Money\Price;
 use App\Support\Numbering\DocumentNumber;
 use App\Support\Stock\Batches;
 use App\Support\Stock\StockLedger;
@@ -284,7 +283,7 @@ class PurchaseService
     private function updateCatalogue(Product $product, string $unitCost, ?string $mrp, ?string $sellingPrice, ?int $userId): void
     {
         $before = $product->only(PriceHistory::FIELDS);
-        $changes = ['purchase_price' => Price::show($unitCost)];
+        $changes = ['purchase_price' => bcround($unitCost, 2)];
         if ($mrp !== null) {
             $changes['mrp'] = $mrp;
         }
