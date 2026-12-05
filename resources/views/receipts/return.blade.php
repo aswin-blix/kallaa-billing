@@ -64,6 +64,7 @@
                 {{ collect([$store->address, $store->city, $store->pincode])->filter()->implode(', ') }}
                 @if ($store->phone)<br>Ph: {{ $store->phone }}@endif
                 @if ($store->gstin)<br>GSTIN: {{ $store->gstin }}@endif
+                @if ($store->drug_licence_no)<br>D.L. No: {{ $store->drug_licence_no }}@endif
             </div>
         </div>
         <div class="r">
@@ -80,6 +81,7 @@
             <div class="b">{{ $party['name'] ?: '—' }}</div>
             @if ($party['phone'])<div>{{ $party['phone'] }}</div>@endif
             @if ($party['gstin'])<div>GSTIN: {{ $party['gstin'] }}</div>@endif
+            @if ($party['drug_licence_no'] ?? null)<div>D.L. No: {{ $party['drug_licence_no'] }}</div>@endif
         </div>
         @if ($reason)
             <div class="r" style="max-width:55%"><span class="muted">Reason:</span> {{ $reason }}</div>

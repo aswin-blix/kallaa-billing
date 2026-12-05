@@ -116,7 +116,7 @@ class SaleReturnController extends Controller
             'date' => $saleReturn->return_date,
             'reference' => 'Against bill '.$sale->number.' dated '.$sale->sale_date->format('d-m-Y'),
             'partyLabel' => 'Customer',
-            'party' => ['name' => $saleReturn->customer_name, 'phone' => $sale->customer_phone, 'gstin' => $saleReturn->customer_gstin],
+            'party' => ['name' => $saleReturn->customer_name, 'phone' => $sale->customer_phone, 'gstin' => $saleReturn->customer_gstin, 'drug_licence_no' => $sale->customer_drug_licence_no],
             'isTax' => $saleReturn->is_tax_invoice,
             'interstate' => $saleReturn->is_interstate,
             'lines' => $saleReturn->items->map(fn (SaleReturnItem $i) => [

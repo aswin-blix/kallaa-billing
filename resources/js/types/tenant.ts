@@ -19,7 +19,8 @@ export type BusinessFeature =
     | 'scale'
     | 'processing'
     | 'documents'
-    | 'batches';
+    | 'batches'
+    | 'drugs';
 
 export type BusinessSummary = {
     type: string;

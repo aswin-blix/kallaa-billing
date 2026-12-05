@@ -18,6 +18,10 @@ const props = defineProps<{
         scale_prefix: string;
         scale_item_digits: number;
         scale_value: 'weight' | 'price';
+        drug_licence_no: string | null;
+        drug_licence_valid_until: string | null;
+        pharmacist_name: string | null;
+        pharmacist_reg_no: string | null;
     };
 }>();
 
@@ -34,6 +38,10 @@ const form = useForm({
     scale_prefix: props.settings.scale_prefix,
     scale_item_digits: props.settings.scale_item_digits,
     scale_value: props.settings.scale_value,
+    drug_licence_no: props.settings.drug_licence_no ?? '',
+    drug_licence_valid_until: props.settings.drug_licence_valid_until ?? '',
+    pharmacist_name: props.settings.pharmacist_name ?? '',
+    pharmacist_reg_no: props.settings.pharmacist_reg_no ?? '',
 });
 
 const example = () => {
@@ -112,6 +120,77 @@ function save(): void {
                     :placeholder="t('Thank you! Visit again.')"
                 />
                 <InputError :message="form.errors.receipt_footer" />
+            </div>
+        </section>
+
+        <section
+            v-if="has('drugs') || settings.drug_licence_no"
+            class="grid gap-4 rounded-xl border bg-card p-5 shadow-xs sm:grid-cols-2"
+            data-test="drug-licence"
+        >
+            <div class="sm:col-span-2">
+                <h2 class="font-bold">{{ t('Drug licence') }}</h2>
+                <p class="text-sm text-muted-foreground">
+                    {{
+                        t(
+                            'The law asks for the licence number on every bill for medicines.',
+                        )
+                    }}
+                </p>
+            </div>
+            <div class="grid gap-1.5 sm:col-span-2">
+                <Label for="drug_licence_no">{{ t('Drug licence no.') }}</Label>
+                <Input
+                    id="drug_licence_no"
+                    v-model="form.drug_licence_no"
+                    maxlength="120"
+                    placeholder="TN-05-20-00123, TN-05-21-00123"
+                />
+                <p class="text-xs text-muted-foreground">
+                    {{
+                        t(
+                            'Type it as it should print. If you have two numbers, put a comma between them.',
+                        )
+                    }}
+                </p>
+                <InputError :message="form.errors.drug_licence_no" />
+            </div>
+            <div class="grid gap-1.5">
+                <Label for="drug_licence_valid_until">{{
+                    t('Licence valid until')
+                }}</Label>
+                <Input
+                    id="drug_licence_valid_until"
+                    v-model="form.drug_licence_valid_until"
+                    type="date"
+                />
+                <p class="text-xs text-muted-foreground">
+                    {{ t('You get a reminder 60 days before this date.') }}
+                </p>
+                <InputError :message="form.errors.drug_licence_valid_until" />
+            </div>
+            <div class="hidden sm:block"></div>
+            <div class="grid gap-1.5">
+                <Label for="pharmacist_name">{{
+                    t('Registered pharmacist')
+                }}</Label>
+                <Input
+                    id="pharmacist_name"
+                    v-model="form.pharmacist_name"
+                    maxlength="120"
+                />
+                <InputError :message="form.errors.pharmacist_name" />
+            </div>
+            <div class="grid gap-1.5">
+                <Label for="pharmacist_reg_no">{{
+                    t('Pharmacist registration no.')
+                }}</Label>
+                <Input
+                    id="pharmacist_reg_no"
+                    v-model="form.pharmacist_reg_no"
+                    maxlength="40"
+                />
+                <InputError :message="form.errors.pharmacist_reg_no" />
             </div>
         </section>
 

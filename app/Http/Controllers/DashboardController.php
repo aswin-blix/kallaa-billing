@@ -157,6 +157,8 @@ class DashboardController extends Controller
         return $kinds;
     }
 
+    private const LICENCE_REMINDER_DAYS = 60;
+
     /** @return array<string, mixed> Things that need someone today. */
     private function attention(string $storeId, bool $canCash): array
     {
@@ -182,10 +184,16 @@ class DashboardController extends Controller
 
         $expiry = StockExpiryController::summary($storeId, $today);
 
+        // The drug licence: say so from 60 days before it runs out (Phase 12G).
+        $licenceUntil = Store::query()->whereKey($storeId)->value('drug_licence_valid_until');
+        $licenceUntil = $licenceUntil === null ? null : Carbon::parse($licenceUntil)->toDateString();
+        $licenceDue = $licenceUntil !== null && $licenceUntil <= now()->addDays(self::LICENCE_REMINDER_DAYS)->toDateString();
+
         return [
             'outOfStock' => (int) ($stock->out_count ?? 0),
             'expiredBatches' => $expiry['expired']['count'],
             'expiringBatches' => $expiry['within30']['count'],
+            'drugLicence' => $licenceDue ? ['until' => $licenceUntil, 'expired' => $licenceUntil < $today] : null,
             'lowStock' => (int) ($stock->low_count ?? 0),
             'customerDue' => StockLedger::dec((string) $customerDue, 2),
             'supplierDue' => StockLedger::dec((string) $supplierDue, 2),

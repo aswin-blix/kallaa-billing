@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Account;
 use App\Models\Category;
 use App\Models\Customer;
 use App\Models\SystemUnit;
 use App\Models\Unit;
+use App\Support\Business\BusinessType;
 use App\Support\Catalogue\AccountDefaults;
 use App\Support\Masters\MasterResources;
 use App\Support\Numbering\AccountCodes;
@@ -84,7 +86,10 @@ class MasterController extends Controller
 
         return Inertia::render('masters/Index', [
             'resource' => $resource,
-            'definition' => collect($definition)->except(['model', 'searchable', 'order'])->all(),
+            'definition' => [
+                ...collect($definition)->except(['model', 'searchable', 'order'])->all(),
+                'fields' => $this->fieldsShown($definition['fields']),
+            ],
             'rows' => $page,
             'filters' => ['search' => $search, 'status' => $status],
             'nextCode' => $definition['codeKind'] ? app(AccountCodes::class)->peek($definition['codeKind'], $this->context->requireAccountId()) : null,
@@ -171,6 +176,10 @@ class MasterController extends Controller
     {
         $data['is_active'] = (bool) ($data['is_active'] ?? false);
 
+        if (array_key_exists('drug_licence_no', $data)) {
+            $data['drug_licence_no'] = trim((string) $data['drug_licence_no']) ?: null;
+        }
+
         foreach (['code', 'gstin'] as $upper) {
             if (array_key_exists($upper, $data) && is_string($data[$upper])) {
                 $data[$upper] = strtoupper(trim($data[$upper])) ?: null;
@@ -198,6 +207,23 @@ class MasterController extends Controller
         }
 
         return $data;
+    }
+
+    /**
+     * Fields meant for one kind of business (a drug licence number) are left out for the others.
+     * Only the form changes: a value sent anyway is still saved.
+     *
+     * @param  array<int, array<string, mixed>>  $fields
+     * @return array<int, array<string, mixed>>
+     */
+    private function fieldsShown(array $fields): array
+    {
+        $account = Account::query()->find($this->context->requireAccountId());
+
+        return array_values(array_filter(
+            $fields,
+            fn (array $field) => ! isset($field['feature']) || BusinessType::has($account, (string) $field['feature']),
+        ));
     }
 
     /** Would putting $id inside $parentId create a loop? */

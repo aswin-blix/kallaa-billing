@@ -110,7 +110,7 @@ class PurchaseReturnController extends Controller
             'date' => $purchaseReturn->return_date,
             'reference' => $invoice,
             'partyLabel' => 'Supplier',
-            'party' => ['name' => $supplier?->name, 'phone' => $supplier?->phone, 'gstin' => $supplier?->gstin],
+            'party' => ['name' => $supplier?->name, 'phone' => $supplier?->phone, 'gstin' => $supplier?->gstin, 'drug_licence_no' => $supplier?->drug_licence_no],
             'isTax' => $purchaseReturn->store->chargesGst(),
             'interstate' => $purchaseReturn->is_interstate,
             'lines' => $purchaseReturn->items->map(fn (PurchaseReturnItem $i) => [

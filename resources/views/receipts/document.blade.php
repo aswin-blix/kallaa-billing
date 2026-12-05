@@ -70,6 +70,7 @@
                 {{ collect([$store->address, $store->city, $store->pincode])->filter()->implode(', ') }}
                 @if ($store->phone)<br>Ph: {{ $store->phone }}@endif
                 @if ($store->gstin)<br>GSTIN: {{ $store->gstin }}@endif
+                @if ($store->drug_licence_no)<br>D.L. No: {{ $store->drug_licence_no }}@endif
             </div>
         </div>
         <div class="r">
@@ -87,6 +88,7 @@
             <div class="b">{{ $doc->customer_name }}</div>
             @if ($doc->customer_phone)<div>{{ $doc->customer_phone }}</div>@endif
             @if ($doc->customer_gstin)<div>GSTIN: {{ $doc->customer_gstin }}</div>@endif
+            @if ($doc->customer_drug_licence_no)<div>D.L. No: {{ $doc->customer_drug_licence_no }}</div>@endif
         </div>
         @if ($doc->kind === 'challan')
             <div class="r muted" style="max-width:55%">Goods sent on approval / for supply. Not a tax invoice: the invoice follows.</div>

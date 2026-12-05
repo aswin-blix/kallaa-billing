@@ -345,6 +345,7 @@ class SaleService
             'customer_name' => $customer->name ?? (($data['customer_name'] ?? null) ?: null),
             'customer_phone' => (($data['customer_phone'] ?? null) ?: null) ?? $customer?->phone,
             'customer_gstin' => $customer?->gstin,
+            'customer_drug_licence_no' => $customer?->drug_licence_no,
             'price_list_name' => $priceList?->name,
             'is_tax_invoice' => $isTaxInvoice,
             'is_interstate' => $isInterstate,

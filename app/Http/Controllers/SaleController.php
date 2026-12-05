@@ -105,7 +105,7 @@ class SaleController extends Controller
         return Inertia::render('sales/Show', [
             'sale' => [
                 ...$sale->only([
-                    'id', 'number', 'status', 'counter_code', 'mode', 'customer_name', 'customer_phone', 'customer_gstin',
+                    'id', 'number', 'status', 'counter_code', 'mode', 'customer_name', 'customer_phone', 'customer_gstin', 'customer_drug_licence_no',
                     'price_list_name', 'is_tax_invoice', 'is_interstate', 'item_count', 'gross_amount', 'line_discount', 'bill_discount',
                     'taxable_amount', 'cgst_amount', 'sgst_amount', 'igst_amount', 'round_off', 'grand_total', 'paid_amount',
                     'tendered_amount', 'change_returned', 'refunded_amount', 'balance_due', 'notes', 'cancel_reason',

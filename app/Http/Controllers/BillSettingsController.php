@@ -10,7 +10,7 @@ use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
-/** The current store's bill settings: UPI ID, receipt paper and footer, weighing-scale labels. */
+/** The current store's bill settings: UPI ID, receipt paper and footer, weighing-scale labels, drug licence. */
 class BillSettingsController extends Controller
 {
     public function __construct(private readonly TenantContext $context) {}
@@ -20,7 +20,10 @@ class BillSettingsController extends Controller
         $store = $this->store();
 
         return Inertia::render('store/BillSettings', [
-            'settings' => $store->only(['name', 'gstin', 'upi_id', 'receipt_width', 'receipt_footer', 'scale_prefix', 'scale_item_digits', 'scale_value']),
+            'settings' => [
+                ...$store->only(['name', 'gstin', 'upi_id', 'receipt_width', 'receipt_footer', 'scale_prefix', 'scale_item_digits', 'scale_value', 'drug_licence_no', 'pharmacist_name', 'pharmacist_reg_no']),
+                'drug_licence_valid_until' => $store->drug_licence_valid_until?->toDateString(),
+            ],
         ]);
     }
 
@@ -33,6 +36,10 @@ class BillSettingsController extends Controller
             'scale_prefix' => ['required', 'regex:/^[0-9]{1,2}$/'],
             'scale_item_digits' => ['required', 'integer', 'between:4,6'],
             'scale_value' => ['required', Rule::in(['weight', 'price'])],
+            'drug_licence_no' => ['nullable', 'string', 'max:120'],
+            'drug_licence_valid_until' => ['nullable', 'date'],
+            'pharmacist_name' => ['nullable', 'string', 'max:120'],
+            'pharmacist_reg_no' => ['nullable', 'string', 'max:40'],
         ], [
             'upi_id.regex' => __('A UPI ID looks like shopname@okaxis.'),
         ]);

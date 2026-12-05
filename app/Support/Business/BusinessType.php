@@ -18,6 +18,7 @@ use App\Support\Catalogue\AccountDefaults;
  *  - documents:  office invoices, quotations, sales orders and delivery challans (Phase 12C)
  *  - batches:    batch and expiry on products, purchases and stock (Phase 12E); new products track
  *                batches by default. Batches kept on a product are kept whatever the type.
+ *  - drugs:      medicine rules (Phase 12G): drug licence numbers on the store, customers and suppliers.
  *
  * An account that hasn't answered works as a grocery shop: that is what Kallaa was built for.
  */
@@ -54,7 +55,14 @@ final class BusinessType
             'label' => 'Medical store',
             'hint' => 'Medicines, strips, bottles and health products.',
             'item_type' => 'goods',
-            'features' => ['stock', 'batches'],
+            'features' => ['stock', 'batches', 'drugs'],
+            'units' => ['PCS', 'STRIP', 'BTL', 'BOX'],
+        ],
+        'medical_wholesale' => [
+            'label' => 'Medicine wholesale / distributor',
+            'hint' => 'Selling medicines in bulk to medical stores, hospitals and doctors.',
+            'item_type' => 'goods',
+            'features' => ['stock', 'documents', 'batches', 'drugs'],
             'units' => ['PCS', 'STRIP', 'BTL', 'BOX'],
         ],
         'services' => [

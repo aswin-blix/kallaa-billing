@@ -23,6 +23,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $state_code
  * @property string|null $pincode
  * @property string|null $gstin
+ * @property string|null $drug_licence_no
  * @property string $credit_limit
  * @property string $opening_balance
  * @property numeric-string $due_amount
@@ -32,7 +33,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $price_list_id
  * @property Carbon|null $updated_at
  */
-#[Fillable(['account_id', 'code', 'name', 'phone', 'email', 'address', 'city', 'state', 'state_code', 'pincode', 'gstin', 'credit_limit', 'opening_balance', 'notes', 'is_active', 'price_list_id'])]
+#[Fillable(['account_id', 'code', 'name', 'phone', 'email', 'address', 'city', 'state', 'state_code', 'pincode', 'gstin', 'drug_licence_no', 'credit_limit', 'opening_balance', 'notes', 'is_active', 'price_list_id'])]
 class Customer extends Model
 {
     use BelongsToAccount, HasAccountCode, HasUuids;

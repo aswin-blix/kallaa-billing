@@ -287,6 +287,7 @@ class SaleDocumentService
             'customer_name' => $customer->name ?? trim((string) ($data['customer_name'] ?? '')),
             'customer_phone' => (($data['customer_phone'] ?? null) ?: null) ?? $customer?->phone,
             'customer_gstin' => $customer?->gstin,
+            'customer_drug_licence_no' => $customer?->drug_licence_no,
             'price_list_name' => $priceList?->name,
             'is_tax_invoice' => $store->chargesGst(),
             'is_interstate' => SaleService::isInterstate($store->state_code, $customer?->gstin, $customer?->state_code),

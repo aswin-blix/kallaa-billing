@@ -90,6 +90,7 @@ const props = defineProps<{
             name: string;
             phone: string | null;
             gstin: string | null;
+            drug_licence_no: string | null;
             city: string | null;
         } | null;
         items: Item[];
@@ -212,6 +213,10 @@ const qty = (v: string) =>
                                 }})</template
                             >
                         </template>
+                        <template v-if="purchase.supplier?.drug_licence_no">
+                            · {{ t('Drug licence no.') }}
+                            {{ purchase.supplier.drug_licence_no }}</template
+                        >
                     </p>
                 </div>
             </div>

@@ -76,6 +76,7 @@ const props = defineProps<{
         customer_name: string | null;
         customer_phone: string | null;
         customer_gstin: string | null;
+        customer_drug_licence_no: string | null;
         price_list_name: string | null;
         is_tax_invoice: boolean;
         is_interstate: boolean;
@@ -603,6 +604,10 @@ const shareText = () =>
                     >
                     <template v-if="sale.customer_gstin">
                         · GSTIN {{ sale.customer_gstin }}</template
+                    >
+                    <template v-if="sale.customer_drug_licence_no">
+                        · {{ t('Drug licence no.') }}
+                        {{ sale.customer_drug_licence_no }}</template
                     >
                     <template v-if="sale.price_list_name">
                         ·

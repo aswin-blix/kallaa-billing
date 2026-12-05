@@ -21,11 +21,12 @@ use Illuminate\Database\Eloquent\Model;
  * @property string|null $state_code
  * @property string|null $pincode
  * @property string|null $gstin
+ * @property string|null $drug_licence_no
  * @property string $opening_balance
  * @property string|null $notes
  * @property bool $is_active
  */
-#[Fillable(['account_id', 'code', 'name', 'phone', 'email', 'address', 'city', 'state', 'state_code', 'pincode', 'gstin', 'opening_balance', 'notes', 'is_active'])]
+#[Fillable(['account_id', 'code', 'name', 'phone', 'email', 'address', 'city', 'state', 'state_code', 'pincode', 'gstin', 'drug_licence_no', 'opening_balance', 'notes', 'is_active'])]
 class Supplier extends Model
 {
     use BelongsToAccount, HasAccountCode, HasUuids;

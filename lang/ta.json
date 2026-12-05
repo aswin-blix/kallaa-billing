@@ -1492,5 +1492,19 @@
     "Expired / expiring in 30 days": "காலாவதியானவை / 30 நாட்களில் காலாவதி",
     "No batch": "பேட்ச் இல்லை",
     "Another batch": "இன்னொரு பேட்ச்",
-    "Write off": "கழித்து விடு"
+    "Write off": "கழித்து விடு",
+    "Medicine wholesale / distributor": "மருந்து மொத்த விற்பனை / விநியோகஸ்தர்",
+    "Selling medicines in bulk to medical stores, hospitals and doctors.": "மருந்துக் கடைகள், மருத்துவமனைகள், மருத்துவர்களுக்கு மொத்தமாக மருந்து விற்பது.",
+    "Drug licence": "மருந்து உரிமம்",
+    "Drug licence no.": "மருந்து உரிம எண்",
+    "The law asks for the licence number on every bill for medicines.": "மருந்துக்கான ஒவ்வொரு பில்லிலும் உரிம எண் இருக்க வேண்டும் என்று சட்டம் சொல்கிறது.",
+    "Type it as it should print. If you have two numbers, put a comma between them.": "அச்சில் வர வேண்டியபடி தட்டச்சு செய்யுங்கள். இரண்டு எண்கள் இருந்தால் நடுவில் காற்புள்ளி இடுங்கள்.",
+    "Licence valid until": "உரிமம் செல்லுபடியாகும் கடைசி நாள்",
+    "You get a reminder 60 days before this date.": "இந்த நாளுக்கு 60 நாட்கள் முன் நினைவூட்டல் வரும்.",
+    "Registered pharmacist": "பதிவு பெற்ற மருந்தாளுநர்",
+    "Pharmacist registration no.": "மருந்தாளுநர் பதிவு எண்",
+    "Drug licence has run out": "மருந்து உரிமம் காலாவதியாகிவிட்டது",
+    "Drug licence runs out soon": "மருந்து உரிமம் விரைவில் காலாவதியாகும்",
+    "For medical stores, hospitals and doctors you sell to. Printed on their bills.": "நீங்கள் விற்கும் மருந்துக் கடைகள், மருத்துவமனைகள், மருத்துவர்களுக்கு. அவர்களின் பில்லில் அச்சாகும்.",
+    "Kept with your purchase records.": "உங்கள் கொள்முதல் பதிவுகளுடன் வைக்கப்படும்."
 }

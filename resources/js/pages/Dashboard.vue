@@ -8,6 +8,7 @@ import {
     Banknote,
     CalendarClock,
     ChartColumn,
+    FileBadge,
     HandCoins,
     KeyRound,
     MonitorSmartphone,
@@ -25,6 +26,7 @@ import { useTrans } from '@/composables/useTrans';
 import { kindLabels } from '@/lib/dayClosing';
 import { formatMoney, formatQuantity } from '@/lib/format';
 import { dashboard } from '@/routes';
+import { edit as billSettingsEdit } from '@/routes/bill-settings';
 import { create as billingCreate } from '@/routes/billing';
 import { index as dayClosingIndex } from '@/routes/day-closing';
 import { index as purchasesIndex } from '@/routes/purchases';
@@ -50,6 +52,7 @@ type Stats = {
         lowStock: number;
         expiredBatches: number;
         expiringBatches: number;
+        drugLicence: { until: string; expired: boolean } | null;
         customerDue: string;
         supplierDue: string;
         transfersWaiting: number;
@@ -188,7 +191,10 @@ type AttentionItem = {
     icon: LucideIcon;
     label: string;
     value: string;
-    href: ReturnType<typeof stockIndex> | ReturnType<typeof stockExpiry>;
+    href:
+        | ReturnType<typeof stockIndex>
+        | ReturnType<typeof stockExpiry>
+        | ReturnType<typeof billSettingsEdit>;
     tone: 'warn' | 'plain';
 };
 const attention = computed<AttentionItem[]>(() => {
@@ -213,6 +219,20 @@ const attention = computed<AttentionItem[]>(() => {
                 query: { show: a.expiredBatches > 0 ? 'expired' : '30' },
             }),
             tone: a.expiredBatches > 0 ? 'warn' : 'plain',
+        });
+    }
+    if (a.drugLicence && can('settings.store')) {
+        items.push({
+            icon: FileBadge,
+            label: a.drugLicence.expired
+                ? 'Drug licence has run out'
+                : 'Drug licence runs out soon',
+            value: new Intl.DateTimeFormat(
+                locale.value === 'ta' ? 'ta-IN' : 'en-IN',
+                { day: 'numeric', month: 'short', year: 'numeric' },
+            ).format(new Date(`${a.drugLicence.until}T00:00:00`)),
+            href: billSettingsEdit(),
+            tone: 'warn',
         });
     }
     if (a.transfersWaiting > 0 && can('stock.manage')) {

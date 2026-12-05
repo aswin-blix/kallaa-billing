@@ -69,6 +69,7 @@ const props = defineProps<{
         customer_name: string | null;
         customer_phone: string | null;
         customer_gstin: string | null;
+        customer_drug_licence_no: string | null;
         price_list_name: string | null;
         is_tax_invoice: boolean;
         is_interstate: boolean;
@@ -328,6 +329,13 @@ function doCancel(): void {
                 </p>
                 <p v-if="doc.customer_gstin" class="text-muted-foreground">
                     GSTIN {{ doc.customer_gstin }}
+                </p>
+                <p
+                    v-if="doc.customer_drug_licence_no"
+                    class="text-muted-foreground"
+                >
+                    {{ t('Drug licence no.') }}
+                    {{ doc.customer_drug_licence_no }}
                 </p>
                 <p
                     v-if="doc.price_list_name"

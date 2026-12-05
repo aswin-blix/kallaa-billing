@@ -19,6 +19,7 @@ use Illuminate\Validation\Rule;
  * fields (for the form), columns (for the list) and validation rules.
  *
  * Field types: text, textarea, number, money, checkbox, select (options: list of [value, label]).
+ * A field with a 'feature' is shown only to kinds of business that have it (BusinessType).
  */
 class MasterResources
 {
@@ -200,6 +201,7 @@ class MasterResources
                 'state' => ['nullable', 'string', 'max:60'],
                 'pincode' => ['nullable', 'digits:6'],
                 'gstin' => ['nullable', 'string', 'size:15', 'regex:/^[0-9]{2}[A-Z0-9]{13}$/i'],
+                'drug_licence_no' => ['nullable', 'string', 'max:120'],
                 'credit_limit' => [$key === 'customers' ? 'nullable' : 'prohibited', 'numeric', 'min:0', 'max:99999999'],
                 'price_list_id' => [$key === 'customers' ? 'nullable' : 'prohibited', 'uuid', Rule::exists('price_lists', 'id')->where('account_id', $accountId)],
                 'opening_balance' => ['nullable', 'numeric', 'between:-99999999,99999999'],
@@ -257,6 +259,7 @@ class MasterResources
                 ['key' => 'code', 'label' => 'Code', 'type' => 'text', 'hint' => 'Leave empty to number it automatically.'],
                 ['key' => 'email', 'label' => 'Email', 'type' => 'text', 'inputmode' => 'email'],
                 ['key' => 'gstin', 'label' => 'GSTIN', 'type' => 'text', 'placeholder' => '33ABCDE1234F1Z5', 'upper' => true],
+                ['key' => 'drug_licence_no', 'label' => 'Drug licence no.', 'type' => 'text', 'feature' => 'drugs', 'hint' => $isCustomer ? 'For medical stores, hospitals and doctors you sell to. Printed on their bills.' : 'Kept with your purchase records.'],
                 ['key' => 'address', 'label' => 'Address', 'type' => 'text', 'wide' => true],
                 ['key' => 'city', 'label' => 'City', 'type' => 'text'],
                 ['key' => 'pincode', 'label' => 'PIN code', 'type' => 'text', 'inputmode' => 'numeric'],

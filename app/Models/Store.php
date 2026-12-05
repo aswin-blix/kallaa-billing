@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Carbon;
 
 /**
  * @property string $id
@@ -39,8 +40,12 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property bool $gst_turnover_above_5cr
  * @property bool $einvoice_enabled
  * @property string|null $gst_legal_name
+ * @property string|null $drug_licence_no
+ * @property Carbon|null $drug_licence_valid_until
+ * @property string|null $pharmacist_name
+ * @property string|null $pharmacist_reg_no
  */
-#[Fillable(['account_id', 'login_code', 'name', 'name_ta', 'gstin', 'address', 'city', 'state', 'state_code', 'pincode', 'phone', 'invoice_prefix', 'is_active', 'upi_id', 'receipt_width', 'receipt_footer', 'scale_prefix', 'scale_item_digits', 'scale_value', 'gst_scheme', 'gst_filing', 'gst_turnover_above_5cr', 'einvoice_enabled', 'gst_legal_name'])]
+#[Fillable(['account_id', 'login_code', 'name', 'name_ta', 'gstin', 'address', 'city', 'state', 'state_code', 'pincode', 'phone', 'invoice_prefix', 'is_active', 'upi_id', 'receipt_width', 'receipt_footer', 'scale_prefix', 'scale_item_digits', 'scale_value', 'gst_scheme', 'gst_filing', 'gst_turnover_above_5cr', 'einvoice_enabled', 'gst_legal_name', 'drug_licence_no', 'drug_licence_valid_until', 'pharmacist_name', 'pharmacist_reg_no'])]
 class Store extends Model
 {
     use BelongsToAccount, HasUuids;
@@ -56,7 +61,7 @@ class Store extends Model
 
     protected function casts(): array
     {
-        return ['is_active' => 'boolean', 'receipt_width' => 'integer', 'scale_item_digits' => 'integer', 'gst_turnover_above_5cr' => 'boolean', 'einvoice_enabled' => 'boolean'];
+        return ['is_active' => 'boolean', 'receipt_width' => 'integer', 'scale_item_digits' => 'integer', 'gst_turnover_above_5cr' => 'boolean', 'einvoice_enabled' => 'boolean', 'drug_licence_valid_until' => 'date'];
     }
 
     /** regular | composition | unregistered (no GSTIN). */

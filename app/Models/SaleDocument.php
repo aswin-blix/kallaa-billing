@@ -29,6 +29,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $customer_name
  * @property string|null $customer_phone
  * @property string|null $customer_gstin
+ * @property string|null $customer_drug_licence_no
  * @property string|null $price_list_name
  * @property bool $is_tax_invoice
  * @property bool $is_interstate
@@ -55,7 +56,7 @@ use Illuminate\Support\Carbon;
  */
 #[Fillable([
     'id', 'account_id', 'store_id', 'kind', 'number', 'status', 'doc_date', 'valid_until', 'customer_id', 'customer_name',
-    'customer_phone', 'customer_gstin', 'price_list_name', 'is_tax_invoice', 'is_interstate', 'item_count', 'total_qty',
+    'customer_phone', 'customer_gstin', 'customer_drug_licence_no', 'price_list_name', 'is_tax_invoice', 'is_interstate', 'item_count', 'total_qty',
     'gross_amount', 'line_discount', 'bill_discount', 'taxable_amount', 'cgst_amount', 'sgst_amount', 'igst_amount',
     'round_off', 'grand_total', 'notes', 'source_document_id', 'next_document_id', 'sale_id', 'created_by',
     'cancelled_by', 'cancelled_at', 'cancel_reason',

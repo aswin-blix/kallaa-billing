@@ -114,7 +114,7 @@ class SaleDocumentController extends Controller
         return Inertia::render('documents/Show', [
             'document' => [
                 ...$document->only([
-                    'id', 'kind', 'number', 'status', 'customer_id', 'customer_name', 'customer_phone', 'customer_gstin', 'price_list_name',
+                    'id', 'kind', 'number', 'status', 'customer_id', 'customer_name', 'customer_phone', 'customer_gstin', 'customer_drug_licence_no', 'price_list_name',
                     'is_tax_invoice', 'is_interstate', 'item_count', 'gross_amount', 'line_discount', 'bill_discount', 'taxable_amount',
                     'cgst_amount', 'sgst_amount', 'igst_amount', 'round_off', 'grand_total', 'notes', 'cancel_reason',
                 ]),

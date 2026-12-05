@@ -58,6 +58,7 @@
         {{ collect([$store->address, $store->city, $store->pincode])->filter()->implode(', ') }}
         @if ($store->phone)<br>Ph: {{ $store->phone }}@endif
         @if ($store->gstin)<br>GSTIN: {{ $store->gstin }}@endif
+        @if ($store->drug_licence_no)<br>D.L. No: {{ $store->drug_licence_no }}@endif
     </div>
     @if ($composition)
         <div class="c" style="font-size:.85em">Composition taxable person, not eligible to collect tax on supplies</div>
@@ -79,6 +80,9 @@
         @endif
         @if ($sale->customer_gstin)
             <tr><td colspan="2">GSTIN: {{ $sale->customer_gstin }}</td></tr>
+        @endif
+        @if ($sale->customer_drug_licence_no)
+            <tr><td colspan="2">D.L. No: {{ $sale->customer_drug_licence_no }}</td></tr>
         @endif
         @if ($sale->sourceDocument)
             <tr><td colspan="2" class="muted">Ref. {{ $sale->sourceDocument->number }}</td></tr>

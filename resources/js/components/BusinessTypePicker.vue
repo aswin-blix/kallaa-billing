@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {
     Pill,
+    PillBottle,
     Shapes,
     ShoppingBasket,
     Store,
@@ -19,6 +20,7 @@ const icons: Record<string, Component> = {
     retail: Store,
     wholesale: Truck,
     medical: Pill,
+    medical_wholesale: PillBottle,
     services: Wrench,
     mixed: Shapes,
 };

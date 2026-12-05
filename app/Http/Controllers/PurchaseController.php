@@ -122,7 +122,7 @@ class PurchaseController extends Controller
                 'posted_at' => $purchase->posted_at?->toIso8601String(),
                 'cancelled_at' => $purchase->cancelled_at?->toIso8601String(),
                 'created_by' => $purchase->createdBy?->name,
-                'supplier' => $purchase->supplier?->only(['id', 'code', 'name', 'phone', 'gstin', 'city']),
+                'supplier' => $purchase->supplier?->only(['id', 'code', 'name', 'phone', 'gstin', 'city', 'drug_licence_no']),
                 'items' => $purchase->items->map(fn (PurchaseItem $i) => [
                     ...$i->only(['id', 'line_no', 'qty', 'free_qty', 'rate', 'discount_pct', 'gst_rate', 'taxable_amount', 'tax_amount', 'line_total', 'unit_cost', 'batch_no', 'mrp', 'selling_price']),
                     'expiry_date' => $i->expiry_date?->toDateString(),

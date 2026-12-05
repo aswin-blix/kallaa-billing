@@ -30,6 +30,7 @@ use Illuminate\Support\Facades\URL;
  * @property string|null $customer_name
  * @property string|null $customer_phone
  * @property string|null $customer_gstin
+ * @property string|null $customer_drug_licence_no
  * @property bool $is_tax_invoice
  * @property bool $is_interstate
  * @property int $item_count
@@ -71,7 +72,7 @@ use Illuminate\Support\Facades\URL;
  */
 #[Fillable([
     'id', 'account_id', 'store_id', 'number', 'status', 'sale_date', 'sold_at', 'counter_code', 'device_id', 'mode',
-    'customer_id', 'customer_name', 'customer_phone', 'customer_gstin', 'price_list_name', 'is_tax_invoice', 'is_interstate',
+    'customer_id', 'customer_name', 'customer_phone', 'customer_gstin', 'customer_drug_licence_no', 'price_list_name', 'is_tax_invoice', 'is_interstate',
     'item_count', 'total_qty', 'gross_amount', 'line_discount', 'bill_discount', 'taxable_amount', 'cgst_amount',
     'sgst_amount', 'igst_amount', 'round_off', 'grand_total', 'paid_amount', 'tendered_amount', 'change_returned',
     'refunded_amount', 'cost_amount', 'notes', 'created_by', 'cancelled_by', 'cancelled_at', 'cancel_reason',
