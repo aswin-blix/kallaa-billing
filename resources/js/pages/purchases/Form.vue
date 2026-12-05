@@ -165,12 +165,16 @@ const isInterstate = computed(
 );
 
 const calc = computed(() =>
-    calculatePurchase(form.items, {
-        pricesIncludeTax: form.prices_include_tax,
-        isInterstate: isInterstate.value,
-        otherCharges: form.other_charges,
-        claimsInputTax: props.store.claims_input_tax,
-    }),
+    calculatePurchase(
+        // Rate, MRP and selling price are for one of the product's price units (a strip); qty in stock units.
+        form.items.map((l) => ({ ...l, rate_per: l.product?.price_per ?? 1 })),
+        {
+            pricesIncludeTax: form.prices_include_tax,
+            isInterstate: isInterstate.value,
+            otherCharges: form.other_charges,
+            claimsInputTax: props.store.claims_input_tax,
+        },
+    ),
 );
 
 async function addProduct(product: PickedProduct): Promise<void> {
@@ -516,6 +520,16 @@ const money = (v: number | string) => formatMoney(v, locale.value);
                                     class="text-right tabular-nums"
                                     :aria-label="t('Rate')"
                                 />
+                                <p
+                                    v-if="line.product?.price_unit"
+                                    class="mt-0.5 text-right text-xs text-muted-foreground"
+                                >
+                                    {{
+                                        t('per :unit', {
+                                            unit: line.product.price_unit,
+                                        })
+                                    }}
+                                </p>
                                 <InputError :message="err(i, 'rate')" />
                             </td>
                             <td class="py-2 pr-2">

@@ -244,6 +244,9 @@ class BillingController extends Controller
             'decimals' => (int) ($product->unit->decimals ?? 0),
             'price' => (string) $product->getAttribute('store_price'),
             'mrp' => $product->getAttribute('store_mrp') !== null ? (string) $product->getAttribute('store_mrp') : null,
+            // Price and MRP are for this many stock units: a strip of 15 when prices are per pack (decision #108).
+            'price_per' => $product->pricePer(),
+            'price_unit' => $product->prices_per_pack ? $product->secondaryUnit?->short_name : null,
             'gst_rate' => ProductLookupController::rate($product->gst_rate),
             'price_includes_tax' => $product->price_includes_tax,
             'track_stock' => $product->track_stock,

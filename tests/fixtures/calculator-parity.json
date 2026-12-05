@@ -449,6 +449,94 @@
             "input": {
                 "lines": [
                     {
+                        "qty": "15",
+                        "rate": "50",
+                        "rate_per": "15",
+                        "discount_pct": "0",
+                        "gst_rate": "5",
+                        "price_includes_tax": true
+                    },
+                    {
+                        "qty": "5",
+                        "rate": "50",
+                        "rate_per": "15",
+                        "discount_pct": "0",
+                        "gst_rate": "5",
+                        "price_includes_tax": true
+                    },
+                    {
+                        "qty": "7",
+                        "rate": "126.40",
+                        "rate_per": "10",
+                        "discount_pct": "10",
+                        "gst_rate": "12",
+                        "price_includes_tax": false
+                    },
+                    {
+                        "qty": "2",
+                        "rate": "45",
+                        "discount_pct": "0",
+                        "gst_rate": "18",
+                        "price_includes_tax": true
+                    }
+                ],
+                "billDiscount": "3.50",
+                "isTaxInvoice": true,
+                "isInterstate": false
+            },
+            "expected": {
+                "lines": [
+                    {
+                        "gross": "50.00",
+                        "discount": "0.00",
+                        "billDiscountShare": "0.74",
+                        "taxable": "46.91",
+                        "tax": "2.35",
+                        "total": "49.26"
+                    },
+                    {
+                        "gross": "16.66",
+                        "discount": "0.00",
+                        "billDiscountShare": "0.25",
+                        "taxable": "15.63",
+                        "tax": "0.78",
+                        "total": "16.41"
+                    },
+                    {
+                        "gross": "88.48",
+                        "discount": "8.85",
+                        "billDiscountShare": "1.18",
+                        "taxable": "78.45",
+                        "tax": "9.41",
+                        "total": "87.86"
+                    },
+                    {
+                        "gross": "90.00",
+                        "discount": "0.00",
+                        "billDiscountShare": "1.33",
+                        "taxable": "75.14",
+                        "tax": "13.53",
+                        "total": "88.67"
+                    }
+                ],
+                "totals": {
+                    "qty": "29.000",
+                    "gross": "245.14",
+                    "lineDiscount": "8.85",
+                    "billDiscount": "3.50",
+                    "taxable": "216.13",
+                    "cgst": "13.04",
+                    "sgst": "13.03",
+                    "igst": "0.00",
+                    "roundOff": "-0.20",
+                    "grandTotal": "242.00"
+                }
+            }
+        },
+        {
+            "input": {
+                "lines": [
+                    {
                         "qty": "7.712",
                         "rate": "15.26",
                         "discount_pct": "16.51",
@@ -10154,6 +10242,63 @@
                     "other": "0.00",
                     "roundOff": "-0.01",
                     "grandTotal": "1.00"
+                }
+            }
+        },
+        {
+            "input": {
+                "lines": [
+                    {
+                        "qty": "150",
+                        "free_qty": "15",
+                        "rate": "36.50",
+                        "rate_per": "15",
+                        "discount_pct": "2",
+                        "gst_rate": "5"
+                    },
+                    {
+                        "qty": "4",
+                        "free_qty": "0",
+                        "rate": "36.50",
+                        "rate_per": "15",
+                        "discount_pct": "0",
+                        "gst_rate": "5"
+                    }
+                ],
+                "pricesIncludeTax": false,
+                "isInterstate": false,
+                "otherCharges": "0",
+                "claimsInputTax": true
+            },
+            "expected": {
+                "lines": [
+                    {
+                        "gross": "365.00",
+                        "discount": "7.30",
+                        "taxable": "357.70",
+                        "tax": "17.89",
+                        "total": "375.59",
+                        "unitCost": "2.1679"
+                    },
+                    {
+                        "gross": "9.73",
+                        "discount": "0.00",
+                        "taxable": "9.73",
+                        "tax": "0.49",
+                        "total": "10.22",
+                        "unitCost": "2.4325"
+                    }
+                ],
+                "totals": {
+                    "gross": "374.73",
+                    "discount": "7.30",
+                    "taxable": "367.43",
+                    "cgst": "9.19",
+                    "sgst": "9.19",
+                    "igst": "0.00",
+                    "other": "0.00",
+                    "roundOff": "0.19",
+                    "grandTotal": "386.00"
                 }
             }
         },

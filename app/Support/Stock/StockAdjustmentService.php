@@ -88,7 +88,7 @@ class StockAdjustmentService
                     $counted = StockLedger::dec($line['counted_qty'] ?? null, 3);
                     $qty = bcsub($counted, $before, 3);
                     $cost = bccomp($qty, '0', 3) > 0 && bccomp($avg, '0', 4) <= 0
-                        ? StockLedger::dec($product->purchase_price, 4)
+                        ? $product->perStockUnit($product->purchase_price)
                         : $avg;
                 } else {
                     $counted = null;

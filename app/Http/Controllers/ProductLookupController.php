@@ -18,7 +18,7 @@ class ProductLookupController extends Controller
 
         $products = Product::query()
             ->where('products.is_active', true)
-            ->with('unit:id,short_name,decimals')
+            ->with(['unit:id,short_name,decimals', 'secondaryUnit:id,short_name'])
             ->search($term)
             // An exact code or barcode match comes first (scanner input).
             ->orderByRaw('CASE WHEN products.barcode = ? OR lower(products.code) = ? THEN 0 ELSE 1 END', [$term, mb_strtolower($term)])
@@ -67,6 +67,9 @@ class ProductLookupController extends Controller
             'purchase_price' => $product->purchase_price,
             'selling_price' => $product->selling_price,
             'mrp' => $product->mrp,
+            // Prices (and a purchase line's rate, MRP and selling price) are for this many stock units (decision #108).
+            'price_per' => $product->pricePer(),
+            'price_unit' => $product->prices_per_pack ? $product->secondaryUnit?->short_name : null,
             'track_stock' => $product->track_stock,
             'track_batches' => $product->track_batches,
             'group_id' => $product->group_id,

@@ -12,6 +12,7 @@ use App\Support\Catalogue\DrugDetails;
 use App\Support\Catalogue\PriceHistory;
 use App\Support\Numbering\AccountCodes;
 use App\Support\Stock\BatchTracking;
+use App\Support\Stock\StockLedger;
 use App\Support\Tenancy\TenantContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -96,6 +97,8 @@ class ProductController extends Controller
                 ...$product->toArray(),
                 'store_price' => $override?->selling_price,
                 'store_min_stock' => $override?->min_stock,
+                // Unit, pack size and price basis are fixed once it has stock (keepPackOnceStocked).
+                'has_stock' => DB::table('product_stocks')->where('product_id', $product->id)->exists(),
                 'group' => $product->group ? [
                     'id' => $product->group->id,
                     'name' => $product->group->name,
@@ -197,7 +200,7 @@ class ProductController extends Controller
             ->leftJoin('store_products as sp', fn ($join) => $join
                 ->on('sp.product_id', '=', 'products.id')
                 ->where('sp.store_id', '=', $storeId))
-            ->with(['category:id,name', 'brand:id,name', 'unit:id,short_name,decimals'])
+            ->with(['category:id,name', 'brand:id,name', 'unit:id,short_name,decimals', 'secondaryUnit:id,short_name'])
             ->search($filters['search'] ?? null)
             ->when($filters['category'] ?? null, fn (Builder $q, $id) => $q->where(fn (Builder $w) => $w
                 ->where('products.category_id', $id)
@@ -225,6 +228,8 @@ class ProductController extends Controller
             'category' => $p->category?->name,
             'brand' => $p->brand?->name,
             'unit' => $p->unit?->short_name,
+            // Prices per pack (decision #108): the list says "per strip".
+            'price_unit' => $p->prices_per_pack ? $p->secondaryUnit?->short_name : null,
             'purchase_price' => $p->purchase_price,
             'selling_price' => $p->selling_price,
             'store_selling_price' => $p->getAttribute('store_selling_price'),
@@ -273,6 +278,7 @@ class ProductController extends Controller
             'unit_id' => ['required', 'uuid', $inAccount('units')],
             'secondary_unit_id' => ['nullable', 'uuid', 'different:unit_id', $inAccount('units')],
             'secondary_unit_factor' => ['nullable', 'required_with:secondary_unit_id', 'numeric', 'gt:0', 'max:100000'],
+            'prices_per_pack' => ['boolean'],
             'purchase_price' => ['nullable', 'numeric', 'min:0', 'max:9999999'],
             'selling_price' => ['required', 'numeric', 'min:0', 'max:9999999'],
             'mrp' => ['nullable', 'numeric', 'min:0', 'max:9999999', 'gte:selling_price'],
@@ -313,7 +319,7 @@ class ProductController extends Controller
             'scale_code.unique' => __('Another product already uses this scale code.'),
         ]);
 
-        foreach (['price_includes_tax', 'track_stock', 'track_batches', 'allow_negative_stock', 'is_highlighted', 'is_active'] as $flag) {
+        foreach (['price_includes_tax', 'track_stock', 'track_batches', 'allow_negative_stock', 'is_highlighted', 'is_active', 'prices_per_pack'] as $flag) {
             $data[$flag] = $request->boolean($flag);
         }
 
@@ -352,9 +358,43 @@ class ProductController extends Controller
                 'mrp' => null, 'barcode' => null, 'scale_code' => null, 'secondary_unit_id' => null, ...DrugDetails::none()];
         }
         $data['secondary_unit_factor'] = $data['secondary_unit_id'] ?? null ? $data['secondary_unit_factor'] : null;
+        // Prices per pack need a pack (decision #108).
+        $data['prices_per_pack'] = $data['prices_per_pack'] && $data['secondary_unit_factor'] !== null;
+        if ($product !== null) {
+            $this->keepPackOnceStocked($product, $data);
+        }
         unset($data['image'], $data['remove_image']);
 
         return $data;
+    }
+
+    /**
+     * Once an item has stock, its stock is counted in its unit and its batch MRPs and prices are for its
+     * pack: changing either would quietly change what they mean. The database refuses it too
+     * (products_pack_locked); this says why, on the field.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function keepPackOnceStocked(Product $product, array $data): void
+    {
+        if (! DB::table('product_stocks')->where('product_id', $product->id)->exists()) {
+            return;
+        }
+        $factor = $data['secondary_unit_factor'] === null ? null : StockLedger::dec((string) $data['secondary_unit_factor'], 4);
+        $errors = [];
+        if ($data['unit_id'] !== $product->unit_id) {
+            $errors['unit_id'] = __('This item already has stock counted in this unit, so the unit can\'t change. Make a new item instead.');
+        }
+        if ($data['prices_per_pack'] !== $product->prices_per_pack) {
+            $errors['prices_per_pack'] = __('This item already has stock, so its prices stay per :basis. Make a new item to price it another way.', [
+                'basis' => $product->prices_per_pack ? __('pack') : __('unit'),
+            ]);
+        } elseif ($product->prices_per_pack && ($factor === null || bccomp($factor, StockLedger::dec($product->secondary_unit_factor, 4), 4) !== 0)) {
+            $errors['secondary_unit_factor'] = __('This item already has stock and its prices are per pack, so the pack size can\'t change. Make a new item for the new pack.');
+        }
+        if ($errors !== []) {
+            throw ValidationException::withMessages($errors);
+        }
     }
 
     private function saveImage(Request $request, Product $product): void

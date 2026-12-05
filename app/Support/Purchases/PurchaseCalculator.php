@@ -2,6 +2,7 @@
 
 namespace App\Support\Purchases;
 
+use App\Support\Money\LineAmount;
 use App\Support\Money\Spread;
 use App\Support\Stock\StockLedger;
 use InvalidArgumentException;
@@ -10,7 +11,7 @@ use InvalidArgumentException;
  * Works out purchase line and bill totals. The Vue form mirrors this logic
  * (resources/js/lib/purchase.ts) so the user sees the same numbers before saving.
  *
- * Per line:  gross = qty × rate;  discount = gross × disc%;  net = gross − discount
+ * Per line:  gross = qty × rate ÷ rate_per (LineAmount: a rate per pack rounds down);  discount = gross × disc%;  net = gross − discount
  *            prices exclude tax → taxable = net, tax = taxable × gst%
  *            prices include tax → taxable = net × 100 / (100 + gst%), tax = net − taxable
  * Bill:      tax is split CGST/SGST half each, or all IGST for inter-state suppliers;
@@ -20,7 +21,7 @@ use InvalidArgumentException;
 class PurchaseCalculator
 {
     /**
-     * @param  list<array<string, mixed>>  $lines  qty, free_qty, rate, discount_pct, gst_rate
+     * @param  list<array<string, mixed>>  $lines  qty, free_qty, rate, rate_per (default 1), discount_pct, gst_rate
      * @return array{lines: list<array<string, numeric-string>>, totals: array<string, numeric-string>}
      */
     public function calculate(array $lines, bool $pricesIncludeTax, bool $isInterstate, mixed $otherCharges, bool $claimsInputTax): array
@@ -32,10 +33,11 @@ class PurchaseCalculator
             $qty = StockLedger::dec(self::scalar($line['qty'] ?? 0), 3);
             $free = StockLedger::dec(self::scalar($line['free_qty'] ?? 0), 3);
             $rate = StockLedger::dec(self::scalar($line['rate'] ?? 0), 4);
+            $ratePer = StockLedger::dec(self::scalar($line['rate_per'] ?? 1), 4);
             $disc = StockLedger::dec(self::scalar($line['discount_pct'] ?? 0), 2);
             $gst = StockLedger::dec(self::scalar($line['gst_rate'] ?? 0), 2);
 
-            $gross = bcround(bcmul($qty, $rate, 8), 2);
+            $gross = LineAmount::of($qty, $rate, $ratePer);
             $discount = bcround(bcdiv(bcmul($gross, $disc, 8), '100', 8), 2);
             $net = bcsub($gross, $discount, 2);
 
@@ -51,6 +53,7 @@ class PurchaseCalculator
                 'qty' => $qty,
                 'free_qty' => $free,
                 'rate' => $rate,
+                'rate_per' => $ratePer,
                 'discount_pct' => $disc,
                 'gst_rate' => $gst,
                 'gross_amount' => $gross,

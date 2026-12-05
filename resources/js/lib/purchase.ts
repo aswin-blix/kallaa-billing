@@ -6,6 +6,7 @@ import {
     add,
     dec,
     div,
+    lineAmount,
     mul,
     round as decRound,
     roundNumber,
@@ -21,6 +22,8 @@ export type PurchaseLineInput = {
     qty: string | number;
     free_qty?: string | number;
     rate: string | number;
+    /** What the rate is for, in stock units (15 for a rate per strip of 15); 1 when missing. */
+    rate_per?: string | number;
     discount_pct?: string | number;
     gst_rate?: string | number;
 };
@@ -64,7 +67,11 @@ export function calculatePurchase(
     const exact = lines.map((line) => {
         const qty = dec(line.qty, 3);
         const free = dec(line.free_qty ?? 0, 3);
-        const gross = round2(mul(qty, dec(line.rate, 4)));
+        const gross = lineAmount(
+            qty,
+            dec(line.rate, 4),
+            dec(line.rate_per ?? 1, 4),
+        );
         const discount = round2(
             div(mul(gross, dec(line.discount_pct ?? 0, 2)), hundred),
         );

@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $id
  * @property string $account_id
  * @property string $store_id
+ * @property numeric-string $rate_per what the rate is for, in stock units (15 for a rate per strip of 15), decision #108
  * @property string $sale_document_id
  * @property string $product_id
  * @property int $line_no
@@ -35,7 +36,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property bool $is_service
  */
 #[Fillable([
-    'account_id', 'store_id', 'sale_document_id', 'product_id', 'line_no', 'name', 'name_ta', 'hsn', 'qty', 'rate', 'mrp',
+    'account_id', 'store_id', 'sale_document_id', 'product_id', 'line_no', 'name', 'name_ta', 'hsn', 'qty', 'rate', 'rate_per', 'mrp',
     'price_includes_tax', 'discount_pct', 'discount_amount', 'bill_discount_share', 'gst_rate', 'taxable_amount',
     'tax_amount', 'line_total', 'unit_cost', 'is_service',
 ])]
@@ -50,6 +51,7 @@ class SaleDocumentItem extends Model
             'is_service' => 'boolean',
             'qty' => 'decimal:3',
             'rate' => 'decimal:2',
+            'rate_per' => 'decimal:4',
             'mrp' => 'decimal:2',
             'price_includes_tax' => 'boolean',
             'discount_pct' => 'decimal:2',

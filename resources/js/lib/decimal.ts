@@ -85,6 +85,18 @@ export function toText(value: Dec, places = 2): string {
     return `${negative ? '-' : ''}${whole}${fraction}`;
 }
 
+/**
+ * What a line comes to before discounts, like App\Support\Money\LineAmount: qty × rate ÷ ratePer.
+ * A rate for one stock unit (ratePer 1) is rounded half away from zero; a rate for a pack (a strip of
+ * 15) is rounded down, so a loose part never costs more than its share of the printed price.
+ */
+export function lineAmount(qty: Dec, rate: Dec, ratePer: Dec = ONE): Dec {
+    const exact = mul(qty, rate);
+    if (ratePer === ONE) return round(exact, 2);
+    // BigInt division truncates: for an amount ≥ 0 that is rounding down.
+    return (div(exact, ratePer) / CENT) * CENT;
+}
+
 /** Round a plain number half away from zero, without float surprises (1.005 → 1.01). */
 export const roundNumber = (value: number, places = 2): number =>
     toNumber(round(dec(value, SCALE), places));

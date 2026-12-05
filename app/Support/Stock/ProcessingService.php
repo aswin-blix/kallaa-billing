@@ -91,7 +91,7 @@ class ProcessingService
             foreach ($outputs as $index => $line) {
                 $product = $this->product($products, $line['product_id'], "outputs.{$index}.product_id");
                 $qty = StockLedger::dec($line['qty'], 3);
-                $lines[] = ['product' => $product, 'qty' => $qty, 'weight' => bcmul($qty, StockLedger::dec($product->selling_price, 2), 6)];
+                $lines[] = ['product' => $product, 'qty' => $qty, 'weight' => bcmul($qty, $product->perStockUnit($product->selling_price, 6), 6)];
             }
             $totalWeight = array_reduce($lines, fn (string $sum, array $l) => bcadd($sum, $l['weight'], 6), '0');
             if (bccomp($totalWeight, '0', 6) === 0) {

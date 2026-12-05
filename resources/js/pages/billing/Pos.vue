@@ -80,6 +80,10 @@ type Item = {
     decimals: number;
     price: string;
     mrp: string | null;
+    /** Price and MRP are for this many stock units (15 for a strip of 15, decision #108); 1 when missing. */
+    price_per?: string;
+    /** The pack the price is for ("strip"), when prices are per pack. */
+    price_unit?: string | null;
     gst_rate: string;
     price_includes_tax: boolean;
     track_stock: boolean;
@@ -327,6 +331,7 @@ const calc = computed(() =>
         bill.value.lines.map((l) => ({
             qty: l.qty,
             rate: l.rate,
+            rate_per: l.item.price_per ?? 1,
             discount_pct: l.discount_pct,
             gst_rate: l.item.gst_rate,
             price_includes_tax: l.item.price_includes_tax,
@@ -1465,7 +1470,10 @@ const qtyText = (v: string | number, d: number) =>
                                 >{{ money(entry.item.price) }}
                                 <span
                                     class="text-xs font-normal text-muted-foreground"
-                                    >/ {{ entry.item.unit }}</span
+                                    >/
+                                    {{
+                                        entry.item.price_unit || entry.item.unit
+                                    }}</span
                                 ></span
                             >
                         </button>
@@ -1577,7 +1585,13 @@ const qtyText = (v: string | number, d: number) =>
                                     <p class="text-xs text-muted-foreground">
                                         {{ line.item.code }}
                                         <span class="sm:hidden">
-                                            · {{ money(line.rate) }}</span
+                                            · {{ money(line.rate)
+                                            }}<template
+                                                v-if="line.item.price_unit"
+                                                >/{{
+                                                    line.item.price_unit
+                                                }}</template
+                                            ></span
                                         >
                                         <template
                                             v-if="
@@ -1692,6 +1706,11 @@ const qtyText = (v: string | number, d: number) =>
                                     <template v-else>{{
                                         money(line.rate)
                                     }}</template>
+                                    <span
+                                        v-if="line.item.price_unit"
+                                        class="block text-xs text-muted-foreground"
+                                        >/ {{ line.item.price_unit }}</span
+                                    >
                                 </td>
                                 <td
                                     v-if="mode === 'expert'"

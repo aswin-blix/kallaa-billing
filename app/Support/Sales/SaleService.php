@@ -259,6 +259,8 @@ class SaleService
                 'product' => $product,
                 'qty' => $qty,
                 'rate' => $rate,
+                // The rate is for one of the product's price units (a strip); from a challan, what the challan said.
+                'rate_per' => $fromChallan && isset($challanLines[$i]) ? $challanLines[$i]->rate_per : $product->pricePer(),
                 'discount_pct' => $pct,
                 'gst_rate' => $product->gst_rate,
                 'price_includes_tax' => $product->price_includes_tax,
@@ -406,7 +408,7 @@ class SaleService
                     $issues[] = self::issue('negative_stock', ':product stock is now :qty.', ['product' => $product->name, 'qty' => rtrim(rtrim($movement->qty_after, '0'), '.')]);
                 }
             } else {
-                $unitCost = StockLedger::dec((string) $product->purchase_price, 4);
+                $unitCost = $product->perStockUnit($product->purchase_price);
             }
             $cost = bcadd($cost, bcmul($calculated['qty'], $unitCost, 6), 6);
 
@@ -685,7 +687,7 @@ class SaleService
     public static function priced(string $storeId): Builder
     {
         return Product::query()
-            ->with('unit:id,short_name,decimals')
+            ->with(['unit:id,short_name,decimals', 'secondaryUnit:id,short_name'])
             ->leftJoin('store_products as sp', fn ($j) => $j->on('sp.product_id', '=', 'products.id')->where('sp.store_id', '=', $storeId))
             ->leftJoin('product_stocks as ps', fn ($j) => $j->on('ps.product_id', '=', 'products.id')->where('ps.store_id', '=', $storeId))
             // Sizes (Phase 12F): the billing screen shows them together under the group's name.
@@ -718,14 +720,16 @@ class SaleService
     {
         return self::sellable($storeId)->toBase()
             ->leftJoin('units as u', 'u.id', '=', 'products.unit_id')
+            ->leftJoin('units as pu', 'pu.id', '=', 'products.secondary_unit_id')
             ->select([
                 'products.id', 'products.code', 'products.name', 'products.name_ta', 'products.barcode',
                 'products.category_id', 'products.gst_rate', 'products.price_includes_tax', 'products.track_stock',
                 'products.track_batches', 'products.allow_negative_stock', 'products.image_path', 'products.scale_code', 'products.is_highlighted',
                 'products.group_id', 'products.option1_value', 'products.option2_value', 'g.name as group_name', 'g.name_ta as group_name_ta',
                 'products.drug_schedule', 'products.composition', 'products.is_narcotic',
-                'u.short_name as unit', 'u.decimals as decimals',
+                'u.short_name as unit', 'u.decimals as decimals', 'products.price_per',
             ])
+            ->selectRaw('CASE WHEN products.prices_per_pack THEN pu.short_name END as price_unit')
             ->selectRaw('coalesce(sp.selling_price, products.selling_price) as store_price')
             ->selectRaw('coalesce(sp.mrp, products.mrp) as store_mrp')
             ->selectRaw('coalesce(ps.qty, 0) as stock_qty');

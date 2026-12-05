@@ -13,6 +13,7 @@ use Illuminate\Support\Carbon;
  * @property string $id
  * @property string $account_id
  * @property string $store_id
+ * @property numeric-string $rate_per what the rate is for, in stock units (15 for a rate per strip of 15), decision #108
  * @property string $purchase_id
  * @property string $product_id
  * @property int $line_no
@@ -31,7 +32,7 @@ use Illuminate\Support\Carbon;
  * @property numeric-string|null $selling_price
  */
 #[Fillable([
-    'account_id', 'store_id', 'purchase_id', 'product_id', 'line_no', 'qty', 'free_qty', 'rate', 'discount_pct',
+    'account_id', 'store_id', 'purchase_id', 'product_id', 'line_no', 'qty', 'free_qty', 'rate', 'rate_per', 'discount_pct',
     'gst_rate', 'taxable_amount', 'tax_amount', 'line_total', 'unit_cost', 'batch_no', 'expiry_date', 'mrp', 'selling_price',
 ])]
 class PurchaseItem extends Model
@@ -45,6 +46,7 @@ class PurchaseItem extends Model
             'qty' => 'decimal:3',
             'free_qty' => 'decimal:3',
             'rate' => 'decimal:4',
+            'rate_per' => 'decimal:4',
             'discount_pct' => 'decimal:2',
             'gst_rate' => 'decimal:2',
             'taxable_amount' => 'decimal:2',

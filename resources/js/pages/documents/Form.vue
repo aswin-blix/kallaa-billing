@@ -308,6 +308,7 @@ const calc = computed(() =>
         form.items.map((l) => ({
             qty: l.qty || 0,
             rate: l.rate || 0,
+            rate_per: l.item.price_per ?? 1,
             discount_pct: l.discount_pct || 0,
             gst_rate: l.item.gst_rate,
             price_includes_tax: l.item.price_includes_tax,

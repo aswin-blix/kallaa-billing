@@ -1528,5 +1528,17 @@
     "Schedule \":value\" should be H, H1, X or C (or empty).": "அட்டவணை \":value\" என்பது H, H1, X அல்லது C ஆக இருக்க வேண்டும் (அல்லது காலியாக).",
     "A service can't be a scheduled medicine.": "சேவை ஒரு அட்டவணை மருந்தாக இருக்க முடியாது.",
     "Manufacturer is longer than 120 characters.": "தயாரிப்பாளர் பெயர் 120 எழுத்துகளுக்கு மேல் உள்ளது.",
-    "Composition is longer than 200 characters.": "உள்ளடக்கம் 200 எழுத்துகளுக்கு மேல் உள்ளது."
+    "Composition is longer than 200 characters.": "உள்ளடக்கம் 200 எழுத்துகளுக்கு மேல் உள்ளது.",
+    "Fixed: this item already has stock.": "மாற்ற முடியாது: இந்தப் பொருளுக்கு ஏற்கனவே இருப்பு உள்ளது.",
+    "per :unit": "ஒரு :unit-க்கு",
+    "Prices are for": "விலைகள் எதற்கு",
+    "1 :pack (as printed on the pack)": "1 :pack (அட்டையில் அச்சிட்டபடி)",
+    "1 :unit": "1 :unit",
+    "Loose :unit are billed at their share of the :pack price, rounded down.": "தனியாக விற்கும் :unit, :pack விலையில் அதன் பங்கிற்கு, கீழ் நோக்கி முழுமையாக்கி பில் செய்யப்படும்.",
+    ":product is now priced per :basis. Open this purchase, check its line and save it again.": ":product இப்போது ஒரு :basis-க்கு விலையிடப்படுகிறது. இந்தக் கொள்முதலைத் திறந்து, அதன் வரியைச் சரிபார்த்து மீண்டும் சேமிக்கவும்.",
+    "pack": "அட்டை",
+    "unit": "அலகு",
+    "This item already has stock counted in this unit, so the unit can't change. Make a new item instead.": "இந்தப் பொருளின் இருப்பு ஏற்கனவே இந்த அலகில் எண்ணப்பட்டுள்ளது, எனவே அலகை மாற்ற முடியாது. அதற்குப் பதில் புதிய பொருளை உருவாக்கவும்.",
+    "This item already has stock, so its prices stay per :basis. Make a new item to price it another way.": "இந்தப் பொருளுக்கு ஏற்கனவே இருப்பு உள்ளது, எனவே அதன் விலைகள் ஒரு :basis-க்கே இருக்கும். வேறு விதமாக விலையிட புதிய பொருளை உருவாக்கவும்.",
+    "This item already has stock and its prices are per pack, so the pack size can't change. Make a new item for the new pack.": "இந்தப் பொருளுக்கு ஏற்கனவே இருப்பு உள்ளது, அதன் விலைகள் ஒரு அட்டைக்கு, எனவே அட்டையின் அளவை மாற்ற முடியாது. புதிய அட்டைக்குப் புதிய பொருளை உருவாக்கவும்."
 }

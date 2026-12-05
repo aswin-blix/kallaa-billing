@@ -60,6 +60,12 @@ class PurchaseService
 
             /** @var list<array<string, mixed>> $lines */
             $lines = array_values($data['items']);
+            // Rates, MRP and selling price on a line are for one of the product's price units (a strip of 15
+            // tablets when its prices are per pack, decision #108); the quantity is in stock units.
+            $products = Product::query()->whereIn('id', array_column($lines, 'product_id'))->get()->keyBy('id');
+            foreach ($lines as $i => $line) {
+                $lines[$i]['rate_per'] = $products->get((string) $line['product_id'])?->pricePer() ?? '1';
+            }
             try {
                 $result = $this->calculator->calculate(
                     $lines,
@@ -130,6 +136,14 @@ class PurchaseService
             foreach ($items as $item) {
                 /** @var Product $product */
                 $product = $item->product;
+
+                // Saved while the product was priced another way (per unit, now per strip): its MRP and selling
+                // price would be read wrongly. Saving the draft again takes the product's current prices.
+                if (bccomp($item->rate_per, $product->pricePer(), 4) !== 0) {
+                    throw ValidationException::withMessages(['items' => __(':product is now priced per :basis. Open this purchase, check its line and save it again.', [
+                        'product' => $product->name, 'basis' => $product->prices_per_pack ? __('pack') : __('unit'),
+                    ])]);
+                }
 
                 if ($product->track_batches && ($item->batch_no === null || $item->expiry_date === null)) {
                     $message = __('Enter the batch number and expiry date of :product.', ['product' => $product->name]);
@@ -283,7 +297,8 @@ class PurchaseService
     private function updateCatalogue(Product $product, string $unitCost, ?string $mrp, ?string $sellingPrice, ?int $userId): void
     {
         $before = $product->only(PriceHistory::FIELDS);
-        $changes = ['purchase_price' => bcround($unitCost, 2)];
+        // The cost is per stock unit; the purchase price is for one of the product's price units (a strip).
+        $changes = ['purchase_price' => bcround(bcmul($unitCost, $product->pricePer(), 8), 2)];
         if ($mrp !== null) {
             $changes['mrp'] = $mrp;
         }

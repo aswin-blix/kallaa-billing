@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\BelongsToAccount;
 use App\Models\Concerns\HasAccountCode;
+use App\Support\Stock\StockLedger;
 use Database\Factories\ProductFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -53,6 +54,8 @@ use Illuminate\Support\Facades\Storage;
  * @property string|null $manufacturer
  * @property string|null $composition the salt, e.g. "Paracetamol 500 mg"
  * @property bool $is_narcotic
+ * @property bool $prices_per_pack selling price, MRP and purchase price are per pack (the second unit), decision #108
+ * @property-read string $price_per what one price is for, in stock units (generated: the pack size, or 1)
  * @property-read string|null $image_url
  */
 #[Fillable([
@@ -60,7 +63,7 @@ use Illuminate\Support\Facades\Storage;
     'secondary_unit_factor', 'item_type', 'purchase_price', 'selling_price', 'mrp', 'gst_rate', 'price_includes_tax',
     'hsn', 'barcode', 'scale_code', 'track_stock', 'track_batches', 'allow_negative_stock', 'min_stock', 'is_highlighted', 'image_path',
     'description', 'is_active', 'group_id', 'option1_value', 'option2_value',
-    'drug_schedule', 'manufacturer', 'composition', 'is_narcotic',
+    'drug_schedule', 'manufacturer', 'composition', 'is_narcotic', 'prices_per_pack',
 ])]
 class Product extends Model
 {
@@ -98,7 +101,33 @@ class Product extends Model
             'is_highlighted' => 'boolean',
             'is_active' => 'boolean',
             'is_narcotic' => 'boolean',
+            'prices_per_pack' => 'boolean',
+            'price_per' => 'decimal:4',
         ];
+    }
+
+    /**
+     * What one of this product's prices is for, in stock units: the pack size when prices are per pack
+     * (15 for a strip of 15 tablets), otherwise 1. Same as the generated price_per column, worked out
+     * here so an unsaved or changed product gives the right answer too.
+     *
+     * @return numeric-string
+     */
+    public function pricePer(): string
+    {
+        $factor = StockLedger::dec($this->secondary_unit_factor, 4);
+
+        return $this->prices_per_pack && bccomp($factor, '0', 4) > 0 ? $factor : '1.0000';
+    }
+
+    /**
+     * One of this product's prices for a single stock unit (for costs and values kept per unit).
+     *
+     * @return numeric-string
+     */
+    public function perStockUnit(string|int|float|null $price, int $scale = 4): string
+    {
+        return bcdiv(StockLedger::dec($price, 4), $this->pricePer(), $scale);
     }
 
     /** Name, Tamil name, category, brand, picture and the medicine details are set on the group (the database enforces it). */

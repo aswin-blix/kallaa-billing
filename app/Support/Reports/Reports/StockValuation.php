@@ -55,7 +55,8 @@ class StockValuation extends Report
     public function rows(ReportFilters $filters): array
     {
         $qty = 'greatest(ps.qty, 0)';
-        $price = 'coalesce(sp.selling_price, p.selling_price)';
+        // A price per pack is for price_per stock units (decision #108).
+        $price = '(coalesce(sp.selling_price, p.selling_price) / p.price_per)';
 
         $query = DB::table('product_stocks as ps')
             ->join('products as p', 'p.id', '=', 'ps.product_id')

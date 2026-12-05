@@ -57,6 +57,8 @@ type Product = Record<string, unknown> & {
     store_price: string | null;
     store_min_stock: string | null;
     mrp: string | null;
+    /** Unit, pack size and price basis are fixed once it has stock. */
+    has_stock?: boolean;
     /** A size of a product with sizes (Phase 12F). */
     group: {
         id: string;
@@ -151,6 +153,8 @@ const form = useForm({
     unit_id: String(value('unit_id', pcsUnit)),
     secondary_unit_id: String(value('secondary_unit_id')),
     secondary_unit_factor: String(value('secondary_unit_factor')),
+    // Prices per pack (decision #108): selling price, MRP and purchase price are for one pack.
+    prices_per_pack: Boolean(value('prices_per_pack', false)),
     purchase_price: String(value('purchase_price', '')),
     selling_price: String(value('selling_price', '')),
     mrp: String(value('mrp')),
@@ -238,6 +242,29 @@ function removeImage(): void {
 // ---- money helpers ----
 const unitLabel = computed(
     () => props.units.find((u) => u.id === form.unit_id)?.short_name ?? '',
+);
+const packLabel = computed(
+    () =>
+        props.units.find((u) => u.id === form.secondary_unit_id)?.short_name ??
+        '',
+);
+const hasPack = computed(
+    () => !!form.secondary_unit_id && Number(form.secondary_unit_factor) > 0,
+);
+const pricesPerPack = computed(() => hasPack.value && form.prices_per_pack);
+/** What the prices are for, shown beside each price ("per strip"). */
+const priceFor = computed(() =>
+    pricesPerPack.value ? packLabel.value : unitLabel.value,
+);
+const stocked = computed(() => !!props.product?.has_stock);
+// A medicine is priced as printed: per strip. Picking a pack on a new item of a medicine business
+// suggests that; the owner can switch back.
+watch(
+    () => form.secondary_unit_id,
+    (id) => {
+        if (!id) form.prices_per_pack = false;
+        else if (!isEdit.value && has('drugs')) form.prices_per_pack = true;
+    },
 );
 const margin = computed(() => {
     const buy = Number(form.purchase_price);
@@ -627,6 +654,7 @@ const selectClass =
                             id="unit_id"
                             v-model="form.unit_id"
                             :class="selectClass"
+                            :disabled="stocked"
                             required
                         >
                             <option
@@ -637,6 +665,9 @@ const selectClass =
                                 {{ u.name }} ({{ u.short_name }})
                             </option>
                         </select>
+                        <p v-if="stocked" class="text-xs text-muted-foreground">
+                            {{ t('Fixed: this item already has stock.') }}
+                        </p>
                         <InputError :message="form.errors.unit_id" />
                     </div>
                     <div class="grid gap-1.5">
@@ -722,6 +753,11 @@ const selectClass =
                                 <span class="text-destructive"
                                     >*</span
                                 ></template
+                            >
+                            <span
+                                v-if="hasPack && !isService"
+                                class="font-normal text-muted-foreground"
+                                >{{ t('per :unit', { unit: priceFor }) }}</span
                             ></Label
                         >
                         <Input
@@ -738,7 +774,12 @@ const selectClass =
                     <div class="grid gap-1.5">
                         <Label for="selling_price"
                             >{{ t('Selling price') }}
-                            <span class="text-destructive">*</span></Label
+                            <span class="text-destructive">*</span>
+                            <span
+                                v-if="hasPack && !isService"
+                                class="font-normal text-muted-foreground"
+                                >{{ t('per :unit', { unit: priceFor }) }}</span
+                            ></Label
                         >
                         <Input
                             id="selling_price"
@@ -752,7 +793,14 @@ const selectClass =
                         <InputError :message="form.errors.selling_price" />
                     </div>
                     <div v-if="!isService" class="grid gap-1.5">
-                        <Label for="mrp">MRP</Label>
+                        <Label for="mrp"
+                            >MRP
+                            <span
+                                v-if="hasPack"
+                                class="font-normal text-muted-foreground"
+                                >{{ t('per :unit', { unit: priceFor }) }}</span
+                            ></Label
+                        >
                         <Input
                             id="mrp"
                             v-model="form.mrp"
@@ -815,7 +863,7 @@ const selectClass =
                     >
                         {{
                             t('Profit per :unit: :profit', {
-                                unit: unitLabel,
+                                unit: priceFor,
                                 profit: formatMoney(margin.profit, locale),
                             })
                         }}
@@ -982,11 +1030,56 @@ const selectClass =
                             min="0"
                             inputmode="decimal"
                             placeholder="12"
+                            :disabled="stocked && !!product?.prices_per_pack"
                         />
                         <InputError
                             :message="form.errors.secondary_unit_factor"
                         />
                     </div>
+                    <fieldset
+                        v-if="hasPack"
+                        class="grid gap-1.5 sm:col-span-2"
+                        :disabled="stocked"
+                    >
+                        <legend class="mb-1.5 text-sm font-medium">
+                            {{ t('Prices are for') }}
+                        </legend>
+                        <div class="flex flex-wrap gap-4 text-sm">
+                            <label class="flex items-center gap-2">
+                                <input
+                                    v-model="form.prices_per_pack"
+                                    type="radio"
+                                    name="prices_per_pack"
+                                    :value="true"
+                                />
+                                {{
+                                    t('1 :pack (as printed on the pack)', {
+                                        pack: packLabel,
+                                    })
+                                }}
+                            </label>
+                            <label class="flex items-center gap-2">
+                                <input
+                                    v-model="form.prices_per_pack"
+                                    type="radio"
+                                    name="prices_per_pack"
+                                    :value="false"
+                                />
+                                {{ t('1 :unit', { unit: unitLabel }) }}
+                            </label>
+                        </div>
+                        <p class="text-xs text-muted-foreground">
+                            {{
+                                stocked
+                                    ? t('Fixed: this item already has stock.')
+                                    : t(
+                                          'Loose :unit are billed at their share of the :pack price, rounded down.',
+                                          { unit: unitLabel, pack: packLabel },
+                                      )
+                            }}
+                        </p>
+                        <InputError :message="form.errors.prices_per_pack" />
+                    </fieldset>
                 </section>
 
                 <!-- More -->

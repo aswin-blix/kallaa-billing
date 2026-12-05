@@ -36,6 +36,8 @@ type ProductRow = {
     category: string | null;
     brand: string | null;
     unit: string | null;
+    /** Prices are per this pack ("strip"), decision #108. */
+    price_unit?: string | null;
     purchase_price: string;
     selling_price: string;
     store_selling_price: string | null;
@@ -362,6 +364,13 @@ function displayName(p: ProductRow): string {
                                     locale,
                                 )
                             }}
+                            <span
+                                v-if="p.price_unit"
+                                class="block text-[11px] font-normal text-muted-foreground"
+                                >{{
+                                    t('per :unit', { unit: p.price_unit })
+                                }}</span
+                            >
                             <span
                                 v-if="p.store_selling_price"
                                 class="block text-[11px] font-normal text-saffron"

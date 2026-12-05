@@ -153,7 +153,8 @@ class StockController extends Controller
                 'category' => $p->category?->name,
                 'unit' => $p->unit?->short_name,
                 'decimals' => (int) ($p->unit?->getAttribute('decimals') ?? 0),
-                'purchase_price' => $p->purchase_price,
+                // Opening stock is costed per stock unit; the purchase price may be per strip (decision #108).
+                'purchase_price' => $p->perStockUnit($p->purchase_price),
                 'mrp' => $p->mrp,
                 'track_batches' => $p->track_batches,
             ]),
@@ -203,7 +204,7 @@ class StockController extends Controller
                 $this->ledger->move($product, [
                     'type' => 'opening',
                     'qty' => (string) $row['qty'],
-                    'unit_cost' => (string) ($row['unit_cost'] ?? $product->purchase_price),
+                    'unit_cost' => (string) ($row['unit_cost'] ?? $product->perStockUnit($product->purchase_price)),
                     'batch' => [
                         'batch_no' => $row['batch_no'] ?? null,
                         'expiry_date' => $row['expiry_date'] ?? null,

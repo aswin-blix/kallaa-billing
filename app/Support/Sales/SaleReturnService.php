@@ -232,6 +232,7 @@ class SaleReturnService
                     'is_service' => $item->is_service,
                     'qty' => $line['qty'],
                     'rate' => $item->rate,
+                    'rate_per' => $item->rate_per,
                     'price_includes_tax' => $item->price_includes_tax,
                     'discount_amount' => $line['discount_amount'],
                     'bill_discount_share' => $line['bill_discount_share'],

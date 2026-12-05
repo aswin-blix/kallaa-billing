@@ -19,6 +19,10 @@ export type PickedProduct = {
     purchase_price: string;
     selling_price: string;
     mrp: string | null;
+    /** Prices are for this many stock units (15 for a strip of 15, decision #108). */
+    price_per?: string;
+    /** The pack prices are for ("strip"), when prices are per pack. */
+    price_unit?: string | null;
     track_stock: boolean;
     /** Phase 12E: batch number and expiry are kept for this product. */
     track_batches?: boolean;

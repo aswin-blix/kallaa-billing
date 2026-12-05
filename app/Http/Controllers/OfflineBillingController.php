@@ -93,6 +93,8 @@ class OfflineBillingController extends Controller
                 'decimals' => (int) ($p->decimals ?? 0),
                 'price' => StockLedger::dec((string) $p->store_price, 2),
                 'mrp' => $p->store_mrp !== null ? StockLedger::dec((string) $p->store_mrp, 2) : null,
+                'price_per' => StockLedger::dec((string) $p->price_per, 4),
+                'price_unit' => $p->price_unit,
                 'gst_rate' => ProductLookupController::rate((string) $p->gst_rate),
                 'price_includes_tax' => (bool) $p->price_includes_tax,
                 'track_stock' => (bool) $p->track_stock,

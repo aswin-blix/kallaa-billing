@@ -2,6 +2,7 @@
 
 namespace App\Support\Sales;
 
+use App\Support\Money\LineAmount;
 use App\Support\Money\Spread;
 use App\Support\Stock\StockLedger;
 use InvalidArgumentException;
@@ -10,7 +11,7 @@ use InvalidArgumentException;
  * Works out bill line and total amounts. The billing screen mirrors this logic
  * (resources/js/lib/sale.ts) so the cashier sees the same numbers before saving.
  *
- * Per line:  gross = qty × rate;  line discount = gross × disc%;  net = gross − line discount
+ * Per line:  gross = qty × rate ÷ rate_per (LineAmount: a rate per pack rounds down);  line discount = gross × disc%;  net = gross − line discount
  *            bill discount is spread over lines by net value (Spread: leftover paise to the biggest
  *            lines, never more than a line's own value)
  *            after = net − bill discount share
@@ -23,7 +24,7 @@ use InvalidArgumentException;
 class SaleCalculator
 {
     /**
-     * @param  list<array<string, mixed>>  $lines  qty, rate, discount_pct, gst_rate, price_includes_tax
+     * @param  list<array<string, mixed>>  $lines  qty, rate, rate_per (default 1), discount_pct, gst_rate, price_includes_tax
      * @return array{lines: list<array<string, mixed>>, totals: array<string, mixed>}
      */
     public function calculate(array $lines, mixed $billDiscount, bool $isTaxInvoice, bool $isInterstate): array
@@ -34,10 +35,11 @@ class SaleCalculator
         foreach ($lines as $line) {
             $qty = StockLedger::dec(self::scalar($line['qty'] ?? 0), 3);
             $rate = StockLedger::dec(self::scalar($line['rate'] ?? 0), 2);
+            $ratePer = StockLedger::dec(self::scalar($line['rate_per'] ?? 1), 4);
             $pct = StockLedger::dec(self::scalar($line['discount_pct'] ?? 0), 2);
             $gst = $isTaxInvoice ? StockLedger::dec(self::scalar($line['gst_rate'] ?? 0), 2) : '0.00';
 
-            $gross = bcround(bcmul($qty, $rate, 8), 2);
+            $gross = LineAmount::of($qty, $rate, $ratePer);
             $discount = bcround(bcdiv(bcmul($gross, $pct, 8), '100', 8), 2);
             $net = bcsub($gross, $discount, 2);
             $sumNet = bcadd($sumNet, $net, 2);
@@ -45,6 +47,7 @@ class SaleCalculator
             $out[] = [
                 'qty' => $qty,
                 'rate' => $rate,
+                'rate_per' => $ratePer,
                 'discount_pct' => $pct,
                 'discount_amount' => $discount,
                 'gst_rate' => $gst,

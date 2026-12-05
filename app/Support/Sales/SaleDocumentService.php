@@ -255,6 +255,8 @@ class SaleDocumentService
                 'product' => $product,
                 'qty' => $qty,
                 'rate' => $rate,
+                // The rate is for one of the product's price units (a strip of 15), decision #108.
+                'rate_per' => $product->pricePer(),
                 'discount_pct' => $pct,
                 'gst_rate' => $product->gst_rate,
                 'price_includes_tax' => $product->price_includes_tax,
@@ -308,7 +310,7 @@ class SaleDocumentService
         foreach ($calculated as $i => $amounts) {
             /** @var Product $product */
             $product = $lines[$i]['product'];
-            $unitCost = StockLedger::dec((string) $product->purchase_price, 4);
+            $unitCost = $product->perStockUnit($product->purchase_price);
             $lineId = (string) Str::uuid7();
             $mrp = $product->getAttribute('store_mrp');
 

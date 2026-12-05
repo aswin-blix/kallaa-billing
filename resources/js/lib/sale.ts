@@ -6,6 +6,7 @@ import {
     add,
     dec,
     div,
+    lineAmount,
     max,
     min,
     mul,
@@ -20,6 +21,8 @@ import type { Dec } from '@/lib/decimal';
 export type SaleLineInput = {
     qty: string | number;
     rate: string | number;
+    /** What the rate is for, in stock units (15 for a rate per strip of 15); 1 when missing. */
+    rate_per?: string | number;
     discount_pct?: string | number;
     gst_rate?: string | number;
     price_includes_tax: boolean;
@@ -64,7 +67,11 @@ export function calculateSale(
     const hundred = dec(100, 0);
     const prepared = lines.map((line) => {
         const qty = dec(line.qty, 3);
-        const gross = round(mul(qty, dec(line.rate, 2)), 2);
+        const gross = lineAmount(
+            qty,
+            dec(line.rate, 2),
+            dec(line.rate_per ?? 1, 4),
+        );
         const discount = round(
             div(mul(gross, dec(line.discount_pct ?? 0, 2)), hundred),
             2,

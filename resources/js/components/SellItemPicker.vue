@@ -18,6 +18,10 @@ export type SellItem = {
     decimals: number;
     price: string;
     mrp: string | null;
+    /** Price and MRP are for this many stock units (15 for a strip of 15, decision #108); 1 when missing. */
+    price_per?: string;
+    /** The pack the price is for ("strip"), when prices are per pack. */
+    price_unit?: string | null;
     gst_rate: string;
     price_includes_tax: boolean;
     track_stock: boolean;

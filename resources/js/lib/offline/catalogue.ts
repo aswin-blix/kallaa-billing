@@ -14,6 +14,10 @@ export type CatalogueItem = {
     decimals: number;
     price: string;
     mrp: string | null;
+    /** What price and MRP are for, in stock units (15 for a strip of 15, decision #108). Absent in a catalogue saved before: 1. */
+    price_per?: string;
+    /** The pack the price is for ("strip"), when prices are per pack. */
+    price_unit?: string | null;
     gst_rate: string;
     price_includes_tax: boolean;
     track_stock: boolean;
