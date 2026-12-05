@@ -3,6 +3,14 @@
 > Append-only, newest entry at the top. One entry per working session or phase step: what was done, checks run, problems hit and how they were fixed, what is left.
 > Format: `## YYYY-MM-DD — short title`.
 
+## 2026-12-05 — 12G proposal: medical store rules (plan only)
+
+- Owner said "continue"; all agreed Phase 12 work was done and everything else waits on the owner, so asked what next. Owner chose medical store legal needs (the open question from the Phase 12 proposal).
+- Read Rule 65 of the Drugs and Cosmetics Rules, 1945 (indiankanoon.org reproduction) and compared it with the code: bills lack the drug licence number; products have no schedule or maker; no doctor / patient details; no H1 or X register; parties have no drug licence number.
+- Wrote the 12G proposal in PLAN.md (G1 licence numbers, G2 schedule and maker, G3 prescription on the bill incl. offline, G4 registers). Owner's answers: prescription details required for H, H1 and X; add a Medicine wholesale / distributor business type. Owner said plan only for now.
+- Not checked: state rules, NDPS registers, recent amendments. A pharmacist should confirm.
+- No code changed; check results from the 12E build stand.
+
 ## 2026-12-03 — Owner confirmed Phase 12E locally
 
 - Owner checked Phase 12E on the local server and said "12E check done, looks fine". Status updated in PROGRESS and PLAN; nothing deployed.
