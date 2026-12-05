@@ -54,6 +54,11 @@ class ProductImporter
         // Products with sizes (Phase 12F): rows with the same group are sizes of one product.
         'group' => ['group', 'productgroup', 'sizesof', 'productwithsizes'],
         'size' => ['size', 'variant', 'strength', 'packsize'],
+        // Medicines (Phase 12G): empty cells leave what the product has.
+        'schedule' => ['schedule', 'drugschedule'],
+        'manufacturer' => ['manufacturer', 'maker', 'mfr', 'company', 'manufacturedby'],
+        'composition' => ['composition', 'salt', 'generic', 'genericname', 'contents'],
+        'narcotic' => ['narcotic', 'ndps'],
     ];
 
     /** What a row without a type becomes: the account's kind of business decides (BusinessType). */
@@ -156,7 +161,7 @@ class ProductImporter
                         $brandId = $data['brand'] !== '' ? $this->named(Brand::class, $data['brand'], $accountId, $brands) : null;
                         $attributes = $this->attributes($data, $categoryId, $brandId);
                         if (($data['group'] ?? '') !== '') {
-                            $groupId = $this->namedGroup($data['group'], $accountId, $categoryId, $brandId, $groups);
+                            $groupId = $this->namedGroup($data['group'], $accountId, $categoryId, $brandId, $groups, array_intersect_key($attributes, array_flip(DrugDetails::FIELDS)));
                             // The group gives the name, category and brand (the database copies them).
                             $attributes = [...$attributes, 'group_id' => $groupId, 'option1_value' => $data['size'], 'name' => $data['group']];
                         }
@@ -216,6 +221,10 @@ class ProductImporter
             'track_stock' => $data['track_stock'],
             'is_highlighted' => $data['highlighted'],
             'is_active' => $data['active'],
+            'drug_schedule' => $data['drug_schedule'] ?? null,
+            'manufacturer' => ($data['manufacturer'] ?? '') ?: null,
+            'composition' => ($data['composition'] ?? '') ?: null,
+            'is_narcotic' => ($data['narcotic'] ?? false) ?: null,
         ], fn ($value) => $value !== null);
     }
 
@@ -244,8 +253,9 @@ class ProductImporter
      * import like categories.
      *
      * @param  array<string, string>  $known
+     * @param  array<string, mixed>  $drug  medicine details for a new group (an existing group keeps its own)
      */
-    private function namedGroup(string $name, string $accountId, ?string $categoryId, ?string $brandId, array &$known): string
+    private function namedGroup(string $name, string $accountId, ?string $categoryId, ?string $brandId, array &$known, array $drug = []): string
     {
         $key = mb_strtolower($name);
         if (isset($known[$key]) && ProductGroup::query()->whereKey($known[$key])->exists()) {
@@ -259,13 +269,14 @@ class ProductImporter
                 'category_id' => $categoryId,
                 'brand_id' => $brandId,
                 'option1_name' => 'Size',
+                ...$drug,
             ])->id;
 
         return $known[$key] = (string) $id;
     }
 
-    /** CSV template with the expected headers and two example rows. */
-    public function template(): string
+    /** CSV template with the expected headers and a few example rows. */
+    public function template(bool $medicines = false): string
     {
         $lines = [
             ['code', 'type', 'name', 'name_ta', 'category', 'brand', 'unit', 'purchase_price', 'selling_price', 'mrp', 'gst_rate', 'hsn', 'barcode', 'min_stock', 'track_stock', 'highlighted', 'active', 'group', 'size'],
@@ -275,6 +286,17 @@ class ProductImporter
             ['', 'goods', '', '', 'Masala', 'Sakthi', 'PCS', '34', '42', '45', '5', '09042211', '', '10', 'yes', 'no', 'yes', 'SAKTHI CHILLI POWDER', '100 g'],
             ['', 'service', 'DOOR DELIVERY', 'வீட்டு டெலிவரி', 'Services', '', 'PCS', '0', '30', '', '18', '996813', '', '', 'no', 'no', 'yes', '', ''],
         ];
+
+        if ($medicines) {
+            // Medicine businesses get the four medicine columns and an example (Phase 12G).
+            $lines[0] = [...$lines[0], 'schedule', 'manufacturer', 'composition', 'narcotic'];
+            foreach (array_keys($lines) as $i) {
+                if ($i > 0) {
+                    $lines[$i] = [...$lines[$i], '', '', '', ''];
+                }
+            }
+            $lines[] = ['', 'goods', 'AMOXYCILLIN 500 CAP', '', 'Medicines', '', 'PCS', '62', '78', '82.50', '5', '30041030', '', '5', 'yes', 'no', 'yes', '', '', 'H', 'Cipla Ltd', 'Amoxycillin 500 mg', 'no'];
+        }
 
         $out = fopen('php://temp', 'r+');
         if ($out === false) {
@@ -328,7 +350,7 @@ class ProductImporter
         }
 
         // Text that a spreadsheet would run as a formula (=, +, -, @ first) is refused rather than stored.
-        foreach (['code', 'name', 'name_ta', 'category', 'brand', 'barcode', 'hsn', 'group', 'size'] as $field) {
+        foreach (['code', 'name', 'name_ta', 'category', 'brand', 'barcode', 'hsn', 'group', 'size', 'manufacturer', 'composition'] as $field) {
             if (preg_match('/^[=+\-@\t\r]/', $get($field))) {
                 $errors[] = __(':field starts with :char, which spreadsheets treat as a formula. Remove it.', [
                     'field' => Str::headline($field), 'char' => mb_substr($get($field), 0, 1),
@@ -401,6 +423,21 @@ class ProductImporter
         }
         $isService = $type === Product::SERVICE;
 
+        // Medicine details: "H", "h1" or "Schedule H" all read as the schedule.
+        $scheduleText = strtoupper(trim((string) preg_replace('/^schedule\s*/i', '', $get('schedule'))));
+        $schedule = in_array($scheduleText, ['', 'NONE', 'NO', '-'], true) ? null : $scheduleText;
+        if ($schedule !== null && ! in_array($schedule, DrugDetails::SCHEDULES, true)) {
+            $errors[] = __('Schedule ":value" should be H, H1, X or C (or empty).', ['value' => $get('schedule')]);
+        } elseif ($isService && ($schedule !== null || self::yes($get('narcotic'), false))) {
+            $errors[] = __('A service can\'t be a scheduled medicine.');
+        }
+        if (mb_strlen($get('manufacturer')) > 120) {
+            $errors[] = __('Manufacturer is longer than 120 characters.');
+        }
+        if (mb_strlen($get('composition')) > 200) {
+            $errors[] = __('Composition is longer than 200 characters.');
+        }
+
         if ($code !== '') {
             if (isset($seenCodes[$code])) {
                 $errors[] = __('Code :code also appears on line :line.', ['code' => $code, 'line' => $seenCodes[$code]]);
@@ -466,6 +503,10 @@ class ProductImporter
                 'track_stock' => ! $isService && self::yes($get('track_stock'), true),
                 'highlighted' => self::yes($get('highlighted'), false),
                 'active' => self::yes($get('active'), true),
+                'drug_schedule' => $schedule,
+                'manufacturer' => $get('manufacturer'),
+                'composition' => $get('composition'),
+                'narcotic' => self::yes($get('narcotic'), false),
                 'group' => $group,
                 'size' => $group !== '' ? $size : '',
             ],

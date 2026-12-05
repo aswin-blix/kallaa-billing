@@ -7,6 +7,7 @@ use App\Models\Category;
 use App\Models\Product;
 use App\Models\ProductGroup;
 use App\Models\Unit;
+use App\Support\Catalogue\DrugDetails;
 use App\Support\Catalogue\ProductGroups;
 use App\Support\Tenancy\TenantContext;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -50,6 +51,7 @@ class ProductGroupController extends Controller
                 'name_ta' => $first->name_ta,
                 'category_id' => $first->category_id,
                 'brand_id' => $first->brand_id,
+                ...$first->only(DrugDetails::FIELDS),
                 'unit_id' => $first->unit_id,
                 'gst_rate' => $this->rate($first->gst_rate),
                 'hsn' => $first->hsn,
@@ -123,6 +125,7 @@ class ProductGroupController extends Controller
                 'name_ta' => $productGroup->name_ta,
                 'category_id' => $productGroup->category_id,
                 'brand_id' => $productGroup->brand_id,
+                ...$productGroup->only(DrugDetails::FIELDS),
                 'option1_name' => $productGroup->option1_name,
                 'option2_name' => $productGroup->option2_name,
                 'image_url' => $productGroup->image_url,
@@ -245,6 +248,7 @@ class ProductGroupController extends Controller
             'name_ta' => ['nullable', 'string', 'max:80'],
             'category_id' => ['nullable', 'uuid', $inAccount('categories')],
             'brand_id' => ['nullable', 'uuid', $inAccount('brands')],
+            ...DrugDetails::rules(),
             'option1_name' => ['required', 'string', 'max:20'],
             'option2_name' => ['nullable', 'string', 'max:20', 'different:option1_name'],
             'price_includes_tax' => ['boolean'],
@@ -354,6 +358,7 @@ class ProductGroupController extends Controller
             'name_ta' => ($data['name_ta'] ?? '') !== '' ? trim((string) $data['name_ta']) : null,
             'category_id' => $data['category_id'] ?? null,
             'brand_id' => $data['brand_id'] ?? null,
+            ...DrugDetails::from($data),
             'option1_name' => trim($data['option1_name']),
             'option2_name' => $twoOptions ? trim((string) $data['option2_name']) : null,
         ];
@@ -393,6 +398,7 @@ class ProductGroupController extends Controller
         return [
             'categories' => Category::query()->where('is_active', true)->orderBy('sort')->orderBy('name')->get(['id', 'name', 'parent_id']),
             'brands' => Brand::query()->where('is_active', true)->orderBy('name')->get(['id', 'name']),
+            'drugSchedules' => DrugDetails::SCHEDULES,
             'units' => Unit::query()->where('is_active', true)->orderBy('name')->get(['id', 'name', 'short_name', 'decimals']),
             'gstRates' => Product::GST_RATES,
             'optionNames' => ProductGroup::OPTION_NAMES,

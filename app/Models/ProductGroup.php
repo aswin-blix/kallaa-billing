@@ -24,9 +24,13 @@ use Illuminate\Support\Facades\Storage;
  * @property string|null $image_path
  * @property string $option1_name e.g. Size, Strength, Weight
  * @property string|null $option2_name e.g. Colour
+ * @property string|null $drug_schedule
+ * @property string|null $manufacturer
+ * @property string|null $composition
+ * @property bool $is_narcotic
  * @property-read string|null $image_url
  */
-#[Fillable(['account_id', 'name', 'name_ta', 'category_id', 'brand_id', 'image_path', 'option1_name', 'option2_name'])]
+#[Fillable(['account_id', 'name', 'name_ta', 'category_id', 'brand_id', 'image_path', 'option1_name', 'option2_name', 'drug_schedule', 'manufacturer', 'composition', 'is_narcotic'])]
 class ProductGroup extends Model
 {
     use BelongsToAccount, HasUuids;
@@ -35,6 +39,11 @@ class ProductGroup extends Model
     public const OPTION_NAMES = ['Size', 'Weight', 'Volume', 'Strength', 'Pack', 'Colour'];
 
     protected $appends = ['image_url'];
+
+    protected function casts(): array
+    {
+        return ['is_narcotic' => 'boolean'];
+    }
 
     public function getImageUrlAttribute(): ?string
     {

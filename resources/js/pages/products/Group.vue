@@ -8,6 +8,7 @@ import { Head, Link, router, setLayoutProps, useForm } from '@inertiajs/vue3';
 import { ImageOff, ImagePlus, Plus, Save, Trash2, X } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import InputError from '@/components/InputError.vue';
+import MedicineFields from '@/components/MedicineFields.vue';
 import ProductPicker from '@/components/ProductPicker.vue';
 import type { PickedProduct } from '@/components/ProductPicker.vue';
 import { Button } from '@/components/ui/button';
@@ -58,6 +59,10 @@ const props = defineProps<{
         name_ta: string | null;
         category_id: string | null;
         brand_id: string | null;
+        drug_schedule?: string | null;
+        manufacturer?: string | null;
+        composition?: string | null;
+        is_narcotic?: boolean;
         option1_name: string;
         option2_name: string | null;
         image_url: string | null;
@@ -73,6 +78,10 @@ const props = defineProps<{
         name_ta: string | null;
         category_id: string | null;
         brand_id: string | null;
+        drug_schedule?: string | null;
+        manufacturer?: string | null;
+        composition?: string | null;
+        is_narcotic?: boolean;
         unit_id: string;
         gst_rate: string;
         hsn: string | null;
@@ -85,6 +94,7 @@ const props = defineProps<{
     brands: Option[];
     units: UnitOption[];
     gstRates: string[];
+    drugSchedules: string[];
     optionNames: string[];
     maxSizes: number;
 }>();
@@ -133,6 +143,10 @@ const form = useForm({
     name_ta: props.group?.name_ta ?? props.from?.name_ta ?? '',
     category_id: start?.category_id ?? '',
     brand_id: start?.brand_id ?? '',
+    drug_schedule: start?.drug_schedule ?? '',
+    manufacturer: start?.manufacturer ?? '',
+    composition: start?.composition ?? '',
+    is_narcotic: start?.is_narcotic ?? false,
     option1_name: props.group?.option1_name ?? 'Size',
     option2_name: props.group?.option2_name ?? '',
     price_includes_tax: start?.price_includes_tax ?? true,
@@ -219,6 +233,10 @@ function submit(): void {
         name_ta: blank(data.name_ta),
         category_id: blank(data.category_id),
         brand_id: blank(data.brand_id),
+        drug_schedule: blank(data.drug_schedule),
+        manufacturer: blank(data.manufacturer),
+        composition: blank(data.composition),
+        is_narcotic: data.is_narcotic ? 1 : 0,
         option1_name: data.option1_name,
         option2_name: blank(data.option2_name),
         price_includes_tax: data.price_includes_tax ? 1 : 0,
@@ -490,6 +508,34 @@ const selectClass =
                 <InputError :message="imageError ?? form.errors.image" />
             </section>
         </div>
+
+        <!-- Medicine details (Phase 12G): the same for every size -->
+        <section
+            v-if="
+                has('drugs') ||
+                start?.drug_schedule ||
+                start?.manufacturer ||
+                start?.composition ||
+                start?.is_narcotic
+            "
+            class="grid gap-4 rounded-xl border bg-card p-5 shadow-xs sm:grid-cols-2"
+            data-test="medicine-details"
+        >
+            <div class="sm:col-span-2">
+                <h2 class="font-bold">{{ t('Medicine details') }}</h2>
+                <p class="text-sm text-muted-foreground">
+                    {{ t('The same for every size.') }}
+                </p>
+            </div>
+            <MedicineFields
+                v-model:schedule="form.drug_schedule"
+                v-model:manufacturer="form.manufacturer"
+                v-model:composition="form.composition"
+                v-model:narcotic="form.is_narcotic"
+                :schedules="drugSchedules"
+                :errors="form.errors"
+            />
+        </section>
 
         <!-- Started from an existing product -->
         <section

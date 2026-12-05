@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Account;
 use App\Models\Category;
 use App\Models\Product;
+use App\Support\Business\BusinessType;
 use App\Support\Catalogue\PriceHistory;
 use App\Support\Catalogue\ProductImporter;
 use App\Support\Catalogue\UnreadableImportFile;
@@ -191,7 +193,9 @@ class ProductBulkController extends Controller
 
     public function template(ProductImporter $importer): HttpResponse
     {
-        return response($importer->template(), 200, [
+        $medicines = BusinessType::has(Account::query()->find($this->context->requireAccountId()), 'drugs');
+
+        return response($importer->template($medicines), 200, [
             'Content-Type' => 'text/csv; charset=UTF-8',
             'Content-Disposition' => 'attachment; filename="kallaa-products-template.csv"',
         ]);

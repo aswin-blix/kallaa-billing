@@ -13,6 +13,7 @@ export type SellItem = {
     code: string;
     name: string;
     name_ta: string | null;
+    composition?: string | null;
     unit: string | null;
     decimals: number;
     price: string;
@@ -150,6 +151,11 @@ const label = (p: SellItem) =>
                             {{ formatQuantity(p.stock, p.decimals) }}
                             {{ p.unit }}</template
                         ></span
+                    >
+                    <span
+                        v-if="p.composition"
+                        class="block truncate text-xs text-muted-foreground"
+                        >{{ p.composition }}</span
                     >
                 </span>
                 <span class="shrink-0 font-semibold tabular-nums">{{

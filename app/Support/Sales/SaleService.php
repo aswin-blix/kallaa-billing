@@ -723,6 +723,7 @@ class SaleService
                 'products.category_id', 'products.gst_rate', 'products.price_includes_tax', 'products.track_stock',
                 'products.track_batches', 'products.allow_negative_stock', 'products.image_path', 'products.scale_code', 'products.is_highlighted',
                 'products.group_id', 'products.option1_value', 'products.option2_value', 'g.name as group_name', 'g.name_ta as group_name_ta',
+                'products.drug_schedule', 'products.composition', 'products.is_narcotic',
                 'u.short_name as unit', 'u.decimals as decimals',
             ])
             ->selectRaw('coalesce(sp.selling_price, products.selling_price) as store_price')

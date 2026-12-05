@@ -13,6 +13,7 @@ import {
 } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
+import MedicineFields from '@/components/MedicineFields.vue';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
@@ -83,6 +84,7 @@ const props = defineProps<{
     brands: Option[];
     units: UnitOption[];
     gstRates: string[];
+    drugSchedules: string[];
     history?: HistoryEntry[];
 }>();
 
@@ -167,12 +169,26 @@ const form = useForm({
     is_highlighted: Boolean(value('is_highlighted', false)),
     description: String(value('description')),
     is_active: Boolean(value('is_active', true)),
+    drug_schedule: String(value('drug_schedule')),
+    manufacturer: String(value('manufacturer')),
+    composition: String(value('composition')),
+    is_narcotic: Boolean(value('is_narcotic', false)),
     image: null as File | null,
     remove_image: false,
     add_another: false,
 });
 
 const isService = computed(() => form.item_type === 'service');
+/** Medicine details: for medicine businesses, and for any product that already has some. */
+const showMedicine = computed(
+    () =>
+        !isService.value &&
+        (has('drugs') ||
+            !!props.product?.drug_schedule ||
+            !!props.product?.manufacturer ||
+            !!props.product?.composition ||
+            !!props.product?.is_narcotic),
+);
 watch(
     () => form.item_type,
     (type) => {
@@ -249,6 +265,7 @@ function submit(addAnother = false): void {
         track_batches: data.track_batches && data.track_stock ? 1 : 0,
         is_highlighted: data.is_highlighted ? 1 : 0,
         is_active: data.is_active ? 1 : 0,
+        is_narcotic: data.is_narcotic ? 1 : 0,
         remove_image: data.remove_image ? 1 : 0,
         add_another: data.add_another ? 1 : 0,
     }));
@@ -660,6 +677,33 @@ const selectClass =
                 </section>
 
                 <!-- Price & tax -->
+
+                <section
+                    v-if="showMedicine"
+                    class="grid gap-4 rounded-xl border bg-card p-5 shadow-xs sm:grid-cols-2"
+                    data-test="medicine-details"
+                >
+                    <div class="sm:col-span-2">
+                        <h2 class="font-bold">{{ t('Medicine details') }}</h2>
+                        <p v-if="inGroup" class="text-sm text-muted-foreground">
+                            {{
+                                t(
+                                    'The same for every size. Change them on the page of :name.',
+                                    { name: inGroup.name },
+                                )
+                            }}
+                        </p>
+                    </div>
+                    <MedicineFields
+                        v-model:schedule="form.drug_schedule"
+                        v-model:manufacturer="form.manufacturer"
+                        v-model:composition="form.composition"
+                        v-model:narcotic="form.is_narcotic"
+                        :schedules="drugSchedules"
+                        :errors="form.errors"
+                        :disabled="!!inGroup"
+                    />
+                </section>
                 <section
                     class="grid gap-4 rounded-xl border bg-card p-5 shadow-xs sm:grid-cols-3"
                 >

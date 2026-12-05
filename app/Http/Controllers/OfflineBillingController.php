@@ -103,6 +103,9 @@ class OfflineBillingController extends Controller
                 'image_url' => $p->image_path ? $images->url($p->image_path) : null,
                 'scale_code' => $p->scale_code !== null ? (ltrim($p->scale_code, '0') ?: '0') : null,
                 'is_highlighted' => (bool) $p->is_highlighted,
+                'drug_schedule' => $p->drug_schedule,
+                'composition' => $p->composition,
+                'is_narcotic' => (bool) $p->is_narcotic,
                 ...BillingController::groupFields(
                     $p->group_id,
                     $p->group_name,

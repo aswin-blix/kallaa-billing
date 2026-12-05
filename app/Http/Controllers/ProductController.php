@@ -8,6 +8,7 @@ use App\Models\PriceChange;
 use App\Models\Product;
 use App\Models\StoreProduct;
 use App\Models\Unit;
+use App\Support\Catalogue\DrugDetails;
 use App\Support\Catalogue\PriceHistory;
 use App\Support\Numbering\AccountCodes;
 use App\Support\Stock\BatchTracking;
@@ -40,6 +41,7 @@ class ProductController extends Controller
             'status' => $request->query('status', 'active'),
             'highlighted' => $request->boolean('highlighted'),
             'type' => in_array($request->query('type'), Product::ITEM_TYPES, true) ? $request->query('type') : null,
+            'schedule' => in_array($request->query('schedule'), [...DrugDetails::SCHEDULES, 'narcotic'], true) ? $request->query('schedule') : null,
         ];
 
         $products = $this->listQuery($filters)
@@ -205,6 +207,9 @@ class ProductController extends Controller
             ->when(($filters['status'] ?? null) === 'inactive', fn (Builder $q) => $q->where('products.is_active', false))
             ->when($filters['highlighted'] ?? false, fn (Builder $q) => $q->where('products.is_highlighted', true))
             ->when($filters['type'] ?? null, fn (Builder $q, $type) => $q->where('products.item_type', $type))
+            ->when($filters['schedule'] ?? null, fn (Builder $q, $schedule) => $schedule === 'narcotic'
+                ? $q->where('products.is_narcotic', true)
+                : $q->where('products.drug_schedule', $schedule))
             ->orderBy('products.name');
     }
 
@@ -232,6 +237,9 @@ class ProductController extends Controller
             'is_active' => $p->is_active,
             'group_id' => $p->group_id,
             'size' => $p->sizeLabel(),
+            'drug_schedule' => $p->drug_schedule,
+            'is_narcotic' => $p->is_narcotic,
+            'composition' => $p->composition,
         ];
     }
 
@@ -243,6 +251,7 @@ class ProductController extends Controller
             'brands' => Brand::query()->where('is_active', true)->orderBy('name')->get(['id', 'name']),
             'units' => Unit::query()->where('is_active', true)->orderBy('name')->get(['id', 'name', 'short_name', 'decimals']),
             'gstRates' => Product::GST_RATES,
+            'drugSchedules' => DrugDetails::SCHEDULES,
         ];
     }
 
@@ -295,6 +304,7 @@ class ProductController extends Controller
             'is_active' => ['boolean'],
             'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'remove_image' => ['boolean'],
+            ...DrugDetails::rules(),
         ], [
             'mrp.gte' => __('MRP can\'t be lower than the selling price. Shops may not sell above MRP.'),
             'hsn.regex' => $type === Product::SERVICE ? __('SAC is 4 to 8 digits.') : __('HSN is 4 to 8 digits.'),
@@ -307,6 +317,9 @@ class ProductController extends Controller
             $data[$flag] = $request->boolean($flag);
         }
 
+        // Medicine details: only what the form sent, so a form without them changes nothing.
+        $data = [...array_diff_key($data, array_flip(DrugDetails::FIELDS)), ...DrugDetails::from($data)];
+
         $data['code'] = strtoupper(trim((string) ($data['code'] ?? '')));
         if ($product && $data['code'] === '') {
             unset($data['code']);
@@ -318,7 +331,7 @@ class ProductController extends Controller
             throw ValidationException::withMessages(['item_type' => __('This item still has stock. Bring its stock to zero (stock count or wastage) before making it a service.')]);
         }
 
-        // A size: name, Tamil name, category, brand and picture belong to the group (the database
+        // A size: name, Tamil name, category, brand, picture and medicine details belong to the group (the database
         // writes them from there anyway); it is always goods.
         if ($product?->group_id !== null) {
             foreach (Product::GROUP_FIELDS as $field) {
@@ -336,7 +349,7 @@ class ProductController extends Controller
         if ($data['item_type'] === Product::SERVICE) {
             // Work, not goods: nothing to count, weigh, scan or print an MRP for.
             $data = [...$data, 'track_stock' => false, 'track_batches' => false, 'allow_negative_stock' => false, 'min_stock' => 0,
-                'mrp' => null, 'barcode' => null, 'scale_code' => null, 'secondary_unit_id' => null];
+                'mrp' => null, 'barcode' => null, 'scale_code' => null, 'secondary_unit_id' => null, ...DrugDetails::none()];
         }
         $data['secondary_unit_factor'] = $data['secondary_unit_id'] ?? null ? $data['secondary_unit_factor'] : null;
         unset($data['image'], $data['remove_image']);

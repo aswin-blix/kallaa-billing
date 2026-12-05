@@ -12,6 +12,7 @@ import {
 import { ref, watch } from 'vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { useBusiness } from '@/composables/useBusiness';
 import { useTrans } from '@/composables/useTrans';
 import { formatMoney, formatPercent } from '@/lib/format';
 import {
@@ -48,6 +49,10 @@ type ProductRow = {
     /** One size of a product with sizes (Phase 12F). */
     group_id: string | null;
     size: string | null;
+    /** Medicines (Phase 12G). */
+    drug_schedule: string | null;
+    is_narcotic: boolean;
+    composition: string | null;
 };
 
 const props = defineProps<{
@@ -64,6 +69,7 @@ const props = defineProps<{
         status: 'active' | 'inactive' | 'all';
         highlighted: boolean;
         type: 'goods' | 'service' | null;
+        schedule: string | null;
     };
     categories: { id: string; name: string }[];
     brands: { id: string; name: string }[];
@@ -81,13 +87,15 @@ const brand = ref(props.filters.brand ?? '');
 const status = ref(props.filters.status);
 const highlighted = ref(props.filters.highlighted);
 const type = ref(props.filters.type ?? '');
+const schedule = ref(props.filters.schedule ?? '');
+const { has } = useBusiness();
 
 let timer: ReturnType<typeof setTimeout> | undefined;
 watch(search, () => {
     clearTimeout(timer);
     timer = setTimeout(reload, 300);
 });
-watch([category, brand, status, highlighted, type], reload);
+watch([category, brand, status, highlighted, type, schedule], reload);
 
 function reload(): void {
     router.get(
@@ -99,6 +107,7 @@ function reload(): void {
             status: status.value,
             highlighted: highlighted.value ? 1 : undefined,
             type: type.value || undefined,
+            schedule: schedule.value || undefined,
         },
         { preserveState: true, preserveScroll: true, replace: true },
     );
@@ -212,6 +221,19 @@ function displayName(p: ProductRow): string {
                 <option value="goods">{{ t('Goods only') }}</option>
                 <option value="service">{{ t('Services only') }}</option>
             </select>
+            <select
+                v-if="has('drugs') || schedule"
+                id="filter-schedule"
+                v-model="schedule"
+                class="h-9 rounded-md border border-input bg-card px-3 text-sm"
+                :aria-label="t('Schedule')"
+            >
+                <option value="">{{ t('Any schedule') }}</option>
+                <option v-for="s in ['H', 'H1', 'X', 'C']" :key="s" :value="s">
+                    {{ t('Schedule :s', { s }) }}
+                </option>
+                <option value="narcotic">{{ t('Narcotic') }}</option>
+            </select>
             <label class="flex items-center gap-2 text-sm"
                 ><input
                     v-model="highlighted"
@@ -297,6 +319,21 @@ function displayName(p: ProductRow): string {
                                             v-if="p.item_type === 'service'"
                                             class="rounded bg-primary/10 px-1.5 py-px font-semibold text-primary"
                                             >{{ t('Service') }}</span
+                                        >
+                                        <span
+                                            v-if="p.drug_schedule"
+                                            class="rounded bg-saffron/15 px-1.5 py-px font-semibold text-saffron"
+                                            data-test="schedule-badge"
+                                            >{{
+                                                t('Schedule :s', {
+                                                    s: p.drug_schedule,
+                                                })
+                                            }}</span
+                                        >
+                                        <span
+                                            v-if="p.is_narcotic"
+                                            class="rounded bg-destructive/10 px-1.5 py-px font-semibold text-destructive"
+                                            >{{ t('Narcotic') }}</span
                                         >
                                         <Sparkles
                                             v-if="p.is_highlighted"

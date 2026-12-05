@@ -49,6 +49,10 @@ use Illuminate\Support\Facades\Storage;
  * @property string|null $group_id product group (Phase 12F): name, category, brand and picture come from it
  * @property string|null $option1_value e.g. "100 g", "650 mg"
  * @property string|null $option2_value e.g. "Red" (only when the group has a second option)
+ * @property string|null $drug_schedule H, H1, X or C (Phase 12G, App\Support\Catalogue\DrugDetails)
+ * @property string|null $manufacturer
+ * @property string|null $composition the salt, e.g. "Paracetamol 500 mg"
+ * @property bool $is_narcotic
  * @property-read string|null $image_url
  */
 #[Fillable([
@@ -56,6 +60,7 @@ use Illuminate\Support\Facades\Storage;
     'secondary_unit_factor', 'item_type', 'purchase_price', 'selling_price', 'mrp', 'gst_rate', 'price_includes_tax',
     'hsn', 'barcode', 'scale_code', 'track_stock', 'track_batches', 'allow_negative_stock', 'min_stock', 'is_highlighted', 'image_path',
     'description', 'is_active', 'group_id', 'option1_value', 'option2_value',
+    'drug_schedule', 'manufacturer', 'composition', 'is_narcotic',
 ])]
 class Product extends Model
 {
@@ -92,11 +97,12 @@ class Product extends Model
             'allow_negative_stock' => 'boolean',
             'is_highlighted' => 'boolean',
             'is_active' => 'boolean',
+            'is_narcotic' => 'boolean',
         ];
     }
 
-    /** Name, Tamil name, category, brand and picture are set on the group (the database enforces it). */
-    public const GROUP_FIELDS = ['name', 'name_ta', 'category_id', 'brand_id', 'image_path'];
+    /** Name, Tamil name, category, brand, picture and the medicine details are set on the group (the database enforces it). */
+    public const GROUP_FIELDS = ['name', 'name_ta', 'category_id', 'brand_id', 'image_path', 'drug_schedule', 'manufacturer', 'composition', 'is_narcotic'];
 
     public function isService(): bool
     {
@@ -157,7 +163,7 @@ class Product extends Model
     }
 
     /**
-     * Name, Tamil name, code or barcode contains every word typed.
+     * Name, Tamil name, code, composition (salt) or barcode contains every word typed.
      *
      * @param  Builder<Product>  $query
      */
@@ -172,6 +178,7 @@ class Product extends Model
                 ->whereRaw('lower(products.name) like ?', [$like])
                 ->orWhereRaw('lower(coalesce(products.name_ta, \'\')) like ?', [$like])
                 ->orWhereRaw('lower(products.code) like ?', [$like])
+                ->orWhereRaw('lower(coalesce(products.composition, \'\')) like ?', [$like])
                 ->orWhere('products.barcode', $word));
         }
     }

@@ -31,6 +31,10 @@ export type CatalogueItem = {
     group_name?: string | null;
     group_name_ta?: string | null;
     size?: string | null;
+    /** Medicines (Phase 12G). Absent in a catalogue saved before. */
+    drug_schedule?: string | null;
+    composition?: string | null;
+    is_narcotic?: boolean;
 };
 
 export type CatalogueCustomer = {
@@ -216,7 +220,7 @@ export function searchCatalogue(
     const words = lower.split(/\s+/).filter(Boolean);
     const matches = items.filter((p) => {
         const haystack =
-            `${p.name} ${p.name_ta ?? ''} ${p.code} ${p.barcode ?? ''}`.toLowerCase();
+            `${p.name} ${p.name_ta ?? ''} ${p.code} ${p.barcode ?? ''} ${p.composition ?? ''}`.toLowerCase();
         return words.every((w) => haystack.includes(w));
     });
     matches.sort(

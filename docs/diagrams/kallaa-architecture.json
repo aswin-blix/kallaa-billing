@@ -779,7 +779,7 @@
             "title": "Who may write what",
             "items": [
                 "Stock (product_stocks, stock_movements, stock_batches): only StockLedger, inside a transaction. The database refuses a batch product's movement without its batch and checks at commit that the batches add up to the stock. Batch corrections (stock_batch_changes) are append-only.",
-                "Products with sizes: a size's name, Tamil name, category, brand and picture are written by the database from product_groups (trigger), never by the app.",
+                "Products with sizes: a size's name, Tamil name, category, brand, picture and medicine details (schedule, maker, composition, narcotic) are written by the database from product_groups (trigger), never by the app.",
                 "Document numbers: only DocumentNumber (one atomic upsert per store, series and year).",
                 "Schema, policies and grants: only kallaa_owner, through migrations.",
                 "kallaa_app cannot DELETE sales, receipts, stock movements, expenses, price history or sale documents (only the lines of an open quotation or order).",

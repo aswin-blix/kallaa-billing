@@ -66,6 +66,10 @@ import { index as countersIndex } from '@/routes/counters';
 import { index as salesIndex } from '@/routes/sales';
 
 type Item = {
+    /** Medicines (Phase 12G). */
+    drug_schedule?: string | null;
+    composition?: string | null;
+    is_narcotic?: boolean;
     id: string;
     code: string;
     name: string;
@@ -1312,7 +1316,23 @@ const qtyText = (v: string | number, d: number) =>
                                             )
                                         }}
                                         {{ entry.item.unit }}</template
+                                    ><template v-if="entry.item.drug_schedule">
+                                        ·
+                                        <span
+                                            class="font-semibold text-saffron"
+                                            >{{
+                                                t('Schedule :s', {
+                                                    s: entry.item.drug_schedule,
+                                                })
+                                            }}</span
+                                        ></template
                                     ></span
+                                >
+                                <span
+                                    v-if="entry.item.composition"
+                                    class="block truncate text-xs text-muted-foreground"
+                                    data-test="composition"
+                                    >{{ entry.item.composition }}</span
                                 >
                             </span>
                             <span class="shrink-0 font-semibold tabular-nums">{{
@@ -1328,6 +1348,11 @@ const qtyText = (v: string | number, d: number) =>
                             <span class="block truncate font-semibold">{{
                                 label(entry)
                             }}</span>
+                            <span
+                                v-if="entry.items[0]?.composition"
+                                class="block truncate text-xs text-muted-foreground"
+                                >{{ entry.items[0].composition }}</span
+                            >
                             <span class="mt-1.5 flex flex-wrap gap-1.5">
                                 <button
                                     v-for="size in entry.items"

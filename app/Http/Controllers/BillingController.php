@@ -253,6 +253,10 @@ class BillingController extends Controller
             'track_batches' => $product->track_batches,
             'batches' => $product->track_batches ? ($batches[$product->id] ?? []) : [],
             'image_url' => $product->image_url,
+            // Medicines (Phase 12G): the schedule decides what the bill must ask; the salt helps find the same medicine.
+            'drug_schedule' => $product->drug_schedule,
+            'composition' => $product->composition,
+            'is_narcotic' => $product->is_narcotic,
             ...self::groupFields($product->group_id, $product->getAttribute('group_name'), $product->getAttribute('group_name_ta'), $product->sizeLabel()),
         ];
     }
