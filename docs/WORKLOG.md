@@ -3,6 +3,16 @@
 > Append-only, newest entry at the top. One entry per working session or phase step: what was done, checks run, problems hit and how they were fixed, what is left.
 > Format: `## YYYY-MM-DD — short title`.
 
+## 2026-12-05 — 12G step G5e built: documents, returns and stock pages in strips (G5 complete)
+
+- Owner said "go ahead" after "what next?".
+- Built (5a52c23): `ShowsPackQty` gains `typedUnit()`, `inTypedUnit()`, `labelOf()`, `fromTypedUnit()` and `typedPack()` (the purchase draft uses them instead of its own copy); `QtyUnitSwitch.vue` replaces the three copies of the switch; office document form with the switch and "per strip", opened again in strips; document show page and A4 print; bill and purchase pages show pack quantities (free and returned too) and "/ strip"; returns typed in strips in the line's own pack size (sale and purchase), with the "only … left" message in strips; stock balance pack label.
+- Tests: 3 more in `PackQuantitiesTest` (document edit / show / print in strips; bill, purchase and stock pages; a sale return of 1 strip, the over-return message, a purchase return of 2 strips). 331 PHP and 310 Vitest; phpstan, pint, types, lint and build pass.
+- Browser check (Murugan Stores owner): new quotation with AMOXYCILLIN 500 (test): strip first, "per strip" under the rate, 3 strips ₹150.00, 3 pcs ₹10.00; stock balance opens. Not saved. Returns and the show pages were checked by tests (the test product has no stock in the local data).
+- Problems hit: my own sum in a test (115 tablets is 7 strips + 10, not 13).
+- Not done (decision #113): stock counts, opening stock, wastage and transfers are still typed in tablets.
+- Diagram: no new service, store or call path, unchanged. Decision #113. **G5 is complete.** Next: G3.
+
 ## 2026-12-05 — 12G step G5d built: the counter sells by the strip or by the tablet
 
 - Owner said "go ahead" after the G5c report.
