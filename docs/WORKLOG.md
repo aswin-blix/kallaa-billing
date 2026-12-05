@@ -3,6 +3,16 @@
 > Append-only, newest entry at the top. One entry per working session or phase step: what was done, checks run, problems hit and how they were fixed, what is left.
 > Format: `## YYYY-MM-DD — short title`.
 
+## 2026-12-05 — 12G step G5d built: the counter sells by the strip or by the tablet
+
+- Owner said "go ahead" after the G5c report.
+- Built (a409963): migration `2026_12_05_000500` (`unit_factor` on `sale_items` and `sale_document_items`); `App\Support\Stock\PackQty` (strips → tablets, whole-tablet and ceiling checks, "2 strip + 6 pcs" text) now used by purchases, bills (online and offline sync) and office documents; `ShowsPackQty` on bill, document and purchase lines; billing lookup and offline catalogue carry `pack_unit` / `pack_size`; counter "strip / pcs" switch (strips first, not for scale or typed quantities), stock warning, batch pick and batch MRP cap in tablets (`capBatchRates` takes the stock quantity); `resources/js/lib/packs.ts` (the purchase form uses it too, no more floats); bill print and offline receipt show the pack quantity and "/ strip"; Tamil text for the changed ceiling message.
+- The e-invoice already sent each line in stock units at taxable ÷ qty (3 decimals), which is what decision #110 wanted for loose lines; kept for strip lines too so the HSN summary matches (decision #112) and now tested.
+- Tests: `PackQuantitiesTest` (6: strips and tablets on one bill, part strip / ceiling / bad unit refused, both prints, offline sync and catalogue, e-invoice items, quotation in strips) and `packs.test.ts` (3). 328 PHP and 310 Vitest; phpstan, pint, types, lint and build pass.
+- Browser check (Murugan Stores owner, Test counter cookie): AMOXYCILLIN 500 (test) starts on strip at ₹50.00 / strip, 2 strips ₹100.00, switched to pcs ₹6.66; phone width. The bill was cleared, not saved.
+- Problems hit: the e-invoice expectation first used the price with tax (the unit price is before GST); a helper defined after an immediate watcher would have failed at load (moved up); plain prettier changed quotes in `.ts` files (re-formatted with `vp check --fix`).
+- Diagram: no new service, store or call path, unchanged. Decision #112. Next: G5e.
+
 ## 2026-12-05 — 12G step G5c built: purchases typed in strips
 
 - Owner said "go ahead" after the G5b report.
